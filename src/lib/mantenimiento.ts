@@ -14,13 +14,13 @@ import { DIAS_AVISO, diasHasta, type Nivel } from "@/lib/vencimientos";
 
 /** Estado del próximo service de cada móvil, por id (para el panel, los vencimientos y las tarjetas). */
 export function estadosService(
-  vehiculos: ({ id: string } & ProximoService)[],
+  vehiculos: ({ id: string } & ProximoService & KmGuardado)[],
   kms: Record<string, KmVehiculo>,
   hoy: string,
 ): Record<string, EstadoService> {
   const r: Record<string, EstadoService> = {};
   // Antes de la migración de mantenimiento no existen los campos: no se avisa nada.
-  for (const v of vehiculos) if ("service_proximo_km" in v) r[v.id] = estadoService(v, kms[v.id], hoy);
+  for (const v of vehiculos) if ("service_proximo_km" in v) r[v.id] = estadoService(v, kmActual(v, kms[v.id]), hoy);
   return r;
 }
 
@@ -78,7 +78,38 @@ export type KmVehiculo = {
   fecha: string;
   /** Km por día (corridos) de los últimos 90 días; null si no alcanza para calcularlo. */
   kmPorDia: number | null;
+  /** De dónde sale: una planilla (lo normal) o cargado a mano. */
+  origen?: "planilla" | "manual";
+  /** La última planilla tiene menos km que una anterior (algún km mal leído o mal cargado). */
+  retrocede?: LecturaKm | null;
 };
+
+/** Lo que guarda cada móvil (con la migración de km): su km actual y de dónde salió. */
+export type KmGuardado = {
+  km_actual?: number | null;
+  km_actual_fecha?: string | null;
+  km_actual_origen?: "planilla" | "manual" | null;
+};
+
+/**
+ * El km actual de un móvil: el guardado (el final de su última planilla, o
+ * cargado a mano), con el ritmo de las planillas recientes. Sin la migración
+ * de km, el de las planillas recientes.
+ */
+export function kmActual(v: KmGuardado, dePlanillas: KmVehiculo | null | undefined): KmVehiculo | null {
+  const fecha = v.km_actual_fecha && /^\d{4}-\d{2}-\d{2}/.test(v.km_actual_fecha) ? v.km_actual_fecha.slice(0, 10) : null;
+  const planillas = dePlanillas ? { ...dePlanillas, origen: "planilla" as const } : null;
+  if (v.km_actual == null || !fecha) return planillas;
+  if (planillas && planillas.fecha > fecha) return planillas;
+  const manual = v.km_actual_origen === "manual";
+  return {
+    km: v.km_actual,
+    fecha,
+    kmPorDia: planillas?.kmPorDia ?? null,
+    origen: manual ? "manual" : "planilla",
+    retrocede: manual ? null : (planillas?.retrocede ?? null),
+  };
+}
 
 /** Km actual y ritmo a partir de las lecturas de las planillas de un móvil. */
 export function kmDeLecturas(lecturas: LecturaKm[]): KmVehiculo | null {
@@ -89,7 +120,14 @@ export function kmDeLecturas(lecturas: LecturaKm[]): KmVehiculo | null {
   const primera = orden.find((l) => l.fecha >= desde)!;
   const dias = diasHasta(ultima.fecha, primera.fecha);
   const ritmo = dias >= 7 && ultima.km > primera.km ? (ultima.km - primera.km) / dias : null;
-  return { km: ultima.km, fecha: ultima.fecha, kmPorDia: ritmo != null && ritmo <= KM_POR_DIA_MAXIMO ? ritmo : null };
+  // El odómetro no vuelve para atrás: si una planilla anterior tiene más km, algo se leyó mal.
+  const mayorAnterior = orden.slice(0, -1).reduce<LecturaKm | null>((m, l) => (l.fecha < ultima.fecha && (!m || l.km > m.km) ? l : m), null);
+  return {
+    km: ultima.km,
+    fecha: ultima.fecha,
+    kmPorDia: ritmo != null && ritmo <= KM_POR_DIA_MAXIMO ? ritmo : null,
+    retrocede: mayorAnterior && mayorAnterior.km > ultima.km ? mayorAnterior : null,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -137,7 +175,7 @@ export function estadoService(v: ProximoService, km: KmVehiculo | null | undefin
   const partes: string[] = [];
   if (proxKm != null) {
     partes.push(`A los ${miles(proxKm)} km`);
-    if (faltanKm == null) partes.push("sin km de planillas para comparar");
+    if (faltanKm == null) partes.push("sin km actual para comparar");
     else partes.push(faltanKm > 0 ? `faltan ${miles(faltanKm)} km` : faltanKm === 0 ? "ya llegó" : `pasado por ${miles(-faltanKm)} km`);
   }
   if (proxFecha && !usarKm) partes.push(proxKm != null ? "o por fecha" : "Por fecha");

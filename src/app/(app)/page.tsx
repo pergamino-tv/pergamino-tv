@@ -11,8 +11,8 @@ import { estadisticasPanel, kmDeVehiculos, listarEmpleados, listarMultas, listar
 import { MODO_DEMO } from "@/lib/demo/modo";
 import { fechaDeHoy, hoyISO, plural, saludo } from "@/lib/formato";
 import { multaParaVencimientos } from "@/lib/multas";
-import { estadosService, sumarDias } from "@/lib/mantenimiento";
-import { armarVencimientos, DIAS_AVISO, ordenarVencimientos, peorNivel, vencimientosDeMultas } from "@/lib/vencimientos";
+import { estadosService, kmActual, sumarDias } from "@/lib/mantenimiento";
+import { alertaVehiculo, armarVencimientos, DIAS_AVISO, ordenarVencimientos, vencimientosDeMultas } from "@/lib/vencimientos";
 import { ahora } from "@/lib/reloj";
 
 export const metadata: Metadata = { title: "Panel" };
@@ -31,13 +31,15 @@ export default async function Panel() {
     esAdmin ? listarMultas() : { multas: [] },
   ]);
   const hoy = hoyISO(momento);
-  const servicios = estadosService(vehiculos, await kmDeVehiculos(sumarDias(hoy, -180)), hoy);
+  const kms = await kmDeVehiculos(sumarDias(hoy, -180));
+  const servicios = estadosService(vehiculos, kms, hoy);
+  const kmPorMovil = new Map(vehiculos.map((v) => [v.id, kmActual(v, kms[v.id])?.km ?? null]));
   // Lo que vence en 4 semanas (las multas, en 1) o ya venció. Licencias y multas solo las ve el admin.
   const urgentes = ordenarVencimientos([
     ...armarVencimientos(vehiculos, empleados, hoy, DIAS_AVISO, servicios),
     ...vencimientosDeMultas(multas.map(multaParaVencimientos), hoy),
   ]).filter((v) => v.nivel === "vencido" || v.nivel === "pronto");
-  const avisoPorMovil = new Map(vehiculos.map((v) => [v.id, peorNivel(v, hoy, DIAS_AVISO, servicios[v.id]?.nivel ?? null)]));
+  const alertaPorMovil = new Map(vehiculos.map((v) => [v.id, alertaVehiculo(v, hoy, DIAS_AVISO, servicios[v.id]?.nivel ?? null)]));
   const oficina = ubicaciones.find((u) => u.tipo === "deposito");
   const flota = ubicaciones.filter((u) => u.tipo !== "deposito");
   const stockOficina = oficina ? await stockPorCategoria(oficina.id) : [];
@@ -115,7 +117,7 @@ export default async function Panel() {
         ) : (
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:gap-4 xl:grid-cols-5">
             {flota.map((u) => (
-              <TarjetaUbicacion key={u.id} u={u} ahora={momento} aviso={avisoPorMovil.get(u.id)} />
+              <TarjetaUbicacion key={u.id} u={u} ahora={momento} alerta={alertaPorMovil.get(u.id)} km={kmPorMovil.get(u.id)} />
             ))}
           </div>
         )}

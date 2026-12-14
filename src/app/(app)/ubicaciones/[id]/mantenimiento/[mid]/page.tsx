@@ -5,7 +5,7 @@ import { BotonBorrarMantenimiento, FormularioMantenimiento } from "@/components/
 import { requerirAdmin } from "@/lib/auth";
 import { kmDeVehiculos, listarVehiculos, mantenimientosDe } from "@/lib/datos";
 import { hoyISO } from "@/lib/formato";
-import { NOMBRE_MANTENIMIENTO, sumarDias } from "@/lib/mantenimiento";
+import { kmActual, NOMBRE_MANTENIMIENTO, sumarDias } from "@/lib/mantenimiento";
 import { ahora } from "@/lib/reloj";
 
 export const metadata: Metadata = { title: "Mantenimiento" };
@@ -30,7 +30,7 @@ export default async function PaginaMantenimiento({ params, searchParams }: Page
         titulo={`${marcarHecho ? "Marcar hecho" : NOMBRE_MANTENIMIENTO[registro.tipo]} · ${v.codigo}`}
         volver={{ href: `/ubicaciones/${v.id}#mantenimiento`, texto: v.codigo }}
       />
-      <FormularioMantenimiento idMovil={v.id} registro={registro} marcarHecho={marcarHecho} hoy={hoy} kmPlanilla={kms[v.id]?.km ?? null} />
+      <FormularioMantenimiento idMovil={v.id} registro={registro} marcarHecho={marcarHecho} hoy={hoy} kmPlanilla={kmActual(v, kms[v.id])?.km ?? null} />
       <BotonBorrarMantenimiento idMovil={v.id} id={registro.id} />
     </div>
   );

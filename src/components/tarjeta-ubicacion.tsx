@@ -9,6 +9,7 @@ import {
 import { IconoEnCaja, Insignia } from "@/components/ui";
 import { formatearDia } from "@/lib/formato";
 import type { UbicacionResumen } from "@/lib/tipos";
+import { textoAlerta, type AlertaVehiculo } from "@/lib/vencimientos";
 
 /** "Entraron 2 desde Oficina", "Carga inicial"… (sin la fecha). */
 export function describirUltimoMovimiento(u: UbicacionResumen): string {
@@ -50,12 +51,15 @@ export function tonoUbicacion(u: Pick<UbicacionResumen, "tipo" | "numero">): num
 export function TarjetaUbicacion({
   u,
   ahora,
-  aviso,
+  alerta,
+  km,
 }: {
   u: UbicacionResumen;
   ahora: number;
-  /** Si algún papel del vehículo venció o vence pronto. */
-  aviso?: "vencido" | "pronto" | "ok" | null;
+  /** Si algún papel del vehículo (o su service) venció o vence pronto. */
+  alerta?: AlertaVehiculo | null;
+  /** Km actual del vehículo (de su última planilla o cargado a mano). */
+  km?: number | null;
 }) {
   const ultimoTraslado =
     u.ultimo_mov_tipo === "traslado"
@@ -80,21 +84,6 @@ export function TarjetaUbicacion({
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1">
           <InsigniaNoOperativos cantidad={u.no_operativos} />
-          {(aviso === "vencido" || aviso === "pronto") && (
-            <Insignia
-              tono={aviso === "vencido" ? "rojo" : "ambar"}
-              title={
-                aviso === "vencido"
-                  ? "Tiene un vencimiento pasado"
-                  : "Algo vence en menos de 4 semanas"
-              }
-            >
-              <CalendarClock className="size-3" strokeWidth={2.5} aria-hidden />
-              <span className="sr-only">
-                {aviso === "vencido" ? "Vencido" : "Vence pronto"}
-              </span>
-            </Insignia>
-          )}
         </div>
       </div>
       <div className="mt-4 grid grid-cols-2 gap-2 border-t border-zinc-100 pt-3">
@@ -107,6 +96,22 @@ export function TarjetaUbicacion({
           <p className="truncate text-lg font-bold">{ultimoTraslado}</p>
         </div>
       </div>
+      {km != null && (
+        <p className="mt-2 flex items-baseline justify-between gap-2 text-xs text-zinc-500">
+          Km
+          <span className="truncate text-sm font-bold text-zinc-900 tabular-nums">{km.toLocaleString("es-AR")}</span>
+        </p>
+      )}
+      {alerta && (
+        <p
+          className={`mt-3 flex items-center gap-2 rounded-xl px-3 py-2 text-sm leading-tight font-bold ${
+            alerta.nivel === "vencido" ? "bg-marca-600 text-white" : "bg-amber-100 text-amber-900"
+          }`}
+        >
+          <CalendarClock className="size-[18px] shrink-0" strokeWidth={2.4} aria-hidden />
+          {textoAlerta(alerta)}
+        </p>
+      )}
     </Link>
   );
 }

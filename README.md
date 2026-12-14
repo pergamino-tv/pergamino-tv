@@ -61,6 +61,7 @@ Esto aplica las migraciones de `supabase/migrations/`: tablas, reglas de permiso
 | `20261215120000_multas.sql` | Multas y espacio para sus fotos y PDF (solo administradores) |
 | `20261217090000_mochilas_siguen_planillas.sql` | La mochila de cada planilla se traslada sola al móvil de la planilla más nueva |
 | `20261217100000_mantenimiento.sql` | Services, cubiertas y reparaciones de cada móvil, y su próximo service |
+| `20261218090000_km_moviles.sql` | Km actual de cada móvil: se actualiza solo con la última planilla, o se carga a mano |
 
 Todas menos la primera se pueden correr más de una vez sin romper nada.
 

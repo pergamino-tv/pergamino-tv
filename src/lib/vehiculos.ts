@@ -42,7 +42,11 @@ export function normalizarDominio(valor: string): string {
   return plano;
 }
 
-export function validarVehiculo(formData: FormData, anioActual: number): { datos: DatosVehiculo } | { error: string } {
+/**
+ * Valida los datos del formulario del móvil. `km` viene solo si se cargó a
+ * mano un km actual distinto del que tenía.
+ */
+export function validarVehiculo(formData: FormData, anioActual: number): { datos: DatosVehiculo; km?: number } | { error: string } {
   const patente = texto(formData, "patente", 12)?.toUpperCase() ?? null;
   if (patente && !/^[A-Z0-9 -]+$/.test(patente)) return { error: "El identificador corto solo lleva letras y números (ej. 419, PE)." };
 
@@ -66,7 +70,21 @@ export function validarVehiculo(formData: FormData, anioActual: number): { datos
   const proximaFecha = fecha(formData, "service_proxima_fecha");
   if (proximaFecha === undefined) return { error: "La fecha del próximo service no es válida." };
 
+  let km: number | undefined;
+  if (formData.has("km_actual")) {
+    const nuevo = leerKm(String(formData.get("km_actual") ?? ""));
+    if (nuevo === undefined) return { error: "El km actual no es válido (ej. 120.000)." };
+    const previo = leerKm(String(formData.get("km_actual_previo") ?? "")) ?? null;
+    if (nuevo != null && nuevo !== previo) {
+      if (previo != null && nuevo < previo && formData.get("km_actual_origen_previo") === "planilla") {
+        return { error: `La última planilla dice ${previo.toLocaleString("es-AR")} km: el km actual no puede ser menor. Si la planilla está mal, corregila.` };
+      }
+      km = nuevo;
+    }
+  }
+
   return {
+    ...(km != null ? { km } : {}),
     datos: {
       patente,
       dominio,

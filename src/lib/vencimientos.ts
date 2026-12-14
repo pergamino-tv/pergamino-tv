@@ -132,14 +132,32 @@ export function ordenarVencimientos(lista: Vencimiento[]): Vencimiento[] {
 }
 
 /** El peor estado de un vehículo (para marcar su tarjeta); `servicio`: el nivel de su próximo service. */
-export function peorNivel(v: VehiculoConVencimientos, hoy: string, aviso = DIAS_AVISO, servicio: Nivel | null = null): Nivel | null {
-  if (servicio === "vencido") return servicio;
-  let peor: Nivel | null = servicio === "pronto" ? servicio : null;
-  for (const f of [v.seguro_vencimiento, v.vtv_vencimiento, v.patente_vencimiento]) {
-    if (!f) continue;
-    const n = nivel(diasHasta(f.slice(0, 10), hoy), aviso);
-    if (n === "vencido") return n;
-    if (n === "pronto") peor = n;
+/** Qué papeles de un móvil vencieron (o vencen pronto): lo peor primero. Para el aviso de su tarjeta. */
+export type AlertaVehiculo = { nivel: "vencido" | "pronto"; que: ("Seguro" | "VTV" | "Patente" | "Service")[] };
+
+export function alertaVehiculo(v: VehiculoConVencimientos, hoy: string, aviso = DIAS_AVISO, servicio: Nivel | null = null): AlertaVehiculo | null {
+  const nivelDe = (f: string | null | undefined) => (f && /^\d{4}-\d{2}-\d{2}/.test(f) ? nivel(diasHasta(f.slice(0, 10), hoy), aviso) : null);
+  const items: [AlertaVehiculo["que"][number], Nivel | null][] = [
+    ["VTV", nivelDe(v.vtv_vencimiento)],
+    ["Seguro", nivelDe(v.seguro_vencimiento)],
+    ["Patente", nivelDe(v.patente_vencimiento)],
+    ["Service", servicio],
+  ];
+  for (const n of ["vencido", "pronto"] as const) {
+    const que = items.filter(([, x]) => x === n).map(([q]) => q);
+    if (que.length) return { nivel: n, que };
   }
-  return peor;
+  return null;
 }
+
+/** "VTV vencida", "Service pasado", "VTV y Service vencidos", "Seguro vence pronto"… */
+export function textoAlerta({ nivel: n, que }: AlertaVehiculo): string {
+  if (que.length === 1) {
+    const q = que[0];
+    if (n === "pronto") return q === "Service" ? "Service pronto" : `${q} vence pronto`;
+    return { VTV: "VTV vencida", Seguro: "Seguro vencido", Patente: "Patente vencida", Service: "Service pasado" }[q];
+  }
+  const lista = `${que.slice(0, -1).join(", ")} y ${que[que.length - 1]}`;
+  return n === "pronto" ? `${lista} vencen pronto` : `${lista} vencidos`;
+}
+

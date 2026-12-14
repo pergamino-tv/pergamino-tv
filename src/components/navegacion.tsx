@@ -11,6 +11,7 @@ type Item = { href: string; texto: string; icono: IconoApp; soloAdmin?: boolean;
 const LATERAL: Item[] = [
   { href: "/", texto: "Panel", icono: "panel" },
   { href: "/moviles", texto: "Móviles", icono: "moviles", tambien: ["/ubicaciones"] },
+  { href: "/services", texto: "Services", icono: "services" },
   { href: "/empleados", texto: "Empleados", icono: "empleados", soloAdmin: true },
   { href: "/productos", texto: "Inventario", icono: "inventario" },
   { href: "/traslados", texto: "Traslados", icono: "traslados" },

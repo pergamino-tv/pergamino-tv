@@ -165,6 +165,10 @@ export type Vehiculo = {
   /** Próximo service: a los X km y/o en una fecha. */
   service_proximo_km?: number | null;
   service_proxima_fecha?: string | null;
+  /** Km actual: el final de la última planilla, o cargado a mano (migración de km). */
+  km_actual?: number | null;
+  km_actual_fecha?: string | null;
+  km_actual_origen?: "planilla" | "manual" | null;
 };
 
 // ---------------------------------------------------------------------------

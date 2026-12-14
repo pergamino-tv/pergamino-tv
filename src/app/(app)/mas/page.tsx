@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarClock, ChartColumn, ChevronRight, IdCard, LogOut, Tags, TrafficCone, Users } from "lucide-react";
+import { CalendarClock, ChartColumn, ChevronRight, IdCard, LogOut, Tags, TrafficCone, Users, Wrench } from "lucide-react";
 import { Encabezado } from "@/components/encabezado";
 import { clasesBoton, IconoEnCaja, Insignia, Tarjeta } from "@/components/ui";
 import { obtenerUsuario } from "@/lib/auth";
@@ -12,8 +12,10 @@ export default async function PaginaAjustes() {
   const usuario = await obtenerUsuario();
   const esAdmin = usuario.rol === "admin";
 
+  const services = { href: "/services", texto: "Services", detalle: "Próximos services e historial de cada móvil", icono: Wrench };
   const opciones = esAdmin
     ? [
+        services,
         { href: "/vencimientos", texto: "Vencimientos", detalle: "Seguro, VTV, patente y licencias", icono: CalendarClock },
         { href: "/empleados", texto: "Empleados", detalle: "Nómina, DNI y licencias de conducir", icono: IdCard },
         { href: "/mas/usuarios", texto: "Usuarios de la app", detalle: "Quién puede ingresar, roles y accesos", icono: Users },
@@ -21,7 +23,7 @@ export default async function PaginaAjustes() {
         { href: "/multas", texto: "Multas", detalle: "Fotos de multas y quién manejaba", icono: TrafficCone },
         { href: "/reportes", texto: "Reportes", detalle: "Kilómetros y resúmenes", icono: ChartColumn },
       ]
-    : [];
+    : [services];
 
   return (
     <div className="max-w-2xl">
@@ -37,9 +39,9 @@ export default async function PaginaAjustes() {
         </Insignia>
       </Tarjeta>
 
-      {esAdmin && (
+      {opciones.length > 0 && (
         <section className="mt-6">
-          <h2 className="mb-2 text-lg font-bold tracking-tight">Administración</h2>
+          <h2 className="mb-2 text-lg font-bold tracking-tight">{esAdmin ? "Administración" : "Secciones"}</h2>
           <Tarjeta className="px-4">
             <ul className="divide-y divide-zinc-100">
               {opciones.map(({ href, texto, detalle, icono }) => (

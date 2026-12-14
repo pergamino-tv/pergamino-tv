@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   estadoService,
   estadosService,
+  kmActual,
   kmDeLecturas,
   leerKm,
   ordenarMantenimientos,
@@ -42,12 +43,49 @@ test("kmDeLecturas toma el último km y el ritmo de los últimos 90 días", () =
     { fecha: "2026-12-01", km: 103000 },
     { fecha: "2026-11-15", km: 101500 },
   ]);
-  assert.deepEqual(km, { km: 103000, fecha: "2026-12-01", kmPorDia: 100 });
+  assert.deepEqual(km, { km: 103000, fecha: "2026-12-01", kmPorDia: 100, retrocede: null });
   // Con menos de una semana de datos no hay ritmo.
   assert.equal(kmDeLecturas([{ fecha: "2026-12-01", km: 1 }, { fecha: "2026-12-03", km: 500 }])?.kmPorDia, null);
   // Un km mal leído (ritmo imposible) no da ritmo.
   assert.equal(kmDeLecturas([{ fecha: "2026-11-01", km: 1000 }, { fecha: "2026-11-11", km: 900000 }])?.kmPorDia, null);
   assert.equal(kmDeLecturas([]), null);
+});
+
+test("kmDeLecturas avisa si la última planilla tiene menos km que una anterior", () => {
+  const km = kmDeLecturas([
+    { fecha: "2026-12-01", km: 139466 },
+    { fecha: "2026-12-02", km: 193620 },
+    { fecha: "2026-12-03", km: 139780 },
+  ]);
+  assert.deepEqual(km?.retrocede, { fecha: "2026-12-02", km: 193620 });
+  assert.equal(kmDeLecturas([{ fecha: "2026-12-01", km: 1 }, { fecha: "2026-12-02", km: 2 }])?.retrocede, null);
+});
+
+test("kmActual: el guardado manda, con el ritmo de las planillas", () => {
+  const planillas = { km: 106193, fecha: "2026-12-07", kmPorDia: 80, retrocede: null };
+  // Sin la migración de km: las planillas recientes.
+  assert.deepEqual(kmActual({}, planillas), { ...planillas, origen: "planilla" });
+  assert.equal(kmActual({}, undefined), null);
+  // Guardado de una planilla vieja (más de 6 meses): igual se muestra.
+  assert.deepEqual(kmActual({ km_actual: 90000, km_actual_fecha: "2026-03-01", km_actual_origen: "planilla" }, undefined), {
+    km: 90000,
+    fecha: "2026-03-01",
+    kmPorDia: null,
+    origen: "planilla",
+    retrocede: null,
+  });
+  // A mano, más nuevo que la planilla: el de mano, con el ritmo de las planillas.
+  const manual = kmActual({ km_actual: 106500, km_actual_fecha: "2026-12-10", km_actual_origen: "manual" }, planillas);
+  assert.equal(manual?.km, 106500);
+  assert.equal(manual?.origen, "manual");
+  assert.equal(manual?.kmPorDia, 80);
+  // Una planilla posterior al guardado gana (por si el guardado quedó atrasado).
+  assert.equal(kmActual({ km_actual: 100000, km_actual_fecha: "2026-12-01", km_actual_origen: "manual" }, planillas)?.km, 106193);
+});
+
+test("estadosService usa el km guardado del móvil", () => {
+  const v = { id: "a", service_proximo_km: 110000, km_actual: 109000, km_actual_fecha: "2026-12-10", km_actual_origen: "manual" as const };
+  assert.equal(estadosService([v], {}, HOY).a.faltanKm, 1000);
 });
 
 test("estadoService sin próximo cargado no avisa", () => {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { armarVencimientos, diasHasta, nivel, ordenarVencimientos, peorNivel, textoDias, vencimientosDeMultas } from "./vencimientos";
+import { alertaVehiculo, armarVencimientos, diasHasta, nivel, ordenarVencimientos, textoAlerta, textoDias, vencimientosDeMultas } from "./vencimientos";
 
 test("diasHasta y nivel", () => {
   assert.equal(diasHasta("2026-12-20", "2026-12-14"), 6);
@@ -41,11 +41,21 @@ test("armarVencimientos ordena por urgencia y deja sin fecha al final; ignora em
   assert.equal(v[1].href, "/empleados/e1");
 });
 
-test("peorNivel de un vehículo", () => {
+test("alertaVehiculo: lo peor primero, y qué venció", () => {
   const v = { id: "a", codigo: "Auto 01", patente: null, seguro_vencimiento: "2027-01-05", vtv_vencimiento: "2027-06-01" };
-  assert.equal(peorNivel(v, "2026-12-14"), "pronto");
-  assert.equal(peorNivel({ ...v, vtv_vencimiento: "2026-12-13" }, "2026-12-14"), "vencido");
-  assert.equal(peorNivel({ ...v, seguro_vencimiento: null }, "2026-12-14"), null);
+  assert.deepEqual(alertaVehiculo(v, "2026-12-14"), { nivel: "pronto", que: ["Seguro"] });
+  assert.deepEqual(alertaVehiculo({ ...v, vtv_vencimiento: "2026-12-13" }, "2026-12-14"), { nivel: "vencido", que: ["VTV"] });
+  assert.deepEqual(alertaVehiculo({ ...v, vtv_vencimiento: "2026-12-01" }, "2026-12-14", undefined, "vencido"), { nivel: "vencido", que: ["VTV", "Service"] });
+  assert.equal(alertaVehiculo({ ...v, seguro_vencimiento: null }, "2026-12-14"), null);
+  assert.equal(alertaVehiculo({ ...v, seguro_vencimiento: null }, "2026-12-14", undefined, "ok"), null);
+});
+
+test("textoAlerta", () => {
+  assert.equal(textoAlerta({ nivel: "vencido", que: ["VTV"] }), "VTV vencida");
+  assert.equal(textoAlerta({ nivel: "vencido", que: ["Service"] }), "Service pasado");
+  assert.equal(textoAlerta({ nivel: "vencido", que: ["VTV", "Service"] }), "VTV y Service vencidos");
+  assert.equal(textoAlerta({ nivel: "pronto", que: ["Seguro"] }), "Seguro vence pronto");
+  assert.equal(textoAlerta({ nivel: "pronto", que: ["VTV", "Seguro", "Service"] }), "VTV, Seguro y Service vencen pronto");
 });
 
 test("multas: solo las que falta pagar y tienen fecha; avisan una semana antes", () => {

@@ -21,19 +21,21 @@ export async function guardarVehiculo(_previo: EstadoVehiculo, formData: FormDat
   if (!RE_UUID.test(id)) return { error: "Móvil no válido." };
   const validacion = validarVehiculo(formData, new Date().getFullYear());
   if ("error" in validacion) return validacion;
-  const { datos } = validacion;
+  const { datos, km } = validacion;
 
   const supabase = await crearClienteServidor();
   const { data: actual } = await supabase.from("ubicaciones").select("codigo, tipo").eq("id", id).maybeSingle();
   if (!actual || actual.tipo === "deposito") return { error: "Móvil no válido." };
 
+  // Un km cargado a mano vale desde hoy, hasta que llegue una planilla posterior.
+  const kmManual = km != null ? { km_actual: km, km_actual_fecha: hoyISO(Date.now()), km_actual_origen: "manual" } : {};
   const { error } = await supabase
     .from("ubicaciones")
-    .update({ ...datos, nombre: datos.patente ? `${actual.codigo} - ${datos.patente}` : actual.codigo })
+    .update({ ...datos, ...kmManual, nombre: datos.patente ? `${actual.codigo} - ${datos.patente}` : actual.codigo })
     .eq("id", id);
   if (error) {
     if (error.code === "PGRST204" || error.code === "42703") {
-      return { error: "Falta preparar la base para estos datos: corré la migración de móviles en Supabase." };
+      return { error: "Falta preparar la base para estos datos: corré en Supabase las migraciones pendientes (están en el README)." };
     }
     return { error: "No se pudo guardar. Probá de nuevo." };
   }

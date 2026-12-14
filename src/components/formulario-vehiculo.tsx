@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { guardarVehiculo, type EstadoVehiculo } from "@/app/(app)/ubicaciones/acciones";
 import { CampoFecha } from "@/components/campo-fecha";
 import { clasesBoton, claseCampo, claseEtiqueta, Tarjeta } from "@/components/ui";
+import { formatearFechaSola } from "@/lib/formato";
 import type { Vehiculo } from "@/lib/tipos";
 
 function Campo({ etiqueta, ayuda, children }: { etiqueta: string; ayuda?: string; children: React.ReactNode }) {
@@ -78,11 +79,35 @@ export function FormularioVehiculo({ v }: { v: Vehiculo }) {
 
       <Tarjeta id="service" className="scroll-mt-6 space-y-4 p-5 lg:p-6">
         <div>
-          <h2 className="text-lg font-bold tracking-tight">Próximo service</h2>
+          <h2 className="text-lg font-bold tracking-tight">Km y próximo service</h2>
           <p className="text-sm text-zinc-500">
-            Comparamos los km con la última planilla del móvil y avisamos 4 semanas antes. Al registrar un service se actualiza solo.
+            Comparamos el km actual con el del próximo service y avisamos 4 semanas antes. Al registrar un service se actualiza solo.
           </p>
         </div>
+        {"km_actual" in v && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Campo
+              etiqueta="Km actual"
+              ayuda={
+                v.km_actual != null && v.km_actual_fecha
+                  ? `${v.km_actual_origen === "manual" ? "Cargado a mano el" : "De la planilla del"} ${formatearFechaSola(v.km_actual_fecha)}. Se actualiza solo con cada planilla.`
+                  : "Se actualiza solo con cada planilla. Si el móvil no tiene planillas, cargalo a mano."
+              }
+            >
+              <input
+                name="km_actual"
+                inputMode="numeric"
+                defaultValue={v.km_actual != null ? v.km_actual.toLocaleString("es-AR") : ""}
+                placeholder="Ej. 106.193"
+                maxLength={12}
+                autoComplete="off"
+                className={claseCampo}
+              />
+              <input type="hidden" name="km_actual_previo" value={v.km_actual ?? ""} />
+              <input type="hidden" name="km_actual_origen_previo" value={v.km_actual_origen ?? ""} />
+            </Campo>
+          </div>
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           <Campo etiqueta="A los (km)" ayuda="Ej. 120.000">
             <input

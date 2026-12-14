@@ -596,6 +596,7 @@ export async function productosParaExportar(): Promise<ProductoExportado[]> {
 const COLUMNAS_VEHICULO_BASE = "id, tipo, codigo, nombre, patente, dominio, marca, modelo, anio";
 const COLUMNAS_VEHICULO_ETAPA4 = "seguro_compania, seguro_poliza, seguro_vencimiento, vtv_vencimiento, patente_vencimiento, notas";
 const COLUMNAS_VEHICULO_SERVICE = "service_proximo_km, service_proxima_fecha";
+const COLUMNAS_VEHICULO_KM = "km_actual, km_actual_fecha, km_actual_origen";
 
 /** Los vehículos activos. `faltaMigracion`: todavía no se corrió la migración de móviles. */
 export async function listarVehiculos(): Promise<{ vehiculos: Vehiculo[]; faltaMigracion: boolean }> {
@@ -606,7 +607,9 @@ export async function listarVehiculos(): Promise<{ vehiculos: Vehiculo[]; faltaM
   const supabase = await crearClienteServidor();
   const consulta = (columnas: string) =>
     supabase.from("ubicaciones").select(columnas).neq("tipo", "deposito").eq("activo", true).order("orden");
-  let { data, error } = await consulta(`${COLUMNAS_VEHICULO_BASE}, ${COLUMNAS_VEHICULO_ETAPA4}, ${COLUMNAS_VEHICULO_SERVICE}`);
+  let { data, error } = await consulta(`${COLUMNAS_VEHICULO_BASE}, ${COLUMNAS_VEHICULO_ETAPA4}, ${COLUMNAS_VEHICULO_SERVICE}, ${COLUMNAS_VEHICULO_KM}`);
+  // Sin la migración de km todavía (el km sale solo de las planillas).
+  if (error?.code === "42703") ({ data, error } = await consulta(`${COLUMNAS_VEHICULO_BASE}, ${COLUMNAS_VEHICULO_ETAPA4}, ${COLUMNAS_VEHICULO_SERVICE}`));
   // Sin la migración de mantenimiento todavía (no hay próximo service).
   if (error?.code === "42703") ({ data, error } = await consulta(`${COLUMNAS_VEHICULO_BASE}, ${COLUMNAS_VEHICULO_ETAPA4}`));
   let faltaMigracion = false;
@@ -667,6 +670,23 @@ export async function mantenimientosDe(ubicacionId: string): Promise<{ registros
     .eq("ubicacion_id", ubicacionId)
     .order("fecha", { ascending: false, nullsFirst: true })
     .limit(500);
+  if (esTablaFaltante(error)) return { registros: [], faltaTabla: true };
+  if (error) throw new Error(`No se pudo cargar el mantenimiento: ${error.message}`);
+  return { registros: (data ?? []) as Mantenimiento[], faltaTabla: false };
+}
+
+/** Services, cubiertas y reparaciones de toda la flota (para la sección Services). */
+export async function todosLosMantenimientos(): Promise<{ registros: Mantenimiento[]; faltaTabla: boolean }> {
+  "use cache: private";
+  cacheLife("app");
+  cacheTag(TAG_DATOS);
+  if (MODO_DEMO) return { registros: [], faltaTabla: false };
+  const supabase = await crearClienteServidor();
+  const { data, error } = await supabase
+    .from("mantenimientos")
+    .select("id, ubicacion_id, tipo, fecha, solo_mes, km, descripcion")
+    .order("fecha", { ascending: false, nullsFirst: true })
+    .limit(5000);
   if (esTablaFaltante(error)) return { registros: [], faltaTabla: true };
   if (error) throw new Error(`No se pudo cargar el mantenimiento: ${error.message}`);
   return { registros: (data ?? []) as Mantenimiento[], faltaTabla: false };

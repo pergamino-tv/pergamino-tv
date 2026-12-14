@@ -13,7 +13,7 @@ import { obtenerUsuario } from "@/lib/auth";
 import { detalleUbicacion, kmDeVehiculos, listarVehiculos, mantenimientosDe, miniaturasDeProductos, trasladosRecientes } from "@/lib/datos";
 import { filaEquipo } from "@/lib/filas";
 import { compararSku, formatearDia, formatearFecha, hoyISO } from "@/lib/formato";
-import { estadoService, sumarDias } from "@/lib/mantenimiento";
+import { estadoService, kmActual, sumarDias } from "@/lib/mantenimiento";
 import { ahora } from "@/lib/reloj";
 
 export const metadata: Metadata = { title: "Inventario del móvil" };
@@ -124,8 +124,8 @@ export default async function PaginaUbicacion({ params, searchParams }: PageProp
           idMovil={vehiculo.id}
           registros={mantenimiento.registros}
           faltaTabla={mantenimiento.faltaTabla}
-          servicio={estadoService(vehiculo, kms[vehiculo.id], hoy)}
-          km={kms[vehiculo.id] ?? null}
+          servicio={estadoService(vehiculo, kmActual(vehiculo, kms[vehiculo.id]), hoy)}
+          km={kmActual(vehiculo, kms[vehiculo.id])}
           editable={usuario.rol === "admin"}
         />
       )}

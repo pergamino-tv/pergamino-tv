@@ -5,8 +5,8 @@ import { TituloSeccion, Vacio } from "@/components/ui";
 import { obtenerUsuario } from "@/lib/auth";
 import { kmDeVehiculos, listarVehiculos, resumenUbicaciones } from "@/lib/datos";
 import { hoyISO, plural } from "@/lib/formato";
-import { estadosService, sumarDias } from "@/lib/mantenimiento";
-import { DIAS_AVISO, peorNivel } from "@/lib/vencimientos";
+import { estadosService, kmActual, sumarDias } from "@/lib/mantenimiento";
+import { alertaVehiculo, DIAS_AVISO } from "@/lib/vencimientos";
 import { ahora } from "@/lib/reloj";
 
 export const metadata: Metadata = { title: "Móviles" };
@@ -15,8 +15,10 @@ export default async function PaginaMoviles() {
   await obtenerUsuario();
   const [ubicaciones, momento, { vehiculos }] = await Promise.all([resumenUbicaciones(), ahora(), listarVehiculos()]);
   const hoy = hoyISO(momento);
-  const servicios = estadosService(vehiculos, await kmDeVehiculos(sumarDias(hoy, -180)), hoy);
-  const avisoPorMovil = new Map(vehiculos.map((v) => [v.id, peorNivel(v, hoy, DIAS_AVISO, servicios[v.id]?.nivel ?? null)]));
+  const kms = await kmDeVehiculos(sumarDias(hoy, -180));
+  const servicios = estadosService(vehiculos, kms, hoy);
+  const kmPorMovil = new Map(vehiculos.map((v) => [v.id, kmActual(v, kms[v.id])?.km ?? null]));
+  const alertaPorMovil = new Map(vehiculos.map((v) => [v.id, alertaVehiculo(v, hoy, DIAS_AVISO, servicios[v.id]?.nivel ?? null)]));
   const flota = ubicaciones.filter((u) => u.tipo !== "deposito");
   const depositos = ubicaciones.filter((u) => u.tipo === "deposito");
   const equipos = flota.reduce((s, u) => s + u.cantidad, 0);
@@ -33,7 +35,7 @@ export default async function PaginaMoviles() {
       ) : (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:gap-4 xl:grid-cols-5">
           {flota.map((u) => (
-            <TarjetaUbicacion key={u.id} u={u} ahora={momento} aviso={avisoPorMovil.get(u.id)} />
+            <TarjetaUbicacion key={u.id} u={u} ahora={momento} alerta={alertaPorMovil.get(u.id)} km={kmPorMovil.get(u.id)} />
           ))}
         </div>
       )}

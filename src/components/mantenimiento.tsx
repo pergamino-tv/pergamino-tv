@@ -29,6 +29,26 @@ const TONO_TIPO: Record<TipoMantenimiento, "negro" | "gris" | "contorno"> = {
   reparacion: "gris",
 };
 
+/** "120.000 km", "15/03/2027" o "120.000 km o el 15/03/2027". */
+export function textoProximo(servicio: EstadoService): string {
+  return [servicio.proximoKm != null && `${miles(servicio.proximoKm)} km`, servicio.proximaFecha && formatearFechaSola(servicio.proximaFecha)]
+    .filter(Boolean)
+    .join(" o el ");
+}
+
+/** "Faltan 13.807 km · ≈ 20/03/2027 a este ritmo", "Pasado por 2.314 km"… */
+export function detalleProximo(servicio: EstadoService): string {
+  return [
+    servicio.faltanKm != null &&
+      (servicio.faltanKm > 0 ? `Faltan ${miles(servicio.faltanKm)} km` : servicio.faltanKm === 0 ? "Ya llegó" : `Pasado por ${miles(-servicio.faltanKm)} km`),
+    servicio.proximoKm != null && servicio.faltanKm == null && "Sin km actual para comparar",
+    servicio.estimada && servicio.fecha && `≈ ${formatearFechaSola(servicio.fecha)} a este ritmo`,
+    servicio.dias != null && servicio.nivel !== "ok" && textoDias(servicio.dias).replace("Vence", "Toca").replace("Venció", "Tocaba"),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 function Caja({ titulo, tono = "nada", children }: { titulo: string; tono?: Nivel | "nada"; children: React.ReactNode }) {
   return (
     <div className={`rounded-2xl p-3 ring-1 ${COLOR[tono]}`}>
@@ -100,22 +120,8 @@ export function FichaMantenimiento({
                 </p>
               ) : (
                 <>
-                  <p className="mt-0.5 font-bold tabular-nums">
-                    {[servicio.proximoKm != null && `${miles(servicio.proximoKm)} km`, servicio.proximaFecha && formatearFechaSola(servicio.proximaFecha)]
-                      .filter(Boolean)
-                      .join(" o el ")}
-                  </p>
-                  <p className="text-xs font-semibold">
-                    {[
-                      servicio.faltanKm != null &&
-                        (servicio.faltanKm > 0 ? `Faltan ${miles(servicio.faltanKm)} km` : servicio.faltanKm === 0 ? "Ya llegó" : `Pasado por ${miles(-servicio.faltanKm)} km`),
-                      servicio.proximoKm != null && servicio.faltanKm == null && "Sin km de planillas para comparar",
-                      servicio.estimada && servicio.fecha && `≈ ${formatearFechaSola(servicio.fecha)} a este ritmo`,
-                      servicio.dias != null && servicio.nivel !== "ok" && textoDias(servicio.dias).replace("Vence", "Toca").replace("Venció", "Tocaba"),
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </p>
+                  <p className="mt-0.5 font-bold tabular-nums">{textoProximo(servicio)}</p>
+                  <p className="text-xs font-semibold">{detalleProximo(servicio)}</p>
                 </>
               )}
             </Caja>
@@ -129,17 +135,33 @@ export function FichaMantenimiento({
                 <p className="mt-0.5 text-sm text-zinc-400">Sin registros</p>
               )}
             </Caja>
-            <Caja titulo="Kilometraje">
+            <Caja titulo="Km actual" tono={km?.retrocede ? "pronto" : "nada"}>
               {km ? (
                 <>
                   <p className="mt-0.5 font-bold text-zinc-900 tabular-nums">{miles(km.km)} km</p>
                   <p className="text-xs">
-                    Planilla del {formatearFechaSola(km.fecha).slice(0, 5)}
+                    {km.origen === "manual" ? "Cargado a mano el " : "Última planilla: "}
+                    {formatearFechaSola(km.fecha)}
                     {km.kmPorDia ? ` · ≈ ${miles(Math.round(km.kmPorDia))} km por día` : ""}
                   </p>
+                  {km.retrocede && (
+                    <p className="mt-1 text-xs font-semibold">
+                      Ojo: la planilla del {formatearFechaSola(km.retrocede.fecha)} tenía {miles(km.retrocede.km)} km, más que la última. Revisá los km.
+                    </p>
+                  )}
                 </>
               ) : (
-                <p className="mt-0.5 text-sm text-zinc-400">Sin planillas con km</p>
+                <p className="mt-0.5 text-sm text-zinc-400">
+                  Sin planillas con km
+                  {editable && (
+                    <>
+                      {" · "}
+                      <Link href={`/ubicaciones/${idMovil}/editar#service`} className="font-semibold text-marca-600 hover:text-marca-700">
+                        cargar a mano
+                      </Link>
+                    </>
+                  )}
+                </p>
               )}
             </Caja>
           </div>
@@ -170,33 +192,7 @@ export function FichaMantenimiento({
             {historial.length === 0 ? (
               <p className="py-4 text-sm text-zinc-400">Todavía no hay services ni reparaciones cargados.</p>
             ) : (
-              <ul className="divide-y divide-zinc-100">
-                {historial.map((r) => {
-                  const Icono = r.tipo === "service" ? Gauge : r.tipo === "neumaticos" ? CircleDot : Wrench;
-                  return (
-                    <li key={r.id} className="flex items-start gap-3 py-2.5">
-                      <Icono className="mt-0.5 size-4 shrink-0 text-zinc-400" aria-hidden />
-                      <div className="min-w-0 flex-1">
-                        <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                          <span className="font-semibold tabular-nums">{textoFechaMantenimiento(r)}</span>
-                          <Insignia tono={TONO_TIPO[r.tipo]}>{NOMBRE_MANTENIMIENTO[r.tipo]}</Insignia>
-                          {r.km != null && <span className="text-sm text-zinc-500 tabular-nums">{miles(r.km)} km</span>}
-                        </p>
-                        <p className="text-sm whitespace-pre-line text-zinc-600">{r.descripcion}</p>
-                      </div>
-                      {editable && (
-                        <Link
-                          href={`/ubicaciones/${idMovil}/mantenimiento/${r.id}`}
-                          className="grid size-8 shrink-0 place-items-center rounded-full text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
-                          aria-label="Editar"
-                        >
-                          <Pencil className="size-4" />
-                        </Link>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
+              <ListaHistorial idMovil={idMovil} registros={historial} editable={editable} />
             )}
             {editable && (
               <Link href={nuevo("neumaticos")} className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-zinc-500 hover:text-zinc-800">
@@ -208,5 +204,38 @@ export function FichaMantenimiento({
         </>
       )}
     </Tarjeta>
+  );
+}
+
+/** Historial de mantenimiento de un móvil (ya ordenado). */
+export function ListaHistorial({ idMovil, registros: historial, editable }: { idMovil: string; registros: Mantenimiento[]; editable: boolean }) {
+  return (
+    <ul className="divide-y divide-zinc-100">
+      {historial.map((r) => {
+        const Icono = r.tipo === "service" ? Gauge : r.tipo === "neumaticos" ? CircleDot : Wrench;
+        return (
+          <li key={r.id} className="flex items-start gap-3 py-2.5">
+            <Icono className="mt-0.5 size-4 shrink-0 text-zinc-400" aria-hidden />
+            <div className="min-w-0 flex-1">
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <span className="font-semibold tabular-nums">{textoFechaMantenimiento(r)}</span>
+                <Insignia tono={TONO_TIPO[r.tipo]}>{NOMBRE_MANTENIMIENTO[r.tipo]}</Insignia>
+                {r.km != null && <span className="text-sm text-zinc-500 tabular-nums">{miles(r.km)} km</span>}
+              </p>
+              <p className="text-sm whitespace-pre-line text-zinc-600">{r.descripcion}</p>
+            </div>
+            {editable && (
+              <Link
+                href={`/ubicaciones/${idMovil}/mantenimiento/${r.id}`}
+                className="grid size-8 shrink-0 place-items-center rounded-full text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+                aria-label="Editar"
+              >
+                <Pencil className="size-4" />
+              </Link>
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
