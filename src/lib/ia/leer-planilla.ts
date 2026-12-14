@@ -1,0 +1,258 @@
+import "server-only";
+import Anthropic from "@anthropic-ai/sdk";
+import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import { z } from "zod";
+import {
+  fechaDePlanilla,
+  normalizarHora,
+  normalizarKm,
+  TIPOS_BLOQUE,
+  type TipoBloque,
+} from "@/lib/planillas";
+
+/** Un turno leído de la foto. */
+export type BloqueLeido = {
+  hora_entrada: string | null;
+  hora_salida: string | null;
+  km_inicio: number | null;
+  km_fin: number | null;
+  /** Lo que dice la planilla en KM TOT y KM EXC (para compararlo con la cuenta). */
+  km_total_escrito: number | null;
+  km_exceso_escrito: number | null;
+  destinos: string[];
+  camarografo: string | null;
+};
+
+/** Lo que se pudo leer de una planilla. `dudosos` son los campos a revisar. */
+export type LecturaPlanilla = {
+  fecha: string | null;
+  patente: string | null;
+  numero_movil: string | null;
+  cliente: string | null;
+  chofer: string | null;
+  observaciones: string | null;
+  bloques: Record<TipoBloque, BloqueLeido | null>;
+  /** "fecha", "patente", "camara1.km_fin"… con confianza media o baja. */
+  dudosos: string[];
+};
+
+export type ResultadoLectura =
+  | { ok: true; lectura: LecturaPlanilla }
+  | { ok: false; motivo: "no_es_planilla" | "ilegible" | "sin_clave" | "error"; detalle?: string };
+
+const Confianza = z
+  .enum(["alta", "media", "baja"])
+  .describe("alta = se lee sin dudas; media = se lee pero algún carácter es dudoso; baja = casi ilegible o adivinado.");
+
+const texto = (descripcion: string) =>
+  z.object({ valor: z.string().nullable(), confianza: Confianza }).describe(descripcion);
+const entero = (descripcion: string) =>
+  z.object({ valor: z.number().int().nullable(), confianza: Confianza }).describe(descripcion);
+
+const Bloque = z.object({
+  tipo: z.enum(["lapegue", "camara1", "camara2"]).describe("LAPEGUE, CÁMARA 1 o CÁMARA 2."),
+  tiene_datos: z.boolean().describe("false si el bloque está vacío (sin horarios ni kilómetros escritos)."),
+  hora_entrada: texto('Hora de entrada como "HH:MM" (24 h).'),
+  hora_salida: texto('Hora de salida como "HH:MM" (24 h).'),
+  km_inicio: entero("KM INICIO: lectura del cuentakilómetros, entero sin puntos (139.497 → 139497)."),
+  km_fin: entero("KM FIN: lectura del cuentakilómetros, entero sin puntos."),
+  km_total_escrito: entero("Lo que está escrito en KM TOT, tal cual (no lo calcules)."),
+  km_exceso_escrito: entero("Lo que está escrito en KM EXC 60, tal cual (no lo calcules)."),
+  destinos: z
+    .object({ valor: z.array(z.string()), confianza: Confianza })
+    .describe("Cada destino o dirección por separado, en el orden escrito."),
+  camarografo: texto("Nombre del camarógrafo de ese bloque, como está escrito."),
+});
+
+const Respuesta = z.object({
+  es_planilla: z.boolean().describe("true si la foto es una planilla de kilómetros de un móvil."),
+  legible: z.boolean().describe("false si está tan borrosa, cortada o movida que no se pueden leer los datos principales."),
+  fecha: z
+    .object({
+      dia: z.number().int().nullable(),
+      mes: z.number().int().nullable(),
+      anio: z.number().int().nullable().describe("Solo si está escrito; si no, null."),
+      confianza: Confianza,
+    })
+    .describe("Fecha de la planilla (suele estar como 2/12, sin año)."),
+  patente: texto('Patente del vehículo tal como está escrita (ej. "008").'),
+  numero_movil: texto("Número de móvil (suele estar dentro de un círculo)."),
+  cliente: texto('Lo escrito en "Servicio para".'),
+  chofer: texto("Nombre del chofer, solo si la planilla tiene un lugar para el chofer y está completo."),
+  bloques: z.array(Bloque).describe("Siempre los tres bloques, en orden: lapegue, camara1, camara2."),
+  observaciones: texto("Lo escrito en Observaciones."),
+});
+
+const INSTRUCCIONES = `Leés fotos de planillas de kilómetros en papel de una productora de TV de Pergamino, Argentina. Cada móvil (vehículo) entrega una planilla por día. Los datos se cargan en un sistema interno y una persona los revisa antes de guardarlos.
+
+Cómo es la planilla:
+- Arriba: fecha (casi siempre día/mes sin año, ej. "2/12"), patente del vehículo (ej. "008"), número de móvil (un número dentro de un círculo) y "Servicio para" (el cliente).
+- Tres bloques, uno por turno: LAPEGUE (se completa solo a veces), CÁMARA 1 y CÁMARA 2. Cada bloque tiene Hora entrada, Hora salida, KM INICIO, KM FIN, KM TOT, KM EXC 60, Destinos y el nombre del camarógrafo.
+- Al final: Observaciones.
+
+Reglas:
+- Copiá solo lo que está escrito. No inventes ni completes datos que no están. Si un bloque está vacío, marcalo con tiene_datos=false y dejá sus campos en null.
+- Los kilómetros son lecturas del cuentakilómetros con punto de miles: "139.497" es 139497. Devolvé enteros sin puntos.
+- KM TOT y KM EXC devolvelos como están escritos, aunque la cuenta no dé: el sistema los compara con su propio cálculo.
+- Horas en formato 24 h "HH:MM": "6" o "6 hs" es "06:00"; "21" es "21:00".
+- Destinos: separalos (suelen ir separados por "/", comas o renglones) y escribí cada uno legible, con mayúscula inicial ("Sucre 5200", "Costanera Norte").
+- Nombres de personas con mayúscula inicial ("Valentín Correa").
+- Confianza: usá "alta" solo si el dato se lee sin ninguna duda. Si dudás de un dígito de un kilómetro o de una letra de un nombre, poné "media" o "baja": la persona que revisa va a mirar esos campos. Un dato dudoso marcado como dudoso es mucho mejor que uno equivocado marcado como seguro.`;
+
+const MAX_TEXTO = 200;
+
+const limpiarTexto = (v: string | null | undefined, max = MAX_TEXTO) => {
+  const t = v?.replace(/\s+/g, " ").trim() ?? "";
+  return t ? t.slice(0, max) : null;
+};
+
+function convertir(r: z.infer<typeof Respuesta>, hoy: string): LecturaPlanilla {
+  const dudosos: string[] = [];
+  const marcar = (campo: string, c: string, tieneValor = true) => {
+    if (c !== "alta" && tieneValor) dudosos.push(campo);
+  };
+
+  const fecha = fechaDePlanilla(r.fecha.dia, r.fecha.mes, r.fecha.anio, hoy);
+  if (r.fecha.confianza !== "alta" || !fecha) dudosos.push("fecha");
+  marcar("patente", r.patente.confianza, r.patente.valor != null);
+  marcar("numero_movil", r.numero_movil.confianza, r.numero_movil.valor != null);
+  marcar("cliente", r.cliente.confianza, r.cliente.valor != null);
+  marcar("chofer", r.chofer.confianza, r.chofer.valor != null);
+  marcar("observaciones", r.observaciones.confianza, r.observaciones.valor != null);
+
+  const bloques = { lapegue: null, camara1: null, camara2: null } as Record<TipoBloque, BloqueLeido | null>;
+  for (const tipo of TIPOS_BLOQUE) {
+    const b = r.bloques.find((x) => x.tipo === tipo);
+    if (!b) continue;
+    const leido: BloqueLeido = {
+      hora_entrada: normalizarHora(b.hora_entrada.valor),
+      hora_salida: normalizarHora(b.hora_salida.valor),
+      km_inicio: normalizarKm(b.km_inicio.valor),
+      km_fin: normalizarKm(b.km_fin.valor),
+      km_total_escrito: normalizarKm(b.km_total_escrito.valor),
+      km_exceso_escrito: normalizarKm(b.km_exceso_escrito.valor),
+      destinos: b.destinos.valor.map((d) => limpiarTexto(d)).filter((d): d is string => Boolean(d)).slice(0, 30),
+      camarografo: limpiarTexto(b.camarografo.valor, 120),
+    };
+    const vacio =
+      !b.tiene_datos &&
+      leido.km_inicio == null &&
+      leido.km_fin == null &&
+      leido.hora_entrada == null &&
+      leido.hora_salida == null &&
+      leido.destinos.length === 0 &&
+      leido.camarografo == null;
+    if (vacio) continue;
+    bloques[tipo] = leido;
+    const campos = [
+      ["hora_entrada", b.hora_entrada],
+      ["hora_salida", b.hora_salida],
+      ["km_inicio", b.km_inicio],
+      ["km_fin", b.km_fin],
+      ["destinos", b.destinos],
+      ["camarografo", b.camarografo],
+    ] as const;
+    for (const [campo, dato] of campos) {
+      const tieneValor = Array.isArray(dato.valor) ? dato.valor.length > 0 : dato.valor != null;
+      marcar(`${tipo}.${campo}`, dato.confianza, tieneValor);
+    }
+    // Un valor que estaba escrito pero no se pudo interpretar también va a revisión.
+    if (b.hora_entrada.valor && !leido.hora_entrada) dudosos.push(`${tipo}.hora_entrada`);
+    if (b.hora_salida.valor && !leido.hora_salida) dudosos.push(`${tipo}.hora_salida`);
+  }
+
+  return {
+    fecha,
+    patente: limpiarTexto(r.patente.valor, 20),
+    numero_movil: limpiarTexto(r.numero_movil.valor, 20),
+    cliente: limpiarTexto(r.cliente.valor),
+    chofer: limpiarTexto(r.chofer.valor, 120),
+    observaciones: limpiarTexto(r.observaciones.valor, 2000),
+    bloques,
+    dudosos: [...new Set(dudosos)],
+  };
+}
+
+/**
+ * Pide a Claude que lea la foto (o las fotos) de una planilla. `hoy` =
+ * "AAAA-MM-DD" en Argentina, para completar el año de la fecha.
+ */
+export async function leerPlanilla(fotos: Uint8Array[], hoy: string): Promise<ResultadoLectura> {
+  if (!process.env.ANTHROPIC_API_KEY) return { ok: false, motivo: "sin_clave" };
+
+  const contenido: Anthropic.Beta.Messages.BetaContentBlockParam[] = [];
+  fotos.forEach((jpeg, i) => {
+    if (fotos.length > 1) contenido.push({ type: "text", text: `Foto ${i + 1} de ${fotos.length}:` });
+    contenido.push({
+      type: "image",
+      source: { type: "base64", media_type: "image/jpeg", data: Buffer.from(jpeg).toString("base64") },
+    });
+  });
+  contenido.push({ type: "text", text: "Leé la planilla y devolvé los datos." });
+
+  try {
+    const cliente = new Anthropic();
+    const respuesta = await cliente.beta.messages.parse({
+      model: "claude-opus-5-5",
+      max_tokens: 16000,
+      // Si el modelo declina por error, otro modelo retoma el pedido.
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      // Letra a mano: razonamiento medio para leer bien los números.
+      output_config: { effort: "medium", format: betaZodOutputFormat(Respuesta) },
+      system: INSTRUCCIONES,
+      messages: [{ role: "user", content: contenido }],
+    });
+    if (respuesta.stop_reason === "refusal") return { ok: false, motivo: "error", detalle: "rechazado" };
+    const r = respuesta.parsed_output;
+    if (!r) return { ok: false, motivo: "error", detalle: `sin datos (${respuesta.stop_reason})` };
+    if (!r.es_planilla) return { ok: false, motivo: "no_es_planilla" };
+    if (!r.legible) return { ok: false, motivo: "ilegible" };
+    return { ok: true, lectura: convertir(r, hoy) };
+  } catch (error) {
+    if (error instanceof Anthropic.AuthenticationError) return { ok: false, motivo: "sin_clave" };
+    if (error instanceof Anthropic.APIError) return { ok: false, motivo: "error", detalle: `${error.status} ${error.message}` };
+    throw error;
+  }
+}
+
+/** Lectura de ejemplo para el modo demo (la planilla del 2/12 del pedido). */
+export function lecturaDemo(hoy: string, n: number): LecturaPlanilla {
+  const fecha = fechaDePlanilla(2, 12, null, hoy);
+  const base = 139497 + n * 211;
+  return {
+    fecha,
+    patente: n % 2 ? "009" : "008",
+    numero_movil: "2",
+    cliente: "Noticiero central",
+    chofer: null,
+    observaciones: n % 2 ? null : "Cubierta trasera con poco aire.",
+    bloques: {
+      lapegue: null,
+      camara1: {
+        hora_entrada: "06:00",
+        hora_salida: "21:00",
+        km_inicio: base,
+        km_fin: base + 123,
+        km_total_escrito: 123,
+        km_exceso_escrito: 63,
+        destinos: ["Sucre 5200", "Costanera Norte", "Hipólito Yrigoyen 1501", "Días Vélez 5438", "Club Pescador", "Don Torcuato"],
+        camarografo: "Valentín Correa",
+      },
+      camara2:
+        n % 2
+          ? {
+              hora_entrada: "14:00",
+              hora_salida: "22:30",
+              km_inicio: base + 123,
+              km_fin: base + 171,
+              km_total_escrito: 48,
+              km_exceso_escrito: 0,
+              destinos: ["Estadio", "Centro"],
+              camarografo: "Martín Sosa",
+            }
+          : null,
+    },
+    dudosos: ["numero_movil", "camara1.km_fin", "camara1.destinos"],
+  };
+}

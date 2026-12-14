@@ -159,3 +159,77 @@ export type Vehiculo = {
   patente_vencimiento?: string | null;
   notas?: string | null;
 };
+
+// ---------------------------------------------------------------------------
+// Planillas de kilómetros
+// ---------------------------------------------------------------------------
+
+export type TipoBloquePlanilla = "lapegue" | "camara1" | "camara2";
+export type ModoPlanillaKm = "por_turno" | "todo_junto";
+
+/** Un turno guardado. Horas "HH:MM". */
+export type BloquePlanilla = {
+  tipo: TipoBloquePlanilla;
+  hora_entrada: string | null;
+  hora_salida: string | null;
+  km_inicio: number | null;
+  km_fin: number | null;
+  km_total: number | null;
+  km_exceso: number | null;
+  destinos: string[];
+  camarografo: string | null;
+  empleado_id: string | null;
+};
+
+/** Una planilla guardada con sus turnos. `fecha` = "AAAA-MM-DD". */
+export type Planilla = {
+  id: string;
+  fecha: string;
+  ubicacion: { id: string; codigo: string; patente: string | null };
+  cliente: string | null;
+  patente_planilla: string | null;
+  movil_planilla: string | null;
+  chofer_id: string | null;
+  modo: ModoPlanillaKm;
+  km_cubiertos: number;
+  tarifa_km: number | null;
+  km_total: number;
+  km_exceso: number;
+  observaciones: string | null;
+  fotos: string[];
+  created_at: string;
+  bloques: BloquePlanilla[];
+};
+
+/** Filtros del historial y de los reportes. Fechas "AAAA-MM-DD". */
+export type FiltrosPlanillas = {
+  ubicacion?: string;
+  patente?: string;
+  desde?: string;
+  hasta?: string;
+  camarografo?: string;
+  cliente?: string;
+};
+
+/** Cómo estaba una planilla antes o después de una corrección. */
+export type FotoPlanillaGuardada = Omit<Planilla, "id" | "ubicacion" | "created_at"> & { ubicacion_id: string };
+
+export type CambioPlanilla = {
+  id: number;
+  fecha: string;
+  usuario: string | null;
+  motivo: string | null;
+  antes: FotoPlanillaGuardada;
+  despues: FotoPlanillaGuardada;
+};
+
+/** Ficha de una planilla: fotos con enlace, quién la cargó y sus correcciones. */
+export type DetallePlanilla = Planilla & {
+  fotosUrl: { ruta: string; url: string | null }[];
+  cargada_por: string | null;
+  updated_at: string;
+  chofer: string | null;
+  cambios: CambioPlanilla[];
+};
+
+export type NombreEmpleado = { id: string; nombre: string };

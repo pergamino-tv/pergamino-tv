@@ -19,22 +19,30 @@ import {
   PERFILES_DEMO,
 } from "@/lib/demo/datos";
 import { MODO_DEMO } from "@/lib/demo/modo";
+import { demoBuscarPlanillas, demoContextoKm, demoDetallePlanilla } from "@/lib/demo/planillas";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { BUCKET_EMPLEADOS, CAMPOS_FOTO } from "@/lib/documentos";
 import { nombreEquipo } from "@/lib/formato";
 import type { ContextoImportacion, ProductoExistente } from "@/lib/importacion/tabla";
+import { KM_CUBIERTOS_POR_DEFECTO, TIPOS_BLOQUE, ultimoKm } from "@/lib/planillas";
 import { siguienteSku } from "@/lib/productos";
 import type {
+  BloquePlanilla,
+  CambioPlanilla,
   Categoria,
+  DetallePlanilla,
   EstadoProducto,
   Empleado,
   EstadisticasPanel,
   FichaProducto,
+  FiltrosPlanillas,
   FiltrosProductos,
   FiltrosTraslados,
   FotoProducto,
   MovimientoFicha,
+  NombreEmpleado,
   Perfil,
+  Planilla,
   ProductoConUbicacion,
   ProductoEnUbicacion,
   ProductoLista,
@@ -598,4 +606,199 @@ export async function listarVehiculos(): Promise<{ vehiculos: Vehiculo[]; faltaM
   }
   if (error) throw new Error(`No se pudieron cargar los móviles: ${error.message}`);
   return { vehiculos: (data ?? []) as unknown as Vehiculo[], faltaMigracion };
+}
+
+// ---------------------------------------------------------------------------
+// Planillas de kilómetros
+// ---------------------------------------------------------------------------
+
+export const BUCKET_PLANILLAS = "planillas";
+
+const COLUMNAS_PLANILLA =
+  "id, fecha, cliente, patente_planilla, movil_planilla, chofer_id, modo, km_cubiertos, tarifa_km, km_total, km_exceso, observaciones, fotos, created_at, ubicacion:ubicaciones(id, codigo, patente), bloques:planilla_bloques(tipo, hora_entrada, hora_salida, km_inicio, km_fin, km_total, km_exceso, destinos, camarografo, empleado_id)";
+
+type FilaPlanilla = Omit<Planilla, "tarifa_km"> & { tarifa_km: number | string | null };
+
+const hhmm = (h: string | null) => (h ? h.slice(0, 5) : null);
+
+function armarPlanilla(f: FilaPlanilla): Planilla {
+  const bloques = [...(f.bloques ?? [])]
+    .map((b: BloquePlanilla) => ({ ...b, hora_entrada: hhmm(b.hora_entrada), hora_salida: hhmm(b.hora_salida), destinos: b.destinos ?? [] }))
+    .sort((a, b) => TIPOS_BLOQUE.indexOf(a.tipo) - TIPOS_BLOQUE.indexOf(b.tipo));
+  return { ...f, tarifa_km: f.tarifa_km == null ? null : Number(f.tarifa_km), fotos: f.fotos ?? [], bloques };
+}
+
+/** Km cubiertos por salida (config `km_cubiertos`, hoy 60). */
+export async function kmCubiertos(): Promise<number> {
+  "use cache: private";
+  cacheLife("app");
+  cacheTag(TAG_DATOS);
+  if (MODO_DEMO) return KM_CUBIERTOS_POR_DEFECTO;
+  const supabase = await crearClienteServidor();
+  const { data } = await supabase.from("config").select("valor").eq("clave", "km_cubiertos").maybeSingle();
+  const n = Number(data?.valor);
+  return Number.isFinite(n) && n >= 0 ? n : KM_CUBIERTOS_POR_DEFECTO;
+}
+
+/** Id y nombre de los empleados activos (los ve cualquier usuario, para elegir camarógrafos). */
+export async function nombresEmpleados(): Promise<NombreEmpleado[]> {
+  "use cache: private";
+  cacheLife("app");
+  cacheTag(TAG_DATOS);
+  if (MODO_DEMO) return EMPLEADOS_DEMO.filter((e) => e.activo).map(({ id, nombre }) => ({ id, nombre }));
+  const supabase = await crearClienteServidor();
+  const { data, error } = await supabase.rpc("nombres_empleados");
+  if (error) return [];
+  return (data ?? []) as NombreEmpleado[];
+}
+
+/**
+ * Planillas con sus turnos, de la más nueva a la más vieja. Sin `limite`
+ * trae todas las del filtro (para reportes). `faltaTabla`: todavía no se
+ * corrió la migración de planillas.
+ */
+export async function buscarPlanillas(
+  filtros: FiltrosPlanillas,
+  limite?: number,
+): Promise<{ planillas: Planilla[]; faltaTabla: boolean }> {
+  "use cache: private";
+  cacheLife("app");
+  cacheTag(TAG_DATOS);
+  if (MODO_DEMO) return { planillas: demoBuscarPlanillas(filtros, limite), faltaTabla: false };
+  const supabase = await crearClienteServidor();
+
+  let ids: string[] | null = null;
+  if (filtros.camarografo) {
+    const { data, error } = await supabase
+      .from("planilla_bloques")
+      .select("planilla_id")
+      .ilike("camarografo", `%${filtros.camarografo}%`)
+      .limit(3000);
+    if (esTablaFaltante(error)) return { planillas: [], faltaTabla: true };
+    if (error) throw new Error(`No se pudieron cargar las planillas: ${error.message}`);
+    ids = [...new Set((data ?? []).map((d) => d.planilla_id as string))];
+    if (ids.length === 0) return { planillas: [], faltaTabla: false };
+  }
+  let lugares: string[] = [];
+  if (filtros.patente) {
+    const patron = `%${filtros.patente.replace(/[%,()]/g, "")}%`;
+    const { data } = await supabase.from("ubicaciones").select("id").or(`patente.ilike.${patron},dominio.ilike.${patron}`);
+    lugares = (data ?? []).map((d) => d.id as string);
+  }
+
+  const armar = () => {
+    let q = supabase.from("planillas").select(COLUMNAS_PLANILLA);
+    if (filtros.ubicacion) q = q.eq("ubicacion_id", filtros.ubicacion);
+    if (filtros.desde) q = q.gte("fecha", filtros.desde);
+    if (filtros.hasta) q = q.lte("fecha", filtros.hasta);
+    if (filtros.cliente) q = q.ilike("cliente", `%${filtros.cliente}%`);
+    if (filtros.patente) {
+      const patron = `%${filtros.patente.replace(/[%,()]/g, "")}%`;
+      q = q.or([`patente_planilla.ilike.${patron}`, ...(lugares.length ? [`ubicacion_id.in.(${lugares.join(",")})`] : [])].join(","));
+    }
+    if (ids) q = q.in("id", ids);
+    return q.order("fecha", { ascending: false }).order("created_at", { ascending: false });
+  };
+
+  try {
+    const filas = limite
+      ? await armar()
+          .limit(limite)
+          .overrideTypes<FilaPlanilla[], { merge: false }>()
+          .then(({ data, error }) => {
+            if (error) throw Object.assign(new Error(error.message), { code: error.code });
+            return data ?? [];
+          })
+      : await todas<FilaPlanilla>((desde, hasta) => armar().range(desde, hasta).overrideTypes<FilaPlanilla[], { merge: false }>());
+    return { planillas: filas.map(armarPlanilla), faltaTabla: false };
+  } catch (e) {
+    if (esTablaFaltante(e as { code?: string })) return { planillas: [], faltaTabla: true };
+    throw new Error(`No se pudieron cargar las planillas: ${(e as Error).message}`);
+  }
+}
+
+/** Ficha de una planilla. Las correcciones solo se traen para administradores. */
+export async function detallePlanilla(id: string, conCambios: boolean): Promise<DetallePlanilla | null> {
+  "use cache: private";
+  cacheLife("app");
+  cacheTag(TAG_DATOS);
+  if (MODO_DEMO) {
+    const d = demoDetallePlanilla(id);
+    return d && !conCambios ? { ...d, cambios: [] } : d;
+  }
+  const supabase = await crearClienteServidor();
+  const { data, error } = await supabase
+    .from("planillas")
+    .select(`${COLUMNAS_PLANILLA}, updated_at, creador:perfiles!planillas_created_by_fkey(nombre, email)`)
+    .eq("id", id)
+    .maybeSingle();
+  if (esTablaFaltante(error)) return null;
+  if (error) throw new Error(`No se pudo cargar la planilla: ${error.message}`);
+  if (!data) return null;
+  const fila = data as unknown as FilaPlanilla & { updated_at: string; creador: { nombre: string; email: string } | null };
+  const planilla = armarPlanilla(fila);
+
+  const [firmas, empleados, cambios] = await Promise.all([
+    planilla.fotos.length
+      ? supabase.storage.from(BUCKET_PLANILLAS).createSignedUrls(planilla.fotos, 7200)
+      : Promise.resolve({ data: [] as { path: string | null; signedUrl: string }[] }),
+    nombresEmpleados(),
+    conCambios
+      ? supabase
+          .from("planilla_cambios")
+          .select("id, cambiado_at, motivo, antes, despues, usuario:perfiles(nombre, email)")
+          .eq("planilla_id", id)
+          .order("cambiado_at", { ascending: false })
+      : Promise.resolve({ data: [] }),
+  ]);
+  const urls = new Map((firmas.data ?? []).map((f) => [f.path, f.signedUrl]));
+  type FilaCambio = { id: number; cambiado_at: string; motivo: string | null; antes: CambioPlanilla["antes"]; despues: CambioPlanilla["despues"]; usuario: { nombre: string; email: string } | null };
+  return {
+    ...planilla,
+    fotosUrl: planilla.fotos.map((ruta) => ({ ruta, url: urls.get(ruta) ?? null })),
+    cargada_por: fila.creador ? fila.creador.nombre || fila.creador.email : null,
+    updated_at: fila.updated_at,
+    chofer: planilla.chofer_id ? (empleados.find((e) => e.id === planilla.chofer_id)?.nombre ?? null) : null,
+    cambios: ((cambios.data ?? []) as unknown as FilaCambio[]).map((c) => ({
+      id: c.id,
+      fecha: c.cambiado_at,
+      usuario: c.usuario ? c.usuario.nombre || c.usuario.email : null,
+      motivo: c.motivo,
+      antes: c.antes,
+      despues: c.despues,
+    })),
+  };
+}
+
+/**
+ * Para revisar una planilla antes de guardarla: el último km de la planilla
+ * anterior de ese móvil y si ya hay otra ese mismo día. Sin caché.
+ */
+export async function contextoKmPlanilla(
+  ubicacionId: string,
+  fecha: string,
+  excluir?: string,
+): Promise<{ anterior: { fecha: string; km: number } | null; existente: string | null }> {
+  if (MODO_DEMO) return demoContextoKm(ubicacionId, fecha, excluir);
+  const supabase = await crearClienteServidor();
+  let mismoDia = supabase.from("planillas").select("id").eq("ubicacion_id", ubicacionId).eq("fecha", fecha).limit(1);
+  if (excluir) mismoDia = mismoDia.neq("id", excluir);
+  const [previas, mismo] = await Promise.all([
+    supabase
+      .from("planillas")
+      .select("fecha, bloques:planilla_bloques(km_inicio, km_fin)")
+      .eq("ubicacion_id", ubicacionId)
+      .lt("fecha", fecha)
+      .order("fecha", { ascending: false })
+      .order("created_at", { ascending: false })
+      .limit(5),
+    mismoDia,
+  ]);
+  if (previas.error || mismo.error) return { anterior: null, existente: null };
+  type Previa = { fecha: string; bloques: { km_inicio: number | null; km_fin: number | null }[] };
+  const previa = ((previas.data ?? []) as Previa[]).find((p) => ultimoKm(p.bloques ?? []) != null);
+  return {
+    anterior: previa ? { fecha: previa.fecha, km: ultimoKm(previa.bloques)! } : null,
+    existente: (mismo.data?.[0]?.id as string | undefined) ?? null,
+  };
 }

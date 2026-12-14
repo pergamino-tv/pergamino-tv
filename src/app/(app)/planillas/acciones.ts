@@ -1,0 +1,132 @@
+"use server";
+
+import { z } from "zod";
+import { obtenerUsuario } from "@/lib/auth";
+import { datosCambiaron } from "@/lib/cache";
+import { BUCKET_PLANILLAS, contextoKmPlanilla, kmCubiertos } from "@/lib/datos";
+import { MODO_DEMO } from "@/lib/demo/modo";
+import { RE_UUID } from "@/lib/documentos";
+import { hoyISO } from "@/lib/formato";
+import { RE_FOTO_PLANILLA, revisarPlanilla, TIPOS_BLOQUE, type PlanillaEntrada } from "@/lib/planillas";
+import { crearClienteServidor } from "@/lib/supabase/server";
+
+const MAX_BYTES = 4 * 1024 * 1024;
+
+/** Sube la foto (ya achicada a JPEG en el navegador) de una planilla. */
+export async function subirFotoPlanilla(formData: FormData): Promise<{ ruta: string } | { error: string }> {
+  await obtenerUsuario();
+  const archivo = formData.get("archivo");
+  if (!(archivo instanceof File) || archivo.size === 0) return { error: "No llegó la foto. Probá de nuevo." };
+  if (archivo.size > MAX_BYTES) return { error: "La foto es demasiado pesada." };
+  const bytes = new Uint8Array(await archivo.arrayBuffer());
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return { error: "El archivo no es una foto JPEG." };
+
+  const ruta = `${crypto.randomUUID()}/${Date.now()}.jpg`;
+  if (MODO_DEMO) return { ruta };
+  const supabase = await crearClienteServidor();
+  const { error } = await supabase.storage
+    .from(BUCKET_PLANILLAS)
+    .upload(ruta, bytes, { contentType: "image/jpeg", upsert: false });
+  if (error) {
+    if (/bucket not found/i.test(error.message)) {
+      return { error: "Falta preparar las planillas en Supabase (la migración de planillas). Avisale al administrador." };
+    }
+    return { error: "No se pudo subir la foto. Probá de nuevo." };
+  }
+  return { ruta };
+}
+
+/** Km de la planilla anterior de ese móvil y si ya hay una ese día. */
+export async function contextoPlanilla(ubicacionId: string, fecha: string, excluir?: string) {
+  await obtenerUsuario();
+  if (!RE_UUID.test(ubicacionId) || !/^\d{4}-\d{2}-\d{2}$/.test(fecha) || (excluir && !RE_UUID.test(excluir))) {
+    return { anterior: null, existente: null };
+  }
+  return contextoKmPlanilla(ubicacionId, fecha, excluir);
+}
+
+const Uuid = z.string().regex(RE_UUID);
+const Hora = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable();
+const Km = z.number().int().min(0).max(9_999_999).nullable();
+const TextoCorto = (max: number) => z.string().trim().max(max).nullable();
+
+const Entrada = z.object({
+  ubicacion_id: Uuid.nullable(),
+  fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
+  cliente: TextoCorto(200),
+  patente_planilla: TextoCorto(20),
+  movil_planilla: TextoCorto(20),
+  chofer_id: Uuid.nullable(),
+  modo: z.enum(["por_turno", "todo_junto"]),
+  tarifa_km: z.number().min(0).max(10_000_000).nullable(),
+  observaciones: TextoCorto(2000),
+  bloques: z
+    .array(
+      z.object({
+        tipo: z.enum(TIPOS_BLOQUE),
+        hora_entrada: Hora,
+        hora_salida: Hora,
+        km_inicio: Km,
+        km_fin: Km,
+        destinos: z.array(z.string().trim().max(200)).max(30),
+        camarografo: TextoCorto(120),
+        empleado_id: Uuid.nullable(),
+      }),
+    )
+    .max(3),
+});
+
+const Opciones = z.object({
+  id: Uuid.optional(),
+  fotos: z.array(z.string().regex(RE_FOTO_PLANILLA)).max(6),
+  duplicado: z.boolean().optional(),
+  motivo: z.string().trim().max(500).optional(),
+  lectura: z.unknown().optional(),
+});
+
+export type ResultadoGuardar = { id: string } | { error: string } | { duplicada: string | null };
+
+/**
+ * Guarda una planilla revisada (o corrige una guardada, solo admin). Nada se
+ * guarda sin este paso: lo llama el botón "Confirmar y guardar".
+ */
+export async function guardarPlanilla(entrada: PlanillaEntrada, opciones: z.input<typeof Opciones>): Promise<ResultadoGuardar> {
+  const usuario = await obtenerUsuario();
+  const e = Entrada.safeParse(entrada);
+  const o = Opciones.safeParse(opciones);
+  if (!e.success || !o.success) return { error: "Hay datos con un formato que no corresponde. Revisá la planilla." };
+  if (o.data.id && usuario.rol !== "admin") return { error: "Solo un administrador puede corregir una planilla guardada." };
+  if (o.data.id && !o.data.motivo) return { error: "Contá brevemente qué corregiste." };
+  if (!o.data.id && o.data.fotos.length === 0) return { error: "Falta la foto de la planilla." };
+
+  const datos = e.data;
+  const tipos = datos.bloques.map((b) => b.tipo);
+  if (new Set(tipos).size !== tipos.length) return { error: "Hay un turno repetido." };
+  const errores = revisarPlanilla(datos, { hoy: hoyISO(Date.now()), cubiertos: await kmCubiertos() }).filter((a) => a.nivel === "error");
+  if (errores.length) return { error: errores[0].texto };
+
+  if (MODO_DEMO) return { error: "En el modo demo no se guardan planillas." };
+
+  // La lectura de la IA se guarda tal cual, pero acotada.
+  const lectura = o.data.lectura && JSON.stringify(o.data.lectura).length < 50_000 ? o.data.lectura : null;
+  const supabase = await crearClienteServidor();
+  const { data, error } = await supabase.rpc("guardar_planilla", {
+    p_datos: { ...datos, fotos: o.data.fotos, lectura_ia: o.data.id ? undefined : lectura },
+    p_id: o.data.id ?? null,
+    p_duplicado: o.data.duplicado ?? false,
+    p_motivo: o.data.motivo ?? null,
+  });
+  if (error) {
+    if (error.code === "PTV01") return { duplicada: error.details || null };
+    if (error.code === "P0001" || error.code === "42501") return { error: error.message };
+    if (error.code === "PGRST202" || esFaltante(error.code)) {
+      return { error: "Falta preparar las planillas en Supabase (la migración de planillas). Avisale al administrador." };
+    }
+    console.error("guardar_planilla:", error);
+    return { error: "No se pudo guardar la planilla. Probá de nuevo." };
+  }
+  datosCambiaron();
+  return { id: data as string };
+}
+
+const esFaltante = (code?: string) => code === "42883" || code === "42P01" || code === "PGRST205";

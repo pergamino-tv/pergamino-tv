@@ -1,0 +1,142 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  buscarEmpleado,
+  buscarMovil,
+  calcularKm,
+  fechaDePlanilla,
+  minutosEntre,
+  normalizarHora,
+  normalizarKm,
+  revisarPlanilla,
+  type BloqueEntrada,
+  type PlanillaEntrada,
+} from "./planillas";
+
+const bloque = (tipo: BloqueEntrada["tipo"], km_inicio: number | null, km_fin: number | null, extra: Partial<BloqueEntrada> = {}): BloqueEntrada => ({
+  tipo,
+  hora_entrada: "06:00",
+  hora_salida: "21:00",
+  km_inicio,
+  km_fin,
+  destinos: [],
+  camarografo: null,
+  empleado_id: null,
+  ...extra,
+});
+
+test("calcularKm: el ejemplo de la planilla (123 km → excede 63)", () => {
+  const r = calcularKm([bloque("camara1", 139497, 139620)], "por_turno", 60);
+  assert.deepEqual(r, { bloques: [{ tipo: "camara1", total: 123, exceso: 63 }], total: 123, exceso: 63 });
+});
+
+test("calcularKm: por turno cada salida tiene sus 60; todo junto se descuenta una vez", () => {
+  const b = [bloque("lapegue", 1000, 1040), bloque("camara1", 1040, 1130), bloque("camara2", 1130, 1180)];
+  const porTurno = calcularKm(b, "por_turno", 60);
+  assert.equal(porTurno.total, 180);
+  assert.equal(porTurno.exceso, 30); // 40→0, 90→30, 50→0
+  const junto = calcularKm(b, "todo_junto", 60);
+  assert.equal(junto.exceso, 120);
+  assert.ok(junto.bloques.every((x) => x.exceso === null));
+  assert.equal(calcularKm([bloque("camara1", null, 50)], "por_turno", 60).total, 0);
+});
+
+test("fechaDePlanilla: sin año toma el de hoy, salvo que quede en el futuro", () => {
+  assert.equal(fechaDePlanilla(2, 12, null, "2026-12-14"), "2026-12-02");
+  assert.equal(fechaDePlanilla(28, 12, null, "2027-01-03"), "2026-12-28");
+  assert.equal(fechaDePlanilla(31, 2, null, "2026-12-14"), null);
+  assert.equal(fechaDePlanilla(2, 12, 26, "2026-12-14"), "2026-12-02");
+  assert.equal(fechaDePlanilla(20, 12, 2026, "2026-12-14"), null);
+  assert.equal(fechaDePlanilla(null, 12, null, "2026-12-14"), null);
+});
+
+test("normalizarHora y normalizarKm", () => {
+  assert.equal(normalizarHora("6"), "06:00");
+  assert.equal(normalizarHora("6:00"), "06:00");
+  assert.equal(normalizarHora("21hs"), "21:00");
+  assert.equal(normalizarHora("06.30"), "06:30");
+  assert.equal(normalizarHora("24"), "00:00");
+  assert.equal(normalizarHora("25:00"), null);
+  assert.equal(normalizarHora("mañana"), null);
+  assert.equal(normalizarKm("139.497"), 139497);
+  assert.equal(normalizarKm("139 620 km"), 139620);
+  assert.equal(normalizarKm(123), 123);
+  assert.equal(normalizarKm("12a"), null);
+  assert.equal(minutosEntre("06:00", "21:00"), 900);
+  assert.equal(minutosEntre("22:00", "01:30"), 210);
+});
+
+test("buscarEmpleado y buscarMovil", () => {
+  const empleados = [
+    { id: "1", nombre: "Valentín Correa" },
+    { id: "2", nombre: "Juan Pérez" },
+    { id: "3", nombre: "María Florencia Gómez" },
+    { id: "4", nombre: "Juan Gómez" },
+  ];
+  assert.equal(buscarEmpleado("valentin correa", empleados)?.id, "1");
+  assert.equal(buscarEmpleado("CORREA Valentín", empleados)?.id, "1");
+  assert.equal(buscarEmpleado("María Gómez", empleados)?.id, "3");
+  assert.equal(buscarEmpleado("Juan", empleados), null); // dos Juan
+  assert.equal(buscarEmpleado("Pedro", empleados), null);
+
+  const moviles = [
+    { id: "a", patente: "009", dominio: null },
+    { id: "b", patente: "078", dominio: "AB 078 CD" },
+    { id: "c", patente: "PG", dominio: null },
+  ];
+  assert.equal(buscarMovil("009", moviles)?.id, "a");
+  assert.equal(buscarMovil("9", moviles)?.id, "a");
+  assert.equal(buscarMovil("AB078CD", moviles)?.id, "b");
+  assert.equal(buscarMovil("pg", moviles)?.id, "c");
+  assert.equal(buscarMovil("008", moviles), null);
+});
+
+test("revisarPlanilla: errores, diferencias con lo escrito y continuidad", () => {
+  const base: PlanillaEntrada = {
+    ubicacion_id: "m",
+    fecha: "2026-12-02",
+    cliente: null,
+    patente_planilla: null,
+    movil_planilla: null,
+    chofer_id: null,
+    modo: "por_turno",
+    tarifa_km: null,
+    observaciones: null,
+    bloques: [bloque("camara1", 139497, 139620), bloque("camara2", 139600, 139650)],
+  };
+  const ctx = { hoy: "2026-12-14", cubiertos: 60 };
+  const sinNada = revisarPlanilla({ ...base, ubicacion_id: null, fecha: null, bloques: [] }, ctx);
+  assert.equal(sinNada.filter((a) => a.nivel === "error").length, 3);
+
+  const r = revisarPlanilla(base, {
+    ...ctx,
+    anterior: { fecha: "2026-12-01", km: 139400 },
+    existente: true,
+    escritos: { camara1: { total: 125, exceso: 63 } },
+  });
+  assert.equal(r.filter((a) => a.nivel === "error").length, 0);
+  assert.ok(r.some((a) => a.campo === "camara1.km_fin" && /KM TOT 125/.test(a.texto)));
+  assert.ok(r.some((a) => a.campo === "camara2.km_inicio" && /antes de donde terminó/.test(a.texto)));
+  assert.ok(r.some((a) => /97 km sin planilla/.test(a.texto)));
+  assert.ok(r.some((a) => /Ya hay una planilla/.test(a.texto)));
+
+  const alReves = revisarPlanilla({ ...base, bloques: [bloque("camara1", 500, 400)] }, ctx);
+  assert.ok(alReves.some((a) => a.nivel === "error" && a.campo === "camara1.km_fin"));
+  const futura = revisarPlanilla({ ...base, fecha: "2026-12-15" }, ctx);
+  assert.ok(futura.some((a) => a.nivel === "error" && a.campo === "fecha"));
+});
+
+test("diferencias: lista legible de lo que cambió", async () => {
+  const { diferencias } = await import("./planillas");
+  const b = (km_fin: number) => ({ tipo: "camara1" as const, hora_entrada: "06:00", hora_salida: "21:00", km_inicio: 100, km_fin, destinos: ["A"], camarografo: "Valentín Correa" });
+  const antes = { ubicacion_id: "u1", fecha: "2026-12-02", cliente: "Canal 4", patente_planilla: "008", movil_planilla: "2", chofer_id: null, modo: "por_turno" as const, tarifa_km: null, observaciones: null, km_exceso: 140, bloques: [b(300)] };
+  const despues = { ...antes, cliente: "Noticiero", km_exceso: 40, bloques: [b(200), { ...b(250), tipo: "camara2" as const }] };
+  const r = diferencias(antes, despues, { ubicaciones: { u1: "Auto 02" } });
+  assert.deepEqual(r, [
+    "Servicio para: «Canal 4» → «Noticiero»",
+    "CÁMARA 1 · KM fin: 300 → 200",
+    "Se agregó el turno CÁMARA 2",
+    "Km excedidos: 140 → 40",
+  ]);
+  assert.deepEqual(diferencias(antes, antes), []);
+});
