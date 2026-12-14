@@ -89,6 +89,8 @@ test("buscarEmpleado y buscarMovil", () => {
   assert.equal(buscarMovil("AB078CD", moviles)?.id, "b");
   assert.equal(buscarMovil("pg", moviles)?.id, "c");
   assert.equal(buscarMovil("008", moviles), null);
+  assert.equal(buscarMovil("AC 009 XY", moviles)?.id, "a"); // dominio de una multa
+  assert.equal(buscarMovil("AA123BB", moviles), null);
 });
 
 test("revisarPlanilla: errores, diferencias con lo escrito y continuidad", () => {

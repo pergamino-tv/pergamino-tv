@@ -3,17 +3,24 @@ import { Encabezado } from "@/components/encabezado";
 import { ListaVencimientos } from "@/components/lista-vencimientos";
 import { Tarjeta, TituloSeccion, Vacio } from "@/components/ui";
 import { requerirAdmin } from "@/lib/auth";
-import { listarEmpleados, listarVehiculos } from "@/lib/datos";
+import { listarEmpleados, listarMultas, listarVehiculos } from "@/lib/datos";
 import { hoyISO, plural } from "@/lib/formato";
 import { ahora } from "@/lib/reloj";
-import { armarVencimientos } from "@/lib/vencimientos";
+import { multaParaVencimientos } from "@/lib/multas";
+import { armarVencimientos, ordenarVencimientos, vencimientosDeMultas } from "@/lib/vencimientos";
 
 export const metadata: Metadata = { title: "Vencimientos" };
 
 export default async function PaginaVencimientos() {
   await requerirAdmin();
-  const [{ vehiculos, faltaMigracion }, { empleados }, momento] = await Promise.all([listarVehiculos(), listarEmpleados(), ahora()]);
-  const todos = armarVencimientos(vehiculos, empleados, hoyISO(momento));
+  const [{ vehiculos, faltaMigracion }, { empleados }, { multas }, momento] = await Promise.all([
+    listarVehiculos(),
+    listarEmpleados(),
+    listarMultas(),
+    ahora(),
+  ]);
+  const hoy = hoyISO(momento);
+  const todos = ordenarVencimientos([...armarVencimientos(vehiculos, empleados, hoy), ...vencimientosDeMultas(multas.map(multaParaVencimientos), hoy)]);
   const vencidos = todos.filter((v) => v.nivel === "vencido");
   const pronto = todos.filter((v) => v.nivel === "pronto");
   const despues = todos.filter((v) => v.nivel === "ok");
@@ -23,7 +30,7 @@ export default async function PaginaVencimientos() {
     <div className="max-w-3xl">
       <Encabezado
         titulo="Vencimientos"
-        subtitulo="Seguro, VTV y patente de cada móvil, y licencias de los empleados activos. Avisamos 4 semanas antes."
+        subtitulo="Seguro, VTV y patente de cada móvil y licencias de los empleados activos (avisamos 4 semanas antes), y multas sin pagar (1 semana antes)."
       />
       {faltaMigracion && (
         <p role="alert" className="mb-4 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-800">

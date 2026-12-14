@@ -1,0 +1,109 @@
+"use server";
+
+import { z } from "zod";
+import { requerirAdmin } from "@/lib/auth";
+import { datosCambiaron } from "@/lib/cache";
+import { BUCKET_MULTAS, buscarPlanillas, listarEmpleados, listarVehiculos } from "@/lib/datos";
+import { MODO_DEMO } from "@/lib/demo/modo";
+import { RE_UUID } from "@/lib/documentos";
+import { hoyISO } from "@/lib/formato";
+import { diaAnterior, ESTADOS_MULTA, proponerResponsable, RE_ARCHIVO_MULTA, type Propuesta } from "@/lib/multas";
+import { crearClienteServidor } from "@/lib/supabase/server";
+
+const MAX_BYTES = 4 * 1024 * 1024;
+const RE_FECHA = /^\d{4}-\d{2}-\d{2}$/;
+const RE_HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** Sube una foto (JPEG, ya achicada) o el PDF de una multa. */
+export async function subirArchivoMulta(formData: FormData): Promise<{ ruta: string } | { error: string }> {
+  await requerirAdmin();
+  const archivo = formData.get("archivo");
+  if (!(archivo instanceof File) || archivo.size === 0) return { error: "No llegó el archivo. Probá de nuevo." };
+  if (archivo.size > MAX_BYTES) return { error: "El archivo es demasiado pesado (máximo 4 MB)." };
+  const bytes = new Uint8Array(await archivo.arrayBuffer());
+  const esJpg = bytes[0] === 0xff && bytes[1] === 0xd8;
+  const esPdf = String.fromCharCode(...bytes.slice(0, 5)) === "%PDF-";
+  if (!esJpg && !esPdf) return { error: "Tiene que ser una foto o un PDF." };
+
+  const ruta = `${crypto.randomUUID()}/${Date.now()}.${esPdf ? "pdf" : "jpg"}`;
+  if (MODO_DEMO) return { ruta };
+  const supabase = await crearClienteServidor();
+  const { error } = await supabase.storage
+    .from(BUCKET_MULTAS)
+    .upload(ruta, bytes, { contentType: esPdf ? "application/pdf" : "image/jpeg", upsert: false });
+  if (error) {
+    if (/bucket not found/i.test(error.message)) return { error: "Falta preparar las multas en Supabase (la migración de multas)." };
+    return { error: "No se pudo subir el archivo. Probá de nuevo." };
+  }
+  return { ruta };
+}
+
+/** Quién manejaba: cruza el móvil, la fecha y la hora con las planillas. */
+export async function proponerResponsableMulta(ubicacionId: string, fecha: string, hora: string | null): Promise<Propuesta | null> {
+  await requerirAdmin();
+  if (!RE_UUID.test(ubicacionId) || !RE_FECHA.test(fecha) || (hora && !RE_HORA.test(hora))) return null;
+  const [{ planillas }, { empleados }, { vehiculos }] = await Promise.all([
+    buscarPlanillas({ ubicacion: ubicacionId, desde: diaAnterior(fecha), hasta: fecha }),
+    listarEmpleados(),
+    listarVehiculos(),
+  ]);
+  const movil = vehiculos.find((v) => v.id === ubicacionId)?.codigo;
+  return proponerResponsable({ fecha, hora, movil }, planillas, empleados.map(({ id, nombre }) => ({ id, nombre })));
+}
+
+const Uuid = z.string().regex(RE_UUID);
+const Texto = (max: number) => z.string().trim().max(max).nullable();
+
+const Entrada = z.object({
+  ubicacion_id: Uuid.nullable(),
+  dominio: Texto(10),
+  fecha: z.string().regex(RE_FECHA),
+  hora: z.string().regex(RE_HORA).nullable(),
+  numero_acta: Texto(60),
+  organismo: Texto(120),
+  lugar: Texto(200),
+  infraccion: Texto(300),
+  monto: z.number().min(0).max(1_000_000_000).nullable(),
+  vencimiento: z.string().regex(RE_FECHA).nullable(),
+  planilla_id: Uuid.nullable(),
+  empleado_id: Uuid.nullable(),
+  estado: z.enum(ESTADOS_MULTA),
+  notas: Texto(2000),
+});
+export type EntradaMulta = z.infer<typeof Entrada>;
+
+const Opciones = z.object({
+  id: Uuid.optional(),
+  archivos: z.array(z.string().regex(RE_ARCHIVO_MULTA)).max(6),
+  lectura: z.unknown().optional(),
+});
+
+/** Guarda una multa nueva o los cambios de una cargada. */
+export async function guardarMulta(entrada: EntradaMulta, opciones: z.input<typeof Opciones>): Promise<{ id: string } | { error: string }> {
+  const usuario = await requerirAdmin();
+  const e = Entrada.safeParse(entrada);
+  const o = Opciones.safeParse(opciones);
+  if (!e.success || !o.success) return { error: "Hay datos con un formato que no corresponde. Revisá la multa." };
+  if (e.data.fecha > hoyISO(Date.now())) return { error: "La fecha de la multa no puede ser posterior a hoy." };
+  if (MODO_DEMO) return { error: "En el modo demo no se guardan multas." };
+
+  const fila = {
+    ...e.data,
+    archivos: o.data.archivos,
+    updated_by: usuario.id,
+    ...(o.data.id ? {} : { lectura_ia: o.data.lectura && JSON.stringify(o.data.lectura).length < 20_000 ? o.data.lectura : null }),
+  };
+  const supabase = await crearClienteServidor();
+  const { data, error } = o.data.id
+    ? await supabase.from("multas").update(fila).eq("id", o.data.id).select("id").maybeSingle()
+    : await supabase.from("multas").insert(fila).select("id").single();
+  if (error) {
+    if (error.code === "23505") return { error: "Ya hay una multa cargada con ese número de acta." };
+    if (error.code === "42P01" || error.code === "PGRST205") return { error: "Falta preparar las multas en Supabase (la migración de multas)." };
+    console.error("guardarMulta:", error);
+    return { error: "No se pudo guardar la multa. Probá de nuevo." };
+  }
+  if (!data) return { error: "La multa no existe." };
+  datosCambiaron();
+  return { id: data.id as string };
+}

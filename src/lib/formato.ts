@@ -80,6 +80,11 @@ export function formatearFechaSola(fecha: string | null | undefined): string {
   return m ? `${m[3]}/${m[2]}/${m[1]}` : "";
 }
 
+/** 86400 → "$86.400"; null → "—". */
+export function formatearPesos(n: number | null | undefined): string {
+  return n == null ? "—" : `$${n.toLocaleString("es-AR", { maximumFractionDigits: 2 })}`;
+}
+
 /** "30123456" → "30.123.456" */
 export function formatearDni(dni: string | null | undefined): string {
   return dni ? dni.replace(/\B(?=(\d{3})+(?!\d))/g, ".") : "";

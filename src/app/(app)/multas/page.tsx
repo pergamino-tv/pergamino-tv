@@ -1,67 +1,115 @@
 import type { Metadata } from "next";
-import { Bell, Camera, FileSearch, Sparkles, UserCheck, type LucideIcon } from "lucide-react";
+import Link from "next/link";
+import { ChevronRight, FileUp } from "lucide-react";
 import { Encabezado } from "@/components/encabezado";
-import { IconoEnCaja, Insignia, Tarjeta } from "@/components/ui";
+import { FaltaTabla } from "@/components/falta-tabla";
+import { EnlaceBoton, Insignia, Tarjeta, TarjetaDato, Vacio } from "@/components/ui";
 import { requerirAdmin } from "@/lib/auth";
+import { listarMultas } from "@/lib/datos";
+import { formatearFechaSola, formatearPesos, hoyISO } from "@/lib/formato";
+import { ESTADOS_MULTA, NOMBRE_ESTADO_MULTA, type EstadoMulta } from "@/lib/multas";
+import { ahora } from "@/lib/reloj";
+import { diasHasta } from "@/lib/vencimientos";
 
 export const metadata: Metadata = { title: "Multas" };
 
-const PASOS: { icono: LucideIcon; titulo: string; texto: string }[] = [
-  {
-    icono: Camera,
-    titulo: "Subís la multa",
-    texto: "Una foto con el celular o el PDF que llega por mail.",
-  },
-  {
-    icono: Sparkles,
-    titulo: "La IA la lee",
-    texto: "Saca el N° de acta, la fecha y la hora, la patente, el lugar, la infracción, el monto y el vencimiento. Vos lo revisás antes de guardar.",
-  },
-  {
-    icono: FileSearch,
-    titulo: "Se cruza con las planillas",
-    texto: "Con la patente se sabe qué móvil era; con la fecha y la hora, qué planilla estaba abierta en ese momento y quién manejaba.",
-  },
-  {
-    icono: UserCheck,
-    titulo: "Confirmás el responsable",
-    texto: "La app propone el empleado y vos lo confirmás. Si no hay una planilla que cubra ese horario, queda marcada para revisar a mano.",
-  },
-  {
-    icono: Bell,
-    titulo: "Seguimiento",
-    texto: "Pendiente, pagada o en descargo, con aviso antes de que venza el pago voluntario.",
-  },
-];
+const TONO: Record<EstadoMulta, "rojo" | "gris" | "ambar" | "negro" | "contorno"> = {
+  pendiente: "rojo",
+  en_descargo: "ambar",
+  pagada: "gris",
+  descontada: "contorno",
+  anulada: "gris",
+};
 
-export default async function PaginaMultas() {
+export default async function PaginaMultas({ searchParams }: PageProps<"/multas">) {
   await requerirAdmin();
+  const sp = await searchParams;
+  const [{ multas, faltaTabla }, ms] = await Promise.all([listarMultas(), ahora()]);
+  const hoy = hoyISO(ms);
+  const filtro = ESTADOS_MULTA.find((e) => e === sp.estado);
+  const lista = filtro ? multas.filter((m) => m.estado === filtro) : multas;
+  const abiertas = multas.filter((m) => m.estado === "pendiente" || m.estado === "en_descargo");
+  const aPagar = abiertas.reduce((s, m) => s + (m.monto ?? 0), 0);
+  const porVencer = abiertas.filter((m) => m.vencimiento && diasHasta(m.vencimiento, hoy) <= 7);
+  const sinResponsable = abiertas.filter((m) => !m.empleado_id).length;
+
   return (
     <>
       <Encabezado
         titulo="Multas"
         subtitulo="Quién manejaba cada móvil en el día y la hora de cada multa"
-        junto={<Insignia tono="gris" grande>Próximamente</Insignia>}
+        acciones={
+          <EnlaceBoton href="/multas/nueva" variante="rojo" icono={FileUp}>
+            Cargar multa
+          </EnlaceBoton>
+        }
       />
-      <Tarjeta className="max-w-3xl p-5 lg:p-6">
-        <h2 className="mb-1 text-lg font-bold tracking-tight">Cómo va a funcionar</h2>
-        <p className="mb-4 text-sm text-zinc-500">
-          Necesita las planillas cargadas (con el chofer y los horarios de salida y entrada) y la lista de empleados.
-        </p>
-        <ol className="divide-y divide-zinc-100">
-          {PASOS.map(({ icono, titulo, texto }, i) => (
-            <li key={titulo} className="flex gap-4 py-4 first:pt-1 last:pb-1">
-              <IconoEnCaja icono={icono} />
-              <div>
-                <p className="font-semibold">
-                  {i + 1}. {titulo}
-                </p>
-                <p className="text-sm text-zinc-500">{texto}</p>
-              </div>
-            </li>
-          ))}
-        </ol>
-      </Tarjeta>
+      {faltaTabla ? (
+        <FaltaTabla que="las multas" archivo="supabase/migrations/20261215120000_multas.sql" />
+      ) : (
+        <>
+          <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+            <TarjetaDato valor={abiertas.length} etiqueta="pendientes o en descargo" />
+            <TarjetaDato valor={formatearPesos(aPagar)} etiqueta="a pagar" />
+            <TarjetaDato valor={porVencer.length} etiqueta="vencen en 7 días o menos" destacada={porVencer.length > 0} />
+            <TarjetaDato valor={sinResponsable} etiqueta="sin responsable asignado" />
+          </div>
+
+          <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 sm:flex-wrap">
+            {[undefined, ...ESTADOS_MULTA].map((e) => (
+              <Link
+                key={e ?? "todas"}
+                href={e ? `/multas?estado=${e}` : "/multas"}
+                className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold ring-1 transition ${filtro === e ? "bg-zinc-900 text-white ring-zinc-900" : "bg-white text-zinc-700 ring-zinc-200 hover:bg-zinc-50"}`}
+              >
+                {e ? NOMBRE_ESTADO_MULTA[e] : "Todas"}
+                <span className="ml-1.5 opacity-60">{e ? multas.filter((m) => m.estado === e).length : multas.length}</span>
+              </Link>
+            ))}
+          </div>
+
+          {lista.length === 0 ? (
+            <Vacio>{filtro ? "No hay multas en este estado." : "Todavía no se cargó ninguna multa."}</Vacio>
+          ) : (
+            <Tarjeta className="px-4 py-1 lg:px-6">
+              <ul className="divide-y divide-zinc-100">
+                {lista.map((m) => {
+                  const dias = m.vencimiento ? diasHasta(m.vencimiento, hoy) : null;
+                  const abierta = m.estado === "pendiente" || m.estado === "en_descargo";
+                  return (
+                    <li key={m.id}>
+                      <Link href={`/multas/${m.id}`} className="flex items-center gap-3 py-3.5">
+                        <span className="min-w-0 flex-1">
+                          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className="font-semibold">{m.ubicacion?.codigo ?? m.dominio ?? "Sin móvil"}</span>
+                            <span className="text-sm text-zinc-500">
+                              {formatearFechaSola(m.fecha)}
+                              {m.hora && ` ${m.hora}`}
+                            </span>
+                            <Insignia tono={TONO[m.estado]}>{NOMBRE_ESTADO_MULTA[m.estado]}</Insignia>
+                          </span>
+                          <span className="block truncate text-sm text-zinc-600">{m.infraccion ?? "Infracción sin detallar"}</span>
+                          <span className="block text-xs text-zinc-500">
+                            {m.empleado ? `Responsable: ${m.empleado}` : <span className="font-semibold text-amber-800">Sin responsable</span>}
+                            {abierta && dias != null && (
+                              <span className={dias < 0 ? "font-semibold text-marca-700" : dias <= 7 ? "font-semibold text-amber-800" : ""}>
+                                {" · "}
+                                {dias < 0 ? `venció hace ${-dias} ${-dias === 1 ? "día" : "días"}` : dias === 0 ? "vence hoy" : `vence en ${dias} ${dias === 1 ? "día" : "días"}`}
+                              </span>
+                            )}
+                          </span>
+                        </span>
+                        <span className="text-right font-semibold tabular-nums">{formatearPesos(m.monto)}</span>
+                        <ChevronRight className="size-4 text-zinc-300" aria-hidden />
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Tarjeta>
+          )}
+        </>
+      )}
     </>
   );
 }

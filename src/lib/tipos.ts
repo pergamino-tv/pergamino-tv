@@ -233,3 +233,33 @@ export type DetallePlanilla = Planilla & {
 };
 
 export type NombreEmpleado = { id: string; nombre: string };
+
+// ---------------------------------------------------------------------------
+// Multas
+// ---------------------------------------------------------------------------
+
+export type EstadoMultaTipo = "pendiente" | "pagada" | "en_descargo" | "descontada" | "anulada";
+
+/** Una multa guardada. `fecha` y `vencimiento` = "AAAA-MM-DD"; `hora` = "HH:MM". */
+export type Multa = {
+  id: string;
+  ubicacion: { id: string; codigo: string; patente: string | null } | null;
+  dominio: string | null;
+  fecha: string;
+  hora: string | null;
+  numero_acta: string | null;
+  organismo: string | null;
+  lugar: string | null;
+  infraccion: string | null;
+  monto: number | null;
+  vencimiento: string | null;
+  planilla_id: string | null;
+  empleado_id: string | null;
+  empleado: string | null;
+  estado: EstadoMultaTipo;
+  notas: string | null;
+  archivos: string[];
+  created_at: string;
+};
+
+export type DetalleMulta = Multa & { archivosUrl: { ruta: string; url: string | null; pdf: boolean }[] };

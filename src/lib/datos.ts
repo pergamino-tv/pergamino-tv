@@ -19,6 +19,7 @@ import {
   PERFILES_DEMO,
 } from "@/lib/demo/datos";
 import { MODO_DEMO } from "@/lib/demo/modo";
+import { demoDetalleMulta, demoMultas } from "@/lib/demo/multas";
 import { demoBuscarPlanillas, demoContextoKm, demoDetallePlanilla } from "@/lib/demo/planillas";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { BUCKET_EMPLEADOS, CAMPOS_FOTO } from "@/lib/documentos";
@@ -30,6 +31,7 @@ import type {
   BloquePlanilla,
   CambioPlanilla,
   Categoria,
+  DetalleMulta,
   DetallePlanilla,
   EstadoProducto,
   Empleado,
@@ -40,6 +42,7 @@ import type {
   FiltrosTraslados,
   FotoProducto,
   MovimientoFicha,
+  Multa,
   NombreEmpleado,
   Perfil,
   Planilla,
@@ -800,5 +803,66 @@ export async function contextoKmPlanilla(
   return {
     anterior: previa ? { fecha: previa.fecha, km: ultimoKm(previa.bloques)! } : null,
     existente: (mismo.data?.[0]?.id as string | undefined) ?? null,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Multas (solo administradores; la base lo exige)
+// ---------------------------------------------------------------------------
+
+export const BUCKET_MULTAS = "multas";
+
+const COLUMNAS_MULTA =
+  "id, dominio, fecha, hora, numero_acta, organismo, lugar, infraccion, monto, vencimiento, planilla_id, empleado_id, estado, notas, archivos, created_at, ubicacion:ubicaciones(id, codigo, patente)";
+
+type FilaMulta = Omit<Multa, "empleado" | "monto"> & { monto: number | string | null };
+
+function armarMulta(f: FilaMulta, empleados: NombreEmpleado[]): Multa {
+  return {
+    ...f,
+    hora: f.hora ? f.hora.slice(0, 5) : null,
+    monto: f.monto == null ? null : Number(f.monto),
+    archivos: f.archivos ?? [],
+    empleado: f.empleado_id ? (empleados.find((e) => e.id === f.empleado_id)?.nombre ?? null) : null,
+  };
+}
+
+export async function listarMultas(): Promise<{ multas: Multa[]; faltaTabla: boolean }> {
+  "use cache: private";
+  cacheLife("app");
+  cacheTag(TAG_DATOS);
+  if (MODO_DEMO) return { multas: demoMultas(), faltaTabla: false };
+  const supabase = await crearClienteServidor();
+  const [{ data, error }, empleados] = await Promise.all([
+    supabase.from("multas").select(COLUMNAS_MULTA).order("fecha", { ascending: false }).order("created_at", { ascending: false }).limit(1000),
+    listarEmpleados(),
+  ]);
+  if (esTablaFaltante(error)) return { multas: [], faltaTabla: true };
+  if (error) throw new Error(`No se pudieron cargar las multas: ${error.message}`);
+  const nombres = empleados.empleados.map(({ id, nombre }) => ({ id, nombre }));
+  return { multas: ((data ?? []) as unknown as FilaMulta[]).map((f) => armarMulta(f, nombres)), faltaTabla: false };
+}
+
+export async function detalleMulta(id: string): Promise<DetalleMulta | null> {
+  "use cache: private";
+  cacheLife("app");
+  cacheTag(TAG_DATOS);
+  if (MODO_DEMO) return demoDetalleMulta(id);
+  const supabase = await crearClienteServidor();
+  const [{ data, error }, empleados] = await Promise.all([
+    supabase.from("multas").select(COLUMNAS_MULTA).eq("id", id).maybeSingle(),
+    listarEmpleados(),
+  ]);
+  if (esTablaFaltante(error)) return null;
+  if (error) throw new Error(`No se pudo cargar la multa: ${error.message}`);
+  if (!data) return null;
+  const multa = armarMulta(data as unknown as FilaMulta, empleados.empleados.map(({ id, nombre }) => ({ id, nombre })));
+  const { data: firmas } = multa.archivos.length
+    ? await supabase.storage.from(BUCKET_MULTAS).createSignedUrls(multa.archivos, 7200)
+    : { data: [] as { path: string | null; signedUrl: string }[] };
+  const urls = new Map((firmas ?? []).map((f) => [f.path, f.signedUrl]));
+  return {
+    ...multa,
+    archivosUrl: multa.archivos.map((ruta) => ({ ruta, url: urls.get(ruta) ?? null, pdf: ruta.endsWith(".pdf") })),
   };
 }

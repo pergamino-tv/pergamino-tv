@@ -1,0 +1,148 @@
+/**
+ * Multas: estados y el cruce con las planillas para proponer quién manejaba.
+ * Lo usan el navegador y el servidor.
+ */
+import { NOMBRE_BLOQUE, normalizarNombre, textoDuracion, type TipoBloque } from "@/lib/planillas";
+import { formatearPesos } from "@/lib/formato";
+import type { Multa, NombreEmpleado, Planilla } from "@/lib/tipos";
+import type { MultaConVencimiento } from "@/lib/vencimientos";
+
+export type EstadoMulta = "pendiente" | "pagada" | "en_descargo" | "descontada" | "anulada";
+export const ESTADOS_MULTA: EstadoMulta[] = ["pendiente", "en_descargo", "pagada", "descontada", "anulada"];
+export const NOMBRE_ESTADO_MULTA: Record<EstadoMulta, string> = {
+  pendiente: "Pendiente",
+  en_descargo: "En descargo",
+  pagada: "Pagada",
+  descontada: "Descontada al empleado",
+  anulada: "Anulada",
+};
+
+/** Para la lista de vencimientos: "Auto 02 · $86.400". */
+export function multaParaVencimientos(m: Multa): MultaConVencimiento {
+  const movil = m.ubicacion?.codigo ?? m.dominio ?? "Sin móvil";
+  return { id: m.id, estado: m.estado, vencimiento: m.vencimiento, quien: m.monto == null ? movil : `${movil} · ${formatearPesos(m.monto)}` };
+}
+
+/** Archivos de multas en Storage: <carpeta al azar>/<ms>.jpg o .pdf */
+export const RE_ARCHIVO_MULTA = /^[0-9a-f-]{36}\/\d{13}\.(jpg|pdf)$/;
+
+export type Candidato = { empleado_id: string | null; nombre: string; motivo: string };
+
+export type Propuesta = {
+  planilla: { id: string; fecha: string } | null;
+  bloque: TipoBloque | null;
+  /** El horario de la multa cae dentro de un turno. */
+  enHorario: boolean;
+  candidatos: Candidato[];
+  explicacion: string;
+};
+
+export function diaAnterior(fecha: string): string {
+  const d = new Date(`${fecha}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
+const aMin = (h: string) => {
+  const [a, b] = h.split(":").map(Number);
+  return a * 60 + b;
+};
+
+const fechaCorta = (f: string) => `${Number(f.slice(8))}/${Number(f.slice(5, 7))}`;
+
+/**
+ * Propone quién manejaba: busca la planilla del móvil ese día y el turno que
+ * cubre la hora de la multa (o el más cercano). `planillas` debe traer las del
+ * día de la multa y las del día anterior (por los turnos que pasan la
+ * medianoche). El chofer de la planilla, si está cargado, va primero.
+ */
+export function proponerResponsable(
+  multa: { fecha: string; hora: string | null; movil?: string },
+  planillas: Planilla[],
+  empleados: NombreEmpleado[],
+): Propuesta {
+  const delDia = planillas.filter((p) => p.fecha === multa.fecha);
+  const anteriores = planillas.filter((p) => p.fecha === diaAnterior(multa.fecha));
+  const movil = multa.movil ?? "el móvil";
+
+  type Turno = { planilla: Planilla; tipo: TipoBloque; entrada: string | null; salida: string | null; camarografo: string | null; empleado_id: string | null };
+  const turnos = (ps: Planilla[]): Turno[] =>
+    ps.flatMap((p) =>
+      p.bloques.map((b) => ({ planilla: p, tipo: b.tipo, entrada: b.hora_entrada, salida: b.hora_salida, camarografo: b.camarografo, empleado_id: b.empleado_id })),
+    );
+
+  const nombreDe = (id: string) => empleados.find((e) => e.id === id)?.nombre ?? "Empleado";
+  const candidatos: Candidato[] = [];
+  const agregar = (c: Candidato) => {
+    const clave = c.empleado_id ?? normalizarNombre(c.nombre);
+    if (!candidatos.some((x) => (x.empleado_id ?? normalizarNombre(x.nombre)) === clave)) candidatos.push(c);
+  };
+  const desdeTurno = (t: Turno) => {
+    if (t.planilla.chofer_id) agregar({ empleado_id: t.planilla.chofer_id, nombre: nombreDe(t.planilla.chofer_id), motivo: "Chofer de la planilla" });
+    if (t.camarografo || t.empleado_id) {
+      agregar({
+        empleado_id: t.empleado_id,
+        nombre: t.empleado_id ? nombreDe(t.empleado_id) : t.camarografo!,
+        motivo: `Camarógrafo de ${NOMBRE_BLOQUE[t.tipo]}${t.entrada && t.salida ? ` (${t.entrada} a ${t.salida})` : ""}`,
+      });
+    }
+  };
+  const texto = (t: Turno) => `${NOMBRE_BLOQUE[t.tipo]}${t.entrada && t.salida ? ` (${t.entrada} a ${t.salida})` : ""}`;
+
+  if (delDia.length === 0 && !(multa.hora && turnos(anteriores).some((t) => t.entrada && t.salida && t.salida < t.entrada))) {
+    return {
+      planilla: null,
+      bloque: null,
+      enHorario: false,
+      candidatos: [],
+      explicacion: `No hay planilla de ${movil} para el ${fechaCorta(multa.fecha)}. Elegí el responsable a mano.`,
+    };
+  }
+
+  if (!multa.hora) {
+    for (const t of turnos(delDia)) desdeTurno(t);
+    return {
+      planilla: delDia[0] ? { id: delDia[0].id, fecha: delDia[0].fecha } : null,
+      bloque: null,
+      enHorario: false,
+      candidatos,
+      explicacion: "La multa no tiene hora: estos son los que salieron ese día.",
+    };
+  }
+
+  const h = aMin(multa.hora);
+  // Turno que cubre la hora: ese día, o uno del día anterior que pasó la medianoche.
+  const cubre = turnos(delDia).find((t) => {
+    if (!t.entrada || !t.salida) return false;
+    const e = aMin(t.entrada);
+    const s = aMin(t.salida);
+    return s >= e ? h >= e && h <= s : h >= e;
+  }) ?? turnos(anteriores).find((t) => t.entrada && t.salida && aMin(t.salida) < aMin(t.entrada) && h <= aMin(t.salida));
+
+  if (cubre) {
+    desdeTurno(cubre);
+    return {
+      planilla: { id: cubre.planilla.id, fecha: cubre.planilla.fecha },
+      bloque: cubre.tipo,
+      enHorario: true,
+      candidatos,
+      explicacion: `A las ${multa.hora} ${movil} estaba en el turno ${texto(cubre)}${cubre.planilla.fecha !== multa.fecha ? ` de la planilla del ${fechaCorta(cubre.planilla.fecha)}` : ""}.`,
+    };
+  }
+
+  // Ningún turno la cubre: el más cercano en horario.
+  const conHora = turnos(delDia).filter((t) => t.entrada && t.salida);
+  const distancia = (t: Turno) => Math.min(Math.abs(h - aMin(t.entrada!)), Math.abs(h - aMin(t.salida!)));
+  const cercano = [...conHora].sort((a, b) => distancia(a) - distancia(b))[0] ?? turnos(delDia)[0];
+  if (cercano) desdeTurno(cercano);
+  const minutos = cercano?.entrada && cercano.salida ? distancia(cercano) : null;
+  return {
+    planilla: cercano ? { id: cercano.planilla.id, fecha: cercano.planilla.fecha } : null,
+    bloque: cercano?.tipo ?? null,
+    enHorario: false,
+    candidatos,
+    explicacion: cercano
+      ? `A las ${multa.hora} ningún turno de ese día estaba abierto. El más cercano es ${texto(cercano)}${minutos != null ? ` (a ${textoDuracion(minutos)})` : ""}: revisalo.`
+      : "La planilla de ese día no tiene turnos cargados.",
+  };
+}

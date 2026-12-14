@@ -211,7 +211,16 @@ export function buscarMovil<T extends { patente: string | null; dominio?: string
     const opciones = [m.patente, m.dominio].filter((x): x is string => Boolean(x)).map(limpia);
     return opciones.some((o) => o === buscada || sinCeros(o) === sinCeros(buscada) || (o.length >= 6 && o.endsWith(buscada) && buscada.length >= 3));
   });
-  return iguales.length === 1 ? iguales[0] : null;
+  if (iguales.length === 1) return iguales[0];
+  if (iguales.length > 1) return null;
+  // Dominio completo (de una multa) contra la patente corta del móvil: los
+  // números del dominio suelen ser la patente corta (AB 078 CD → 078).
+  if (buscada.length >= 6) {
+    const numeros = buscada.replace(/\D/g, "");
+    const porNumero = moviles.filter((m) => m.patente && /^\d{3}$/.test(limpia(m.patente)) && limpia(m.patente) === numeros);
+    if (porNumero.length === 1) return porNumero[0];
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------------------

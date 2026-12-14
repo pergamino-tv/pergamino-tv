@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { armarVencimientos, diasHasta, nivel, peorNivel, textoDias } from "./vencimientos";
+import { armarVencimientos, diasHasta, nivel, ordenarVencimientos, peorNivel, textoDias, vencimientosDeMultas } from "./vencimientos";
 
 test("diasHasta y nivel", () => {
   assert.equal(diasHasta("2026-12-20", "2026-12-14"), 6);
@@ -46,4 +46,25 @@ test("peorNivel de un vehículo", () => {
   assert.equal(peorNivel(v, "2026-12-14"), "pronto");
   assert.equal(peorNivel({ ...v, vtv_vencimiento: "2026-12-13" }, "2026-12-14"), "vencido");
   assert.equal(peorNivel({ ...v, seguro_vencimiento: null }, "2026-12-14"), null);
+});
+
+test("multas: solo las que falta pagar y tienen fecha; avisan una semana antes", () => {
+  const multas = [
+    { id: "m1", estado: "pendiente", vencimiento: "2026-12-19", quien: "Auto 02 · $86.400" },
+    { id: "m2", estado: "en_descargo", vencimiento: "2026-12-30", quien: "Auto 05" },
+    { id: "m3", estado: "pagada", vencimiento: "2026-12-15", quien: "Auto 07" },
+    { id: "m4", estado: "pendiente", vencimiento: null, quien: "Auto 03" },
+    { id: "m5", estado: "pendiente", vencimiento: "2026-12-10", quien: "Mov 01" },
+  ];
+  const v = vencimientosDeMultas(multas, "2026-12-14");
+  assert.deepEqual(
+    v.map((x) => [x.clave, x.nivel, x.href]),
+    [
+      ["m1-multa", "pronto", "/multas/m1"],
+      ["m2-multa", "ok", "/multas/m2"],
+      ["m5-multa", "vencido", "/multas/m5"],
+    ],
+  );
+  const juntos = ordenarVencimientos([...v, ...armarVencimientos([], [{ id: "e1", nombre: "Ana", activo: true, licencia_vencimiento: "2026-12-16" }], "2026-12-14")]);
+  assert.deepEqual(juntos.map((x) => x.clave), ["m5-multa", "e1-licencia", "m1-multa", "m2-multa"]);
 });

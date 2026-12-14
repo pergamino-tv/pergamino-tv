@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, ClipboardCheck, IdCard, ReceiptText, ShieldCheck, type LucideIcon } from "lucide-react";
+import { ChevronRight, ClipboardCheck, IdCard, ReceiptText, ShieldCheck, TrafficCone, type LucideIcon } from "lucide-react";
 import { formatearFechaSola } from "@/lib/formato";
 import { NOMBRE_VENCIMIENTO, textoDias, type TipoVencimiento, type Vencimiento } from "@/lib/vencimientos";
 
@@ -8,6 +8,7 @@ const ICONO: Record<TipoVencimiento, LucideIcon> = {
   vtv: ClipboardCheck,
   patente: ReceiptText,
   licencia: IdCard,
+  multa: TrafficCone,
 };
 
 const TONO = {
