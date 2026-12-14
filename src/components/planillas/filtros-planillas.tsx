@@ -95,11 +95,11 @@ export function FiltrosPlanillas({
         <>
           <div className="flex items-center gap-2 text-sm text-zinc-500">
             <span>Desde</span>
-            <CampoFecha value={valores.desde} max={valores.hasta || undefined} onChange={(desde) => ir({ desde })} className={`${claseControl} w-full text-zinc-900`} ancho="w-40" aria-label="Desde" />
+            <CampoFecha value={valores.desde} max={valores.hasta || undefined} onChange={(desde) => ir({ desde })} className={`${claseControl} w-full text-zinc-900`} ancho="w-44" aria-label="Desde" />
           </div>
           <div className="flex items-center gap-2 text-sm text-zinc-500">
             <span>Hasta</span>
-            <CampoFecha value={valores.hasta} min={valores.desde || undefined} onChange={(hasta) => ir({ hasta })} className={`${claseControl} w-full text-zinc-900`} ancho="w-40" aria-label="Hasta" />
+            <CampoFecha value={valores.hasta} min={valores.desde || undefined} onChange={(hasta) => ir({ hasta })} className={`${claseControl} w-full text-zinc-900`} ancho="w-44" aria-label="Hasta" />
           </div>
         </>
       )}
