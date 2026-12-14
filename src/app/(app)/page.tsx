@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import { ArrowLeftRight, Building2, Camera, Package, Search, TriangleAlert } from "lucide-react";
 import { Encabezado } from "@/components/encabezado";
 import { ListaTrasladosCompacta, TablaTraslados } from "@/components/lista-traslados";
+import { ListaVencimientos } from "@/components/lista-vencimientos";
 import { TarjetaUbicacion } from "@/components/tarjeta-ubicacion";
 import { EnlaceBoton, EnlaceRojo, Insignia, Tarjeta, TarjetaDato, TituloSeccion, Vacio } from "@/components/ui";
 import { obtenerUsuario } from "@/lib/auth";
-import { estadisticasPanel, resumenUbicaciones, stockPorCategoria, trasladosRecientes } from "@/lib/datos";
+import { estadisticasPanel, listarEmpleados, listarVehiculos, resumenUbicaciones, stockPorCategoria, trasladosRecientes } from "@/lib/datos";
 import { MODO_DEMO } from "@/lib/demo/modo";
-import { fechaDeHoy, plural, saludo } from "@/lib/formato";
+import { fechaDeHoy, hoyISO, plural, saludo } from "@/lib/formato";
+import { armarVencimientos, peorNivel } from "@/lib/vencimientos";
 import { ahora } from "@/lib/reloj";
 
 export const metadata: Metadata = { title: "Panel" };
@@ -15,12 +17,19 @@ export const metadata: Metadata = { title: "Panel" };
 export default async function Panel() {
   const usuario = await obtenerUsuario();
   const primerNombre = usuario.nombre.trim().split(/\s+/)[0] || usuario.email.split("@")[0];
-  const [ubicaciones, numeros, traslados, momento] = await Promise.all([
+  const esAdmin = usuario.rol === "admin";
+  const [ubicaciones, numeros, traslados, momento, { vehiculos }, { empleados }] = await Promise.all([
     resumenUbicaciones(),
     estadisticasPanel(),
     trasladosRecientes(6),
     ahora(),
+    listarVehiculos(),
+    esAdmin ? listarEmpleados() : { empleados: [] },
   ]);
+  const hoy = hoyISO(momento);
+  // Lo que vence en 4 semanas o ya venció (las licencias solo las ve el admin).
+  const urgentes = armarVencimientos(vehiculos, empleados, hoy).filter((v) => v.nivel === "vencido" || v.nivel === "pronto");
+  const avisoPorMovil = new Map(vehiculos.map((v) => [v.id, peorNivel(v, hoy)]));
   const oficina = ubicaciones.find((u) => u.tipo === "deposito");
   const flota = ubicaciones.filter((u) => u.tipo !== "deposito");
   const stockOficina = oficina ? await stockPorCategoria(oficina.id) : [];
@@ -50,6 +59,16 @@ export default async function Panel() {
           </>
         }
       />
+
+      {esAdmin && urgentes.length > 0 && (
+        <Tarjeta className="mb-4 px-4 pt-4 ring-2 ring-amber-200 lg:mb-5 lg:px-6">
+          <TituloSeccion
+            titulo={`${urgentes.length === 1 ? "1 vencimiento" : `${urgentes.length} vencimientos`} para atender`}
+            enlace={{ href: "/vencimientos", texto: "Ver todos" }}
+          />
+          <ListaVencimientos items={urgentes.slice(0, 4)} />
+        </Tarjeta>
+      )}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
         <TarjetaDato
@@ -93,7 +112,7 @@ export default async function Panel() {
         ) : (
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:gap-4 xl:grid-cols-5">
             {flota.map((u) => (
-              <TarjetaUbicacion key={u.id} u={u} ahora={momento} />
+              <TarjetaUbicacion key={u.id} u={u} ahora={momento} aviso={avisoPorMovil.get(u.id)} />
             ))}
           </div>
         )}

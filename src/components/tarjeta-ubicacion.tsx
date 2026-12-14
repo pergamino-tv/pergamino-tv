@@ -1,5 +1,11 @@
 import Link from "next/link";
-import { Building2, Car, TriangleAlert, Truck } from "lucide-react";
+import {
+  Building2,
+  CalendarClock,
+  Car,
+  TriangleAlert,
+  Truck,
+} from "lucide-react";
 import { IconoEnCaja, Insignia } from "@/components/ui";
 import { formatearDia } from "@/lib/formato";
 import type { UbicacionResumen } from "@/lib/tipos";
@@ -7,7 +13,8 @@ import type { UbicacionResumen } from "@/lib/tipos";
 /** "Entraron 2 desde Oficina", "Carga inicial"… (sin la fecha). */
 export function describirUltimoMovimiento(u: UbicacionResumen): string {
   if (!u.ultimo_mov_tipo) return "Sin movimientos todavía";
-  if (u.ultimo_mov_tipo === "importacion") return "Carga inicial del inventario";
+  if (u.ultimo_mov_tipo === "importacion")
+    return "Carga inicial del inventario";
   if (u.ultimo_mov_tipo === "alta") return "Alta de un equipo";
   const n = u.ultimo_mov_cantidad ?? 1;
   const otra = u.ultimo_mov_otra_ubicacion ?? "otro lugar";
@@ -23,7 +30,10 @@ export function iconoUbicacion(tipo: UbicacionResumen["tipo"]) {
 export function InsigniaNoOperativos({ cantidad }: { cantidad: number }) {
   if (cantidad === 0) return null;
   return (
-    <Insignia tono="ambar" title={`${cantidad} ${cantidad === 1 ? "equipo no operativo" : "equipos no operativos"}`}>
+    <Insignia
+      tono="ambar"
+      title={`${cantidad} ${cantidad === 1 ? "equipo no operativo" : "equipos no operativos"}`}
+    >
       <TriangleAlert className="size-3" strokeWidth={2.5} aria-hidden />
       {cantidad}
     </Insignia>
@@ -31,8 +41,20 @@ export function InsigniaNoOperativos({ cantidad }: { cantidad: number }) {
 }
 
 /** Tarjeta de un móvil (o de la oficina) en la grilla de la flota. */
-export function TarjetaUbicacion({ u, ahora }: { u: UbicacionResumen; ahora: number }) {
-  const ultimoTraslado = u.ultimo_mov_tipo === "traslado" ? formatearDia(u.ultimo_mov_fecha, ahora) : "—";
+export function TarjetaUbicacion({
+  u,
+  ahora,
+  aviso,
+}: {
+  u: UbicacionResumen;
+  ahora: number;
+  /** Si algún papel del vehículo venció o vence pronto. */
+  aviso?: "vencido" | "pronto" | "ok" | null;
+}) {
+  const ultimoTraslado =
+    u.ultimo_mov_tipo === "traslado"
+      ? formatearDia(u.ultimo_mov_fecha, ahora)
+      : "—";
   return (
     <Link
       href={`/ubicaciones/${u.id}`}
@@ -42,10 +64,31 @@ export function TarjetaUbicacion({ u, ahora }: { u: UbicacionResumen; ahora: num
       <div className="flex items-start gap-3">
         <IconoEnCaja icono={iconoUbicacion(u.tipo)} />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[17px] leading-tight font-bold tracking-tight">{u.codigo}</p>
-          <p className="truncate text-xs text-zinc-500">{u.patente ?? u.descripcion ?? " "}</p>
+          <p className="truncate text-[17px] leading-tight font-bold tracking-tight">
+            {u.codigo}
+          </p>
+          <p className="truncate text-xs text-zinc-500">
+            {u.patente ?? u.descripcion ?? " "}
+          </p>
         </div>
-        <InsigniaNoOperativos cantidad={u.no_operativos} />
+        <div className="flex shrink-0 flex-col items-end gap-1">
+          <InsigniaNoOperativos cantidad={u.no_operativos} />
+          {(aviso === "vencido" || aviso === "pronto") && (
+            <Insignia
+              tono={aviso === "vencido" ? "rojo" : "ambar"}
+              title={
+                aviso === "vencido"
+                  ? "Tiene un vencimiento pasado"
+                  : "Algo vence en menos de 4 semanas"
+              }
+            >
+              <CalendarClock className="size-3" strokeWidth={2.5} aria-hidden />
+              <span className="sr-only">
+                {aviso === "vencido" ? "Vencido" : "Vence pronto"}
+              </span>
+            </Insignia>
+          )}
+        </div>
       </div>
       <div className="mt-4 grid grid-cols-2 gap-2 border-t border-zinc-100 pt-3">
         <div>

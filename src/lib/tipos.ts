@@ -140,3 +140,22 @@ export type Empleado = {
   licencia_frente?: string | null;
   licencia_dorso?: string | null;
 };
+
+/** Datos de un vehículo (una ubicación que no es la oficina). Fechas "AAAA-MM-DD". */
+export type Vehiculo = {
+  id: string;
+  tipo: TipoUbicacion;
+  codigo: string;
+  nombre: string;
+  patente: string | null;
+  dominio: string | null;
+  marca: string | null;
+  modelo: string | null;
+  anio: number | null;
+  seguro_compania?: string | null;
+  seguro_poliza?: string | null;
+  seguro_vencimiento?: string | null;
+  vtv_vencimiento?: string | null;
+  patente_vencimiento?: string | null;
+  notas?: string | null;
+};

@@ -3,15 +3,18 @@ import { Encabezado } from "@/components/encabezado";
 import { TarjetaUbicacion } from "@/components/tarjeta-ubicacion";
 import { TituloSeccion, Vacio } from "@/components/ui";
 import { obtenerUsuario } from "@/lib/auth";
-import { resumenUbicaciones } from "@/lib/datos";
-import { plural } from "@/lib/formato";
+import { listarVehiculos, resumenUbicaciones } from "@/lib/datos";
+import { hoyISO, plural } from "@/lib/formato";
+import { peorNivel } from "@/lib/vencimientos";
 import { ahora } from "@/lib/reloj";
 
 export const metadata: Metadata = { title: "Móviles" };
 
 export default async function PaginaMoviles() {
   await obtenerUsuario();
-  const [ubicaciones, momento] = await Promise.all([resumenUbicaciones(), ahora()]);
+  const [ubicaciones, momento, { vehiculos }] = await Promise.all([resumenUbicaciones(), ahora(), listarVehiculos()]);
+  const hoy = hoyISO(momento);
+  const avisoPorMovil = new Map(vehiculos.map((v) => [v.id, peorNivel(v, hoy)]));
   const flota = ubicaciones.filter((u) => u.tipo !== "deposito");
   const depositos = ubicaciones.filter((u) => u.tipo === "deposito");
   const equipos = flota.reduce((s, u) => s + u.cantidad, 0);
@@ -28,7 +31,7 @@ export default async function PaginaMoviles() {
       ) : (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:gap-4 xl:grid-cols-5">
           {flota.map((u) => (
-            <TarjetaUbicacion key={u.id} u={u} ahora={momento} />
+            <TarjetaUbicacion key={u.id} u={u} ahora={momento} aviso={avisoPorMovil.get(u.id)} />
           ))}
         </div>
       )}
@@ -43,7 +46,6 @@ export default async function PaginaMoviles() {
           </div>
         </section>
       )}
-      <p className="mt-6 text-xs text-zinc-500">El seguro, la VTV y los avisos de vencimiento de cada móvil llegan en la Etapa 4.</p>
     </>
   );
 }

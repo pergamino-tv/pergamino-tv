@@ -14,6 +14,7 @@ import {
   demoSkus,
   demoStockPorCategoria,
   demoTrasladosRecientes,
+  demoVehiculos,
   EMPLEADOS_DEMO,
   PERFILES_DEMO,
 } from "@/lib/demo/datos";
@@ -40,6 +41,7 @@ import type {
   StockCategoria,
   Traslado,
   UbicacionResumen,
+  Vehiculo,
 } from "@/lib/tipos";
 
 const MS_DIA = 86_400_000;
@@ -570,4 +572,30 @@ export async function productosParaExportar(): Promise<ProductoExportado[]> {
       .overrideTypes<Fila[], { merge: false }>(),
   );
   return filas.map((f) => ({ ...f, categoria: f.categoria?.nombre ?? f.prefijo, ubicacion: f.ubicacion?.codigo ?? "" }));
+}
+
+// ---------------------------------------------------------------------------
+// Vehículos (datos y vencimientos)
+// ---------------------------------------------------------------------------
+
+const COLUMNAS_VEHICULO_BASE = "id, tipo, codigo, nombre, patente, dominio, marca, modelo, anio";
+const COLUMNAS_VEHICULO_ETAPA4 = "seguro_compania, seguro_poliza, seguro_vencimiento, vtv_vencimiento, patente_vencimiento, notas";
+
+/** Los vehículos activos. `faltaMigracion`: todavía no se corrió la migración de móviles. */
+export async function listarVehiculos(): Promise<{ vehiculos: Vehiculo[]; faltaMigracion: boolean }> {
+  "use cache: private";
+  cacheLife("app");
+  cacheTag(TAG_DATOS);
+  if (MODO_DEMO) return { vehiculos: demoVehiculos(), faltaMigracion: false };
+  const supabase = await crearClienteServidor();
+  const consulta = (columnas: string) =>
+    supabase.from("ubicaciones").select(columnas).neq("tipo", "deposito").eq("activo", true).order("orden");
+  let { data, error } = await consulta(`${COLUMNAS_VEHICULO_BASE}, ${COLUMNAS_VEHICULO_ETAPA4}`);
+  let faltaMigracion = false;
+  if (error?.code === "42703") {
+    faltaMigracion = true;
+    ({ data, error } = await consulta(COLUMNAS_VEHICULO_BASE));
+  }
+  if (error) throw new Error(`No se pudieron cargar los móviles: ${error.message}`);
+  return { vehiculos: (data ?? []) as unknown as Vehiculo[], faltaMigracion };
 }

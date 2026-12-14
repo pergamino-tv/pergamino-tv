@@ -23,6 +23,7 @@ import type {
   TipoUbicacion,
   UbicacionBasica,
   UbicacionResumen,
+  Vehiculo,
 } from "@/lib/tipos";
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${n.toString(16).padStart(12, "0")}`;
@@ -419,4 +420,38 @@ export function demoContextoImportacion() {
 
 export function demoExportarProductos() {
   return productos.map((p) => ({ ...p, categoria: p.categoria?.nombre ?? p.prefijo, ubicacion: p.ubicacion?.codigo ?? "" }));
+}
+
+/** Vehículos de ejemplo con vencimientos cerca de hoy (para ver los avisos). */
+export function demoVehiculos(): Vehiculo[] {
+  const dia = (dias: number) => new Date(Date.now() + dias * 86_400_000).toISOString().slice(0, 10);
+  const marcas = [
+    ["Renault", "Kangoo", 2019],
+    ["Fiat", "Fiorino", 2021],
+    ["Peugeot", "Partner", 2018],
+    ["Renault", "Kangoo", 2022],
+    ["Citroën", "Berlingo", 2020],
+    ["Fiat", "Fiorino", 2017],
+    ["Volkswagen", "Saveiro", 2023],
+    ["Toyota", "Hilux", 2016],
+    ["Mercedes-Benz", "Sprinter", 2015],
+    ["Iveco", "Daily", 2019],
+  ] as const;
+  return UBICACIONES.filter((u) => u.tipo !== "deposito").map((u, i) => ({
+    id: u.id,
+    tipo: u.tipo,
+    codigo: u.codigo,
+    nombre: u.nombre,
+    patente: u.patente,
+    dominio: null,
+    marca: marcas[i]?.[0] ?? null,
+    modelo: marcas[i]?.[1] ?? null,
+    anio: marcas[i]?.[2] ?? null,
+    seguro_compania: i % 3 === 0 ? "La Segunda" : "Federación Patronal",
+    seguro_poliza: null,
+    seguro_vencimiento: dia([40, 12, 90, -3, 200, 25, 60, 150, 8, 300][i] ?? 100),
+    vtv_vencimiento: i === 6 ? null : dia([120, 210, 18, 160, 5, 330, 0, -20, 240, 95][i] ?? 100),
+    patente_vencimiento: dia([22, 52, 82, 22, 52, 82, 22, 52, 82, 22][i] ?? 60),
+    notas: null,
+  }));
 }

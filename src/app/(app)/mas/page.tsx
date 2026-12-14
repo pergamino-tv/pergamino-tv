@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChartColumn, ChevronRight, IdCard, LogOut, Tags, TrafficCone, Users } from "lucide-react";
+import { CalendarClock, ChartColumn, ChevronRight, IdCard, LogOut, Tags, TrafficCone, Users } from "lucide-react";
 import { Encabezado } from "@/components/encabezado";
 import { clasesBoton, IconoEnCaja, Insignia, Tarjeta } from "@/components/ui";
 import { obtenerUsuario } from "@/lib/auth";
@@ -14,6 +14,7 @@ export default async function PaginaAjustes() {
 
   const opciones = esAdmin
     ? [
+        { href: "/vencimientos", texto: "Vencimientos", detalle: "Seguro, VTV, patente y licencias", icono: CalendarClock },
         { href: "/empleados", texto: "Empleados", detalle: "Nómina, DNI y licencias de conducir", icono: IdCard },
         { href: "/mas/usuarios", texto: "Usuarios de la app", detalle: "Quién puede ingresar, roles y accesos", icono: Users },
         { href: "/mas/categorias", texto: "Categorías", detalle: "Nombres y prefijos de los SKU", icono: Tags },
@@ -55,9 +56,6 @@ export default async function PaginaAjustes() {
               ))}
             </ul>
           </Tarjeta>
-          <p className="mt-2 px-1 text-xs text-zinc-500">
-            Los datos de los móviles y los kilómetros cubiertos se agregan en las próximas etapas.
-          </p>
         </section>
       )}
 

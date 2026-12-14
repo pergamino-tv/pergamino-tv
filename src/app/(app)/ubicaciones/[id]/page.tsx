@@ -6,11 +6,12 @@ import { Encabezado } from "@/components/encabezado";
 import { TablaTraslados } from "@/components/lista-traslados";
 import { TablaEquipos } from "@/components/tabla-equipos";
 import { describirUltimoMovimiento } from "@/components/tarjeta-ubicacion";
+import { FichaVehiculo } from "@/components/vehiculo";
 import { EnlaceBoton, Insignia, Tarjeta, TarjetaDato } from "@/components/ui";
 import { obtenerUsuario } from "@/lib/auth";
-import { detalleUbicacion, miniaturasDeProductos, trasladosRecientes } from "@/lib/datos";
+import { detalleUbicacion, listarVehiculos, miniaturasDeProductos, trasladosRecientes } from "@/lib/datos";
 import { filaEquipo } from "@/lib/filas";
-import { compararSku, formatearDia, formatearFecha } from "@/lib/formato";
+import { compararSku, formatearDia, formatearFecha, hoyISO } from "@/lib/formato";
 import { ahora } from "@/lib/reloj";
 
 export const metadata: Metadata = { title: "Inventario del móvil" };
@@ -47,11 +48,13 @@ export default async function PaginaUbicacion({ params, searchParams }: PageProp
   const usuario = await obtenerUsuario();
 
   // Todo junto: cada consulta es un viaje a la base.
-  const [detalle, traslados, momento] = await Promise.all([
+  const [detalle, traslados, momento, { vehiculos }] = await Promise.all([
     detalleUbicacion(id),
     vista === "traslados" ? trasladosRecientes(100, id) : [],
     ahora(),
+    listarVehiculos(),
   ]);
+  const vehiculo = vehiculos.find((v) => v.id === id);
   if (!detalle) notFound();
   const u = detalle.ubicacion;
   const esOficina = u.tipo === "deposito";
@@ -110,6 +113,8 @@ export default async function PaginaUbicacion({ params, searchParams }: PageProp
           etiqueta={`Último movimiento · ${describirUltimoMovimiento(u)}`}
         />
       </div>
+
+      {vehiculo && <FichaVehiculo v={vehiculo} hoy={hoyISO(momento)} editable={usuario.rol === "admin"} />}
 
       <Tarjeta className="mt-4 p-4 lg:mt-5 lg:p-6">
         {vista === "inventario" ? (

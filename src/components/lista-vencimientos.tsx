@@ -1,0 +1,46 @@
+import Link from "next/link";
+import { ChevronRight, ClipboardCheck, IdCard, ReceiptText, ShieldCheck, type LucideIcon } from "lucide-react";
+import { formatearFechaSola } from "@/lib/formato";
+import { NOMBRE_VENCIMIENTO, textoDias, type TipoVencimiento, type Vencimiento } from "@/lib/vencimientos";
+
+const ICONO: Record<TipoVencimiento, LucideIcon> = {
+  seguro: ShieldCheck,
+  vtv: ClipboardCheck,
+  patente: ReceiptText,
+  licencia: IdCard,
+};
+
+const TONO = {
+  vencido: "bg-marca-50 text-marca-700",
+  pronto: "bg-amber-50 text-amber-800",
+  ok: "bg-zinc-100 text-zinc-700",
+  nada: "bg-zinc-100 text-zinc-400",
+};
+
+export function ListaVencimientos({ items }: { items: Vencimiento[] }) {
+  return (
+    <ul className="divide-y divide-zinc-100">
+      {items.map((v) => {
+        const Icono = ICONO[v.tipo];
+        return (
+          <li key={v.clave}>
+            <Link href={v.href} className="flex items-center gap-3 py-3">
+              <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${TONO[v.nivel ?? "nada"]}`}>
+                <Icono className="size-[18px]" aria-hidden />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-semibold">
+                  {NOMBRE_VENCIMIENTO[v.tipo]} · {v.quien}
+                </span>
+                <span className="block text-sm text-zinc-500">
+                  {v.fecha ? `${formatearFechaSola(v.fecha)} · ${textoDias(v.dias!)}` : "Fecha sin cargar"}
+                </span>
+              </span>
+              <ChevronRight className="size-4 shrink-0 text-zinc-300" aria-hidden />
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
