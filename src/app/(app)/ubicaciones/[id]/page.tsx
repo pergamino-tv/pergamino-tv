@@ -6,12 +6,14 @@ import { Encabezado } from "@/components/encabezado";
 import { TablaTraslados } from "@/components/lista-traslados";
 import { TablaEquipos } from "@/components/tabla-equipos";
 import { describirUltimoMovimiento } from "@/components/tarjeta-ubicacion";
+import { FichaMantenimiento } from "@/components/mantenimiento";
 import { FichaVehiculo } from "@/components/vehiculo";
 import { EnlaceBoton, Insignia, Tarjeta, TarjetaDato } from "@/components/ui";
 import { obtenerUsuario } from "@/lib/auth";
-import { detalleUbicacion, listarVehiculos, miniaturasDeProductos, trasladosRecientes } from "@/lib/datos";
+import { detalleUbicacion, kmDeVehiculos, listarVehiculos, mantenimientosDe, miniaturasDeProductos, trasladosRecientes } from "@/lib/datos";
 import { filaEquipo } from "@/lib/filas";
 import { compararSku, formatearDia, formatearFecha, hoyISO } from "@/lib/formato";
+import { estadoService, sumarDias } from "@/lib/mantenimiento";
 import { ahora } from "@/lib/reloj";
 
 export const metadata: Metadata = { title: "Inventario del móvil" };
@@ -56,6 +58,8 @@ export default async function PaginaUbicacion({ params, searchParams }: PageProp
   ]);
   const vehiculo = vehiculos.find((v) => v.id === id);
   if (!detalle) notFound();
+  const hoy = hoyISO(momento);
+  const [mantenimiento, kms] = vehiculo ? await Promise.all([mantenimientosDe(id), kmDeVehiculos(sumarDias(hoy, -180))]) : [null, {}];
   const u = detalle.ubicacion;
   const esOficina = u.tipo === "deposito";
 
@@ -114,7 +118,17 @@ export default async function PaginaUbicacion({ params, searchParams }: PageProp
         />
       </div>
 
-      {vehiculo && <FichaVehiculo v={vehiculo} hoy={hoyISO(momento)} editable={usuario.rol === "admin"} />}
+      {vehiculo && <FichaVehiculo v={vehiculo} hoy={hoy} editable={usuario.rol === "admin"} />}
+      {vehiculo && mantenimiento && (
+        <FichaMantenimiento
+          idMovil={vehiculo.id}
+          registros={mantenimiento.registros}
+          faltaTabla={mantenimiento.faltaTabla}
+          servicio={estadoService(vehiculo, kms[vehiculo.id], hoy)}
+          km={kms[vehiculo.id] ?? null}
+          editable={usuario.rol === "admin"}
+        />
+      )}
 
       <Tarjeta className="mt-4 p-4 lg:mt-5 lg:p-6">
         {vista === "inventario" ? (

@@ -7,11 +7,12 @@ import { NumeroAnimado } from "@/components/numero-animado";
 import { TarjetaUbicacion } from "@/components/tarjeta-ubicacion";
 import { EnlaceBoton, EnlaceRojo, Insignia, Tarjeta, TarjetaDato, TituloSeccion, Vacio } from "@/components/ui";
 import { obtenerUsuario } from "@/lib/auth";
-import { estadisticasPanel, listarEmpleados, listarMultas, listarVehiculos, resumenUbicaciones, stockPorCategoria, trasladosRecientes } from "@/lib/datos";
+import { estadisticasPanel, kmDeVehiculos, listarEmpleados, listarMultas, listarVehiculos, resumenUbicaciones, stockPorCategoria, trasladosRecientes } from "@/lib/datos";
 import { MODO_DEMO } from "@/lib/demo/modo";
 import { fechaDeHoy, hoyISO, plural, saludo } from "@/lib/formato";
 import { multaParaVencimientos } from "@/lib/multas";
-import { armarVencimientos, ordenarVencimientos, peorNivel, vencimientosDeMultas } from "@/lib/vencimientos";
+import { estadosService, sumarDias } from "@/lib/mantenimiento";
+import { armarVencimientos, DIAS_AVISO, ordenarVencimientos, peorNivel, vencimientosDeMultas } from "@/lib/vencimientos";
 import { ahora } from "@/lib/reloj";
 
 export const metadata: Metadata = { title: "Panel" };
@@ -30,12 +31,13 @@ export default async function Panel() {
     esAdmin ? listarMultas() : { multas: [] },
   ]);
   const hoy = hoyISO(momento);
+  const servicios = estadosService(vehiculos, await kmDeVehiculos(sumarDias(hoy, -180)), hoy);
   // Lo que vence en 4 semanas (las multas, en 1) o ya venció. Licencias y multas solo las ve el admin.
   const urgentes = ordenarVencimientos([
-    ...armarVencimientos(vehiculos, empleados, hoy),
+    ...armarVencimientos(vehiculos, empleados, hoy, DIAS_AVISO, servicios),
     ...vencimientosDeMultas(multas.map(multaParaVencimientos), hoy),
   ]).filter((v) => v.nivel === "vencido" || v.nivel === "pronto");
-  const avisoPorMovil = new Map(vehiculos.map((v) => [v.id, peorNivel(v, hoy)]));
+  const avisoPorMovil = new Map(vehiculos.map((v) => [v.id, peorNivel(v, hoy, DIAS_AVISO, servicios[v.id]?.nivel ?? null)]));
   const oficina = ubicaciones.find((u) => u.tipo === "deposito");
   const flota = ubicaciones.filter((u) => u.tipo !== "deposito");
   const stockOficina = oficina ? await stockPorCategoria(oficina.id) : [];

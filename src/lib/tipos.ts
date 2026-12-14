@@ -162,6 +162,9 @@ export type Vehiculo = {
   vtv_vencimiento?: string | null;
   patente_vencimiento?: string | null;
   notas?: string | null;
+  /** Próximo service: a los X km y/o en una fecha. */
+  service_proximo_km?: number | null;
+  service_proxima_fecha?: string | null;
 };
 
 // ---------------------------------------------------------------------------

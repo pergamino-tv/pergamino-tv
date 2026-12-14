@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, ClipboardCheck, IdCard, ReceiptText, ShieldCheck, TrafficCone, type LucideIcon } from "lucide-react";
+import { ChevronRight, ClipboardCheck, IdCard, ReceiptText, ShieldCheck, TrafficCone, Wrench, type LucideIcon } from "lucide-react";
 import { formatearFechaSola } from "@/lib/formato";
 import { NOMBRE_VENCIMIENTO, textoDias, type TipoVencimiento, type Vencimiento } from "@/lib/vencimientos";
 
@@ -7,6 +7,7 @@ const ICONO: Record<TipoVencimiento, LucideIcon> = {
   seguro: ShieldCheck,
   vtv: ClipboardCheck,
   patente: ReceiptText,
+  service: Wrench,
   licencia: IdCard,
   multa: TrafficCone,
 };
@@ -34,7 +35,12 @@ export function ListaVencimientos({ items }: { items: Vencimiento[] }) {
                   {NOMBRE_VENCIMIENTO[v.tipo]} · {v.quien}
                 </span>
                 <span className="block text-sm text-zinc-500">
-                  {v.fecha ? `${formatearFechaSola(v.fecha)} · ${textoDias(v.dias!)}` : "Fecha sin cargar"}
+                  {[
+                    v.fecha ? `${v.aproximada ? "≈ " : ""}${formatearFechaSola(v.fecha)} · ${textoDias(v.dias!)}` : !v.detalle ? "Fecha sin cargar" : null,
+                    v.detalle,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </span>
               </span>
               <ChevronRight className="size-4 shrink-0 text-zinc-300" aria-hidden />

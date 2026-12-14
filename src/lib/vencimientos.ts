@@ -1,16 +1,19 @@
-/** Vencimientos de los móviles (seguro, VTV, patente), de las licencias de los empleados y de las multas sin pagar. */
+/** Vencimientos de los móviles (seguro, VTV, patente, service), de las licencias de los empleados y de las multas sin pagar. */
+
+import type { EstadoService } from "@/lib/mantenimiento";
 
 export const DIAS_AVISO = 28;
 /** Las multas avisan una semana antes de que venza el pago. */
 export const DIAS_AVISO_MULTA = 7;
 
-export type TipoVencimiento = "seguro" | "vtv" | "patente" | "licencia" | "multa";
+export type TipoVencimiento = "seguro" | "vtv" | "patente" | "service" | "licencia" | "multa";
 export type Nivel = "vencido" | "pronto" | "ok";
 
 export const NOMBRE_VENCIMIENTO: Record<TipoVencimiento, string> = {
   seguro: "Seguro",
   vtv: "VTV",
   patente: "Patente",
+  service: "Service",
   licencia: "Licencia",
   multa: "Multa",
 };
@@ -26,6 +29,10 @@ export type Vencimiento = {
   nivel: Nivel | null;
   /** Dónde se corrige. */
   href: string;
+  /** Más datos en palabras (el service: "A los 120.000 km · faltan 800 km"). */
+  detalle?: string;
+  /** La fecha es un cálculo (el service, por el ritmo de km). */
+  aproximada?: boolean;
 };
 
 export type VehiculoConVencimientos = {
@@ -35,6 +42,8 @@ export type VehiculoConVencimientos = {
   seguro_vencimiento?: string | null;
   vtv_vencimiento?: string | null;
   patente_vencimiento?: string | null;
+  service_proximo_km?: number | null;
+  service_proxima_fecha?: string | null;
 };
 
 export type EmpleadoConLicencia = { id: string; nombre: string; activo: boolean; licencia_vencimiento: string | null };
@@ -59,11 +68,16 @@ export function textoDias(dias: number): string {
   return `Vence en ${dias} días`;
 }
 
+/**
+ * `servicios`: el estado del próximo service de cada móvil (por id), ya
+ * calculado con los km de sus planillas (ver `estadoService`).
+ */
 export function armarVencimientos(
   vehiculos: VehiculoConVencimientos[],
   empleados: EmpleadoConLicencia[],
   hoy: string,
   aviso = DIAS_AVISO,
+  servicios: Record<string, EstadoService> = {},
 ): Vencimiento[] {
   const item = (clave: string, tipo: TipoVencimiento, quien: string, fecha: string | null | undefined, href: string): Vencimiento => {
     const valida = fecha && /^\d{4}-\d{2}-\d{2}/.test(fecha) ? fecha.slice(0, 10) : null;
@@ -77,6 +91,20 @@ export function armarVencimientos(
     lista.push(item(`${v.id}-seguro`, "seguro", quien, v.seguro_vencimiento, href));
     lista.push(item(`${v.id}-vtv`, "vtv", quien, v.vtv_vencimiento, href));
     lista.push(item(`${v.id}-patente`, "patente", quien, v.patente_vencimiento, href));
+    const s = servicios[v.id];
+    if (s) {
+      lista.push({
+        clave: `${v.id}-service`,
+        tipo: "service",
+        quien,
+        fecha: s.fecha,
+        dias: s.dias,
+        nivel: s.nivel,
+        href: `/ubicaciones/${v.id}#mantenimiento`,
+        detalle: s.detalle,
+        aproximada: s.estimada,
+      });
+    }
   }
   for (const e of empleados) {
     if (!e.activo) continue;
@@ -103,9 +131,10 @@ export function ordenarVencimientos(lista: Vencimiento[]): Vencimiento[] {
   return [...lista].sort((a, b) => (a.dias ?? Infinity) - (b.dias ?? Infinity) || a.quien.localeCompare(b.quien));
 }
 
-/** El peor estado de un vehículo (para marcar su tarjeta). */
-export function peorNivel(v: VehiculoConVencimientos, hoy: string, aviso = DIAS_AVISO): Nivel | null {
-  let peor: Nivel | null = null;
+/** El peor estado de un vehículo (para marcar su tarjeta); `servicio`: el nivel de su próximo service. */
+export function peorNivel(v: VehiculoConVencimientos, hoy: string, aviso = DIAS_AVISO, servicio: Nivel | null = null): Nivel | null {
+  if (servicio === "vencido") return servicio;
+  let peor: Nivel | null = servicio === "pronto" ? servicio : null;
   for (const f of [v.seguro_vencimiento, v.vtv_vencimiento, v.patente_vencimiento]) {
     if (!f) continue;
     const n = nivel(diasHasta(f.slice(0, 10), hoy), aviso);

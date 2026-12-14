@@ -3,11 +3,12 @@ import { Encabezado } from "@/components/encabezado";
 import { ListaVencimientos } from "@/components/lista-vencimientos";
 import { Tarjeta, TituloSeccion, Vacio } from "@/components/ui";
 import { requerirAdmin } from "@/lib/auth";
-import { listarEmpleados, listarMultas, listarVehiculos } from "@/lib/datos";
+import { kmDeVehiculos, listarEmpleados, listarMultas, listarVehiculos } from "@/lib/datos";
 import { hoyISO, plural } from "@/lib/formato";
 import { ahora } from "@/lib/reloj";
 import { multaParaVencimientos } from "@/lib/multas";
-import { armarVencimientos, ordenarVencimientos, vencimientosDeMultas } from "@/lib/vencimientos";
+import { estadosService, sumarDias } from "@/lib/mantenimiento";
+import { armarVencimientos, DIAS_AVISO, ordenarVencimientos, vencimientosDeMultas } from "@/lib/vencimientos";
 
 export const metadata: Metadata = { title: "Vencimientos" };
 
@@ -20,7 +21,11 @@ export default async function PaginaVencimientos() {
     ahora(),
   ]);
   const hoy = hoyISO(momento);
-  const todos = ordenarVencimientos([...armarVencimientos(vehiculos, empleados, hoy), ...vencimientosDeMultas(multas.map(multaParaVencimientos), hoy)]);
+  const servicios = estadosService(vehiculos, await kmDeVehiculos(sumarDias(hoy, -180)), hoy);
+  const todos = ordenarVencimientos([
+    ...armarVencimientos(vehiculos, empleados, hoy, DIAS_AVISO, servicios),
+    ...vencimientosDeMultas(multas.map(multaParaVencimientos), hoy),
+  ]);
   const vencidos = todos.filter((v) => v.nivel === "vencido");
   const pronto = todos.filter((v) => v.nivel === "pronto");
   const despues = todos.filter((v) => v.nivel === "ok");
@@ -30,7 +35,7 @@ export default async function PaginaVencimientos() {
     <div className="max-w-3xl">
       <Encabezado
         titulo="Vencimientos"
-        subtitulo="Seguro, VTV y patente de cada móvil y licencias de los empleados activos (avisamos 4 semanas antes), y multas sin pagar (1 semana antes)."
+        subtitulo="Seguro, VTV, patente y próximo service de cada móvil y licencias de los empleados activos (avisamos 4 semanas antes), y multas sin pagar (1 semana antes)."
       />
       {faltaMigracion && (
         <p role="alert" className="mb-4 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-800">

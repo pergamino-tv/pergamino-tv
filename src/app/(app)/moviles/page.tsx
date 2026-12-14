@@ -3,9 +3,10 @@ import { Encabezado } from "@/components/encabezado";
 import { TarjetaUbicacion } from "@/components/tarjeta-ubicacion";
 import { TituloSeccion, Vacio } from "@/components/ui";
 import { obtenerUsuario } from "@/lib/auth";
-import { listarVehiculos, resumenUbicaciones } from "@/lib/datos";
+import { kmDeVehiculos, listarVehiculos, resumenUbicaciones } from "@/lib/datos";
 import { hoyISO, plural } from "@/lib/formato";
-import { peorNivel } from "@/lib/vencimientos";
+import { estadosService, sumarDias } from "@/lib/mantenimiento";
+import { DIAS_AVISO, peorNivel } from "@/lib/vencimientos";
 import { ahora } from "@/lib/reloj";
 
 export const metadata: Metadata = { title: "Móviles" };
@@ -14,7 +15,8 @@ export default async function PaginaMoviles() {
   await obtenerUsuario();
   const [ubicaciones, momento, { vehiculos }] = await Promise.all([resumenUbicaciones(), ahora(), listarVehiculos()]);
   const hoy = hoyISO(momento);
-  const avisoPorMovil = new Map(vehiculos.map((v) => [v.id, peorNivel(v, hoy)]));
+  const servicios = estadosService(vehiculos, await kmDeVehiculos(sumarDias(hoy, -180)), hoy);
+  const avisoPorMovil = new Map(vehiculos.map((v) => [v.id, peorNivel(v, hoy, DIAS_AVISO, servicios[v.id]?.nivel ?? null)]));
   const flota = ubicaciones.filter((u) => u.tipo !== "deposito");
   const depositos = ubicaciones.filter((u) => u.tipo === "deposito");
   const equipos = flota.reduce((s, u) => s + u.cantidad, 0);

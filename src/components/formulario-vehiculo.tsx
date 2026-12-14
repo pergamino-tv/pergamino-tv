@@ -76,6 +76,30 @@ export function FormularioVehiculo({ v }: { v: Vehiculo }) {
         </div>
       </Tarjeta>
 
+      <Tarjeta id="service" className="scroll-mt-6 space-y-4 p-5 lg:p-6">
+        <div>
+          <h2 className="text-lg font-bold tracking-tight">Próximo service</h2>
+          <p className="text-sm text-zinc-500">
+            Comparamos los km con la última planilla del móvil y avisamos 4 semanas antes. Al registrar un service se actualiza solo.
+          </p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Campo etiqueta="A los (km)" ayuda="Ej. 120.000">
+            <input
+              name="service_proximo_km"
+              inputMode="numeric"
+              defaultValue={v.service_proximo_km != null ? v.service_proximo_km.toLocaleString("es-AR") : ""}
+              maxLength={12}
+              autoComplete="off"
+              className={claseCampo}
+            />
+          </Campo>
+          <Campo etiqueta="O antes del" ayuda="Si también se hace por tiempo (opcional).">
+            <CampoFecha name="service_proxima_fecha" defaultValue={v.service_proxima_fecha} className={claseCampo} />
+          </Campo>
+        </div>
+      </Tarjeta>
+
       <Tarjeta className="p-5 lg:p-6">
         <Campo etiqueta="Notas">
           <textarea

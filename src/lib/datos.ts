@@ -25,6 +25,7 @@ import { crearClienteServidor } from "@/lib/supabase/server";
 import { BUCKET_EMPLEADOS, CAMPOS_FOTO } from "@/lib/documentos";
 import { nombreEquipo } from "@/lib/formato";
 import type { ContextoImportacion, ProductoExistente } from "@/lib/importacion/tabla";
+import { kmDeLecturas, type KmVehiculo, type LecturaKm, type Mantenimiento } from "@/lib/mantenimiento";
 import { KM_CUBIERTOS_POR_DEFECTO, normalizarMochila, normalizarNombre, TIPOS_BLOQUE, ultimoKm } from "@/lib/planillas";
 import { siguienteSku } from "@/lib/productos";
 import type {
@@ -594,6 +595,7 @@ export async function productosParaExportar(): Promise<ProductoExportado[]> {
 
 const COLUMNAS_VEHICULO_BASE = "id, tipo, codigo, nombre, patente, dominio, marca, modelo, anio";
 const COLUMNAS_VEHICULO_ETAPA4 = "seguro_compania, seguro_poliza, seguro_vencimiento, vtv_vencimiento, patente_vencimiento, notas";
+const COLUMNAS_VEHICULO_SERVICE = "service_proximo_km, service_proxima_fecha";
 
 /** Los vehículos activos. `faltaMigracion`: todavía no se corrió la migración de móviles. */
 export async function listarVehiculos(): Promise<{ vehiculos: Vehiculo[]; faltaMigracion: boolean }> {
@@ -604,7 +606,9 @@ export async function listarVehiculos(): Promise<{ vehiculos: Vehiculo[]; faltaM
   const supabase = await crearClienteServidor();
   const consulta = (columnas: string) =>
     supabase.from("ubicaciones").select(columnas).neq("tipo", "deposito").eq("activo", true).order("orden");
-  let { data, error } = await consulta(`${COLUMNAS_VEHICULO_BASE}, ${COLUMNAS_VEHICULO_ETAPA4}`);
+  let { data, error } = await consulta(`${COLUMNAS_VEHICULO_BASE}, ${COLUMNAS_VEHICULO_ETAPA4}, ${COLUMNAS_VEHICULO_SERVICE}`);
+  // Sin la migración de mantenimiento todavía (no hay próximo service).
+  if (error?.code === "42703") ({ data, error } = await consulta(`${COLUMNAS_VEHICULO_BASE}, ${COLUMNAS_VEHICULO_ETAPA4}`));
   let faltaMigracion = false;
   if (error?.code === "42703") {
     faltaMigracion = true;
@@ -612,6 +616,60 @@ export async function listarVehiculos(): Promise<{ vehiculos: Vehiculo[]; faltaM
   }
   if (error) throw new Error(`No se pudieron cargar los móviles: ${error.message}`);
   return { vehiculos: (data ?? []) as unknown as Vehiculo[], faltaMigracion };
+}
+
+/**
+ * Km de cada móvil (por id) según sus planillas desde `desde` ("AAAA-MM-DD"):
+ * el último km leído y el ritmo de km por día (ver `kmDeLecturas`).
+ */
+export async function kmDeVehiculos(desde: string): Promise<Record<string, KmVehiculo>> {
+  "use cache: private";
+  cacheLife("app");
+  cacheTag(TAG_DATOS);
+  let filas: { ubicacion_id: string; fecha: string; bloques: { km_inicio: number | null; km_fin: number | null }[] }[];
+  if (MODO_DEMO) {
+    filas = demoBuscarPlanillas({ desde }).map((p) => ({ ubicacion_id: p.ubicacion.id, fecha: p.fecha, bloques: p.bloques }));
+  } else {
+    const supabase = await crearClienteServidor();
+    const { data, error } = await supabase
+      .from("planillas")
+      .select("ubicacion_id, fecha, bloques:planilla_bloques(km_inicio, km_fin)")
+      .gte("fecha", desde)
+      .order("fecha", { ascending: false })
+      .limit(5000);
+    if (error) return {};
+    filas = (data ?? []) as unknown as typeof filas;
+  }
+  const lecturas = new Map<string, LecturaKm[]>();
+  for (const f of filas) {
+    const km = ultimoKm(f.bloques ?? []);
+    if (km == null) continue;
+    lecturas.set(f.ubicacion_id, [...(lecturas.get(f.ubicacion_id) ?? []), { fecha: f.fecha, km }]);
+  }
+  const resultado: Record<string, KmVehiculo> = {};
+  for (const [id, l] of lecturas) {
+    const k = kmDeLecturas(l);
+    if (k) resultado[id] = k;
+  }
+  return resultado;
+}
+
+/** Services, cubiertas y reparaciones de un móvil. `faltaTabla`: falta la migración de mantenimiento. */
+export async function mantenimientosDe(ubicacionId: string): Promise<{ registros: Mantenimiento[]; faltaTabla: boolean }> {
+  "use cache: private";
+  cacheLife("app");
+  cacheTag(TAG_DATOS);
+  if (MODO_DEMO) return { registros: [], faltaTabla: false };
+  const supabase = await crearClienteServidor();
+  const { data, error } = await supabase
+    .from("mantenimientos")
+    .select("id, ubicacion_id, tipo, fecha, solo_mes, km, descripcion")
+    .eq("ubicacion_id", ubicacionId)
+    .order("fecha", { ascending: false, nullsFirst: true })
+    .limit(500);
+  if (esTablaFaltante(error)) return { registros: [], faltaTabla: true };
+  if (error) throw new Error(`No se pudo cargar el mantenimiento: ${error.message}`);
+  return { registros: (data ?? []) as Mantenimiento[], faltaTabla: false };
 }
 
 // ---------------------------------------------------------------------------

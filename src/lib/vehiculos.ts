@@ -1,5 +1,7 @@
 /** Reglas de los datos de un vehículo (formulario y servidor). */
 
+import { leerKm } from "@/lib/mantenimiento";
+
 export type DatosVehiculo = {
   patente: string | null;
   dominio: string | null;
@@ -12,6 +14,8 @@ export type DatosVehiculo = {
   vtv_vencimiento: string | null;
   patente_vencimiento: string | null;
   notas: string | null;
+  service_proximo_km: number | null;
+  service_proxima_fecha: string | null;
 };
 
 function texto(formData: FormData, campo: string, max: number): string | null {
@@ -57,6 +61,11 @@ export function validarVehiculo(formData: FormData, anioActual: number): { datos
   };
   if (Object.values(fechas).some((f) => f === undefined)) return { error: "Hay una fecha de vencimiento que no es válida." };
 
+  const proximoKm = leerKm(String(formData.get("service_proximo_km") ?? ""));
+  if (proximoKm === undefined) return { error: "El kilometraje del próximo service no es válido (ej. 120.000)." };
+  const proximaFecha = fecha(formData, "service_proxima_fecha");
+  if (proximaFecha === undefined) return { error: "La fecha del próximo service no es válida." };
+
   return {
     datos: {
       patente,
@@ -70,6 +79,8 @@ export function validarVehiculo(formData: FormData, anioActual: number): { datos
       vtv_vencimiento: fechas.vtv_vencimiento ?? null,
       patente_vencimiento: fechas.patente_vencimiento ?? null,
       notas: String(formData.get("notas") ?? "").trim().slice(0, 1000) || null,
+      service_proximo_km: proximoKm,
+      service_proxima_fecha: proximaFecha,
     },
   };
 }
