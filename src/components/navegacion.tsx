@@ -14,6 +14,7 @@ import {
   Truck,
   type LucideIcon,
 } from "lucide-react";
+import { Logo, LogoTV } from "@/components/logo";
 
 type Item = { href: string; texto: string; icono: LucideIcon; soloAdmin?: boolean; tambien?: string[] };
 
@@ -80,13 +81,16 @@ export function BarraLateral({ esAdmin, iniciales, nombre }: { esAdmin: boolean;
 
   return (
     <aside className="group/barra fixed inset-y-0 left-0 z-30 hidden w-[72px] flex-col overflow-hidden border-r border-zinc-200/80 bg-white px-3.5 py-5 transition-[width,box-shadow] duration-100 ease-out hover:w-[244px] hover:shadow-2xl hover:delay-100 hover:duration-200 has-focus-visible:w-[244px] has-focus-visible:shadow-2xl md:flex">
-      <Link href="/" aria-label="Pergamino TV" className="flex items-center gap-3">
-        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-marca-600 text-[15px] font-extrabold tracking-tight text-white shadow-sm">
-          TV
+      {/* Cerrada: el "TV" del logo en el cuadrado rojo. Abierta: el logo completo. */}
+      <Link href="/" aria-label="Pergamino TV" className="relative flex h-11 items-center">
+        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-marca-600 text-white shadow-sm transition-opacity duration-75 group-hover/barra:opacity-0 group-hover/barra:duration-150 group-has-focus-visible/barra:opacity-0">
+          <LogoTV className="w-7" />
         </span>
-        <span className={`${textoBarra} text-[17px] font-bold tracking-tight`} aria-hidden>
-          Pergamino TV
-        </span>
+        <Logo
+          alt=""
+          prioridad
+          className="absolute top-0 left-0 h-11 w-auto opacity-0 transition-opacity duration-75 group-hover/barra:opacity-100 group-hover/barra:duration-150 group-has-focus-visible/barra:opacity-100"
+        />
       </Link>
 
       <nav className="mt-8" aria-label="Secciones">
