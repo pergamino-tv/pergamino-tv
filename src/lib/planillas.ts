@@ -4,6 +4,8 @@
  * a calcular todo al guardar (guardar_planilla).
  */
 
+import { diaMes } from "@/lib/fechas";
+
 export type TipoBloque = "lapegue" | "camara1" | "camara2";
 export type ModoPlanilla = "por_turno" | "todo_junto";
 
@@ -193,34 +195,60 @@ export function buscarEmpleado<T extends { id: string; nombre: string }>(escrito
   return exactos.length === 1 ? exactos[0] : null;
 }
 
+// Letras y números que se confunden en la letra a mano (AG 419 escrito "A6 419").
+const PARECIDOS: Record<string, string> = { "0": "O", "1": "I", "2": "Z", "5": "S", "6": "G", "8": "B" };
+const limpiarPatente = (s: string) => s.replace(/[\s.-]/g, "").toUpperCase();
+const sinCeros = (s: string) => s.replace(/^0+(?=\d)/, "");
+const parecida = (s: string) => s.replace(/[012568]/g, (c) => PARECIDOS[c]);
+
 /**
- * Busca el móvil de la planilla por la patente escrita (ej. "008", "AB123CD").
- * Compara con la patente corta y con el dominio completo, sin espacios ni
- * guiones y sin importar los ceros a la izquierda.
+ * Busca el móvil por la patente escrita (ej. "419", "AG 419", "AB123CD"). El
+ * móvil se identifica SIEMPRE por la patente, nunca por el número de móvil
+ * escrito al lado. `seguro` = la patente coincide tal cual con la del móvil;
+ * si se encontró por parecido (una letra que parece número, solo los números
+ * del dominio…), hay que confirmarlo.
  */
-export function buscarMovil<T extends { patente: string | null; dominio?: string | null }>(
+export function buscarMovilSeguro<T extends { patente: string | null; dominio?: string | null }>(
   patente: string | null,
   moviles: T[],
-): T | null {
-  if (!patente) return null;
-  const limpia = (s: string) => s.replace(/[\s.-]/g, "").toUpperCase();
-  const sinCeros = (s: string) => s.replace(/^0+(?=\d)/, "");
-  const buscada = limpia(patente);
-  if (!buscada) return null;
-  const iguales = moviles.filter((m) => {
-    const opciones = [m.patente, m.dominio].filter((x): x is string => Boolean(x)).map(limpia);
-    return opciones.some((o) => o === buscada || sinCeros(o) === sinCeros(buscada) || (o.length >= 6 && o.endsWith(buscada) && buscada.length >= 3));
-  });
-  if (iguales.length === 1) return iguales[0];
-  if (iguales.length > 1) return null;
-  // Dominio completo (de una multa) contra la patente corta del móvil: los
-  // números del dominio suelen ser la patente corta (AB 078 CD → 078).
-  if (buscada.length >= 6) {
-    const numeros = buscada.replace(/\D/g, "");
-    const porNumero = moviles.filter((m) => m.patente && /^\d{3}$/.test(limpia(m.patente)) && limpia(m.patente) === numeros);
-    if (porNumero.length === 1) return porNumero[0];
+): { movil: T | null; seguro: boolean } {
+  const buscada = patente ? limpiarPatente(patente) : "";
+  if (!buscada) return { movil: null, seguro: false };
+  const opciones = (m: T) => [m.patente, m.dominio].filter((x): x is string => Boolean(x)).map(limpiarPatente);
+  const unico = (lista: T[]) => (lista.length === 1 ? lista[0] : null);
+
+  // 1. Igual a la patente corta o al dominio (sin importar espacios ni ceros adelante).
+  const iguales = moviles.filter((m) => opciones(m).some((o) => o === buscada || sinCeros(o) === sinCeros(buscada)));
+  if (iguales.length) return { movil: unico(iguales), seguro: iguales.length === 1 };
+
+  // 2. Letras y números del dominio completo, aunque falte el final ("AG 419" en "AG 419 XX").
+  const enDominio = moviles.filter((m) => opciones(m).some((o) => o.length >= 6 && buscada.length >= 5 && o.startsWith(buscada)));
+  if (enDominio.length) return { movil: unico(enDominio), seguro: enDominio.length === 1 };
+
+  // 3. Parte del dominio o igual por parecido ("P6" = "PG", "A6 419" en "AG 419 XX").
+  const parecidos = moviles.filter((m) =>
+    opciones(m).some(
+      (o) => parecida(o) === parecida(buscada) || (o.length >= 6 && buscada.length >= 3 && parecida(o).includes(parecida(buscada))),
+    ),
+  );
+  if (parecidos.length) return { movil: unico(parecidos), seguro: false };
+
+  // 4. Solo los números: la patente corta de los autos son los números del dominio
+  //    (AB 078 CD → 078; "A6 419" → 419).
+  const numeros = buscada.replace(/\D/g, "");
+  if (numeros.length >= 3 && numeros.length <= 5) {
+    const porNumero = moviles.filter((m) => {
+      const corta = m.patente ? limpiarPatente(m.patente) : "";
+      return /^\d{3}$/.test(corta) && numeros.includes(corta);
+    });
+    if (porNumero.length) return { movil: unico(porNumero), seguro: false };
   }
-  return null;
+  return { movil: null, seguro: false };
+}
+
+/** El móvil de una patente escrita, o null si no hay uno solo que coincida. */
+export function buscarMovil<T extends { patente: string | null; dominio?: string | null }>(patente: string | null, moviles: T[]): T | null {
+  return buscarMovilSeguro(patente, moviles).movil;
 }
 
 // ---------------------------------------------------------------------------
@@ -321,11 +349,8 @@ export function revisarPlanilla(p: PlanillaEntrada, ctx: ContextoRevision): Avis
   return avisos;
 }
 
-/** "2026-12-02" → "2/12". */
-export function fechaCorta(iso: string): string {
-  const [, m, d] = iso.split("-").map(Number);
-  return `${d}/${m}`;
-}
+/** "2026-12-02" → "02/12". */
+export const fechaCorta = diaMes;
 
 // ---------------------------------------------------------------------------
 // Diferencias entre dos versiones de una planilla (registro de cambios)

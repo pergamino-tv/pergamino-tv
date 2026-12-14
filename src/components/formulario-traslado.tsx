@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Check, Search } from "lucide-react";
 import { registrarTraslado } from "@/app/(app)/traslados/acciones";
+import { CampoFechaHora } from "@/components/campo-fecha";
 import { iconoCategoria } from "@/components/icono-categoria";
 import { InsigniaEstado } from "@/components/tabla-equipos";
 import { clasesBoton, claseCampo, claseEtiqueta, IconoEnCaja, Tarjeta } from "@/components/ui";
@@ -192,10 +193,10 @@ export function FormularioTraslado({
         </div>
 
         {otraFecha ? (
-          <label className="block">
+          <div>
             <span className={claseEtiqueta}>Fecha y hora del traslado</span>
-            <input name="fecha" type="datetime-local" required className={claseCampo} />
-          </label>
+            <CampoFechaHora name="fecha" required className={claseCampo} />
+          </div>
         ) : (
           <button type="button" onClick={() => setOtraFecha(true)} className="text-sm font-semibold text-marca-600 hover:text-marca-700">
             ¿Fue en otro momento? Cambiar la fecha

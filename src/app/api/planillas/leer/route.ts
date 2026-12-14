@@ -40,7 +40,12 @@ export async function POST(pedido: Request): Promise<Response> {
     fotos.push(new Uint8Array(await data.arrayBuffer()));
   }
 
-  const r = await leerPlanilla(fotos, hoy);
+  // Las patentes de los móviles ayudan a leer la patente escrita a mano (es lo que identifica al móvil).
+  const { data: vehiculos } = await supabase.from("ubicaciones").select("patente, dominio").neq("tipo", "deposito");
+  const patentes = (vehiculos ?? [])
+    .map((v) => [v.dominio, v.patente].filter(Boolean).join(" / "))
+    .filter(Boolean);
+  const r = await leerPlanilla(fotos, hoy, patentes);
   if (r.ok) return Response.json({ lectura: r.lectura } satisfies RespuestaLectura);
   const avisos: Record<typeof r.motivo, string> = {
     sin_clave: "La lectura automática no está configurada (falta la clave de Claude). Completá los datos a mano.",

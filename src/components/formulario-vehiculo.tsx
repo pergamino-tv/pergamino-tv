@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { guardarVehiculo, type EstadoVehiculo } from "@/app/(app)/ubicaciones/acciones";
+import { CampoFecha } from "@/components/campo-fecha";
 import { clasesBoton, claseCampo, claseEtiqueta, Tarjeta } from "@/components/ui";
 import type { Vehiculo } from "@/lib/tipos";
 
@@ -62,15 +63,15 @@ export function FormularioVehiculo({ v }: { v: Vehiculo }) {
             <input name="seguro_poliza" defaultValue={v.seguro_poliza ?? ""} maxLength={60} autoComplete="off" className={claseCampo} />
           </Campo>
           <Campo etiqueta="El seguro vence">
-            <input name="seguro_vencimiento" type="date" defaultValue={v.seguro_vencimiento ?? ""} className={claseCampo} />
+            <CampoFecha name="seguro_vencimiento" defaultValue={v.seguro_vencimiento} className={claseCampo} />
           </Campo>
         </div>
         <div className="grid gap-4 sm:grid-cols-3">
           <Campo etiqueta="La VTV vence">
-            <input name="vtv_vencimiento" type="date" defaultValue={v.vtv_vencimiento ?? ""} className={claseCampo} />
+            <CampoFecha name="vtv_vencimiento" defaultValue={v.vtv_vencimiento} className={claseCampo} />
           </Campo>
           <Campo etiqueta="La patente vence" ayuda="Próxima cuota del impuesto automotor.">
-            <input name="patente_vencimiento" type="date" defaultValue={v.patente_vencimiento ?? ""} className={claseCampo} />
+            <CampoFecha name="patente_vencimiento" defaultValue={v.patente_vencimiento} className={claseCampo} />
           </Campo>
         </div>
       </Tarjeta>

@@ -3,6 +3,7 @@
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, LoaderCircle, Search, X } from "lucide-react";
+import { CampoFecha } from "@/components/campo-fecha";
 
 type Valores = { ubicacion: string; equipo: string; desde: string; hasta: string };
 
@@ -63,14 +64,14 @@ export function FiltrosTraslados({ valores, ubicaciones }: { valores: Valores; u
         </select>
         <ChevronDown className="pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2 text-zinc-500" aria-hidden />
       </span>
-      <label className="flex items-center gap-2 text-sm text-zinc-500">
-        Desde
-        <input type="date" value={valores.desde} max={valores.hasta || undefined} onChange={(e) => ir({ desde: e.target.value })} className={claseControl} />
-      </label>
-      <label className="flex items-center gap-2 text-sm text-zinc-500">
-        Hasta
-        <input type="date" value={valores.hasta} min={valores.desde || undefined} onChange={(e) => ir({ hasta: e.target.value })} className={claseControl} />
-      </label>
+      <div className="flex items-center gap-2 text-sm text-zinc-500">
+        <span>Desde</span>
+        <CampoFecha value={valores.desde} max={valores.hasta || undefined} onChange={(desde) => ir({ desde })} className={`${claseControl} w-full text-zinc-900`} ancho="w-40" aria-label="Desde" />
+      </div>
+      <div className="flex items-center gap-2 text-sm text-zinc-500">
+        <span>Hasta</span>
+        <CampoFecha value={valores.hasta} min={valores.desde || undefined} onChange={(hasta) => ir({ hasta })} className={`${claseControl} w-full text-zinc-900`} ancho="w-40" aria-label="Hasta" />
+      </div>
       {hayFiltros && (
         <button
           type="button"

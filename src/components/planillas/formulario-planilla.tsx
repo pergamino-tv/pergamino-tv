@@ -3,13 +3,14 @@
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { AlertTriangle, CheckCircle2, CircleAlert, Sparkles, UserCheck, UserX } from "lucide-react";
 import { contextoPlanilla, guardarPlanilla } from "@/app/(app)/planillas/acciones";
+import { CampoFecha, CampoHora } from "@/components/campo-fecha";
 import { VisorFoto } from "@/components/planillas/visor-foto";
 import { clasesBoton, claseCampo, claseEtiqueta, Tarjeta } from "@/components/ui";
 import type { LecturaPlanilla } from "@/lib/ia/leer-planilla";
 import {
   AYUDA_MODO,
   buscarEmpleado,
-  buscarMovil,
+  buscarMovilSeguro,
   calcularKm,
   importeExceso,
   minutosEntre,
@@ -108,9 +109,10 @@ export function formDesdeLectura(
       camarografo: b.camarografo ?? "",
     };
   }
-  const movil = buscarMovil(lectura.patente, moviles);
+  // El móvil sale SIEMPRE de la patente (no del número de móvil escrito al lado).
+  const { movil, seguro } = buscarMovilSeguro(lectura.patente, moviles);
   const dudosos = [...lectura.dudosos];
-  if (!movil || dudosos.includes("patente") || dudosos.includes("numero_movil")) dudosos.push("ubicacion_id");
+  if (!movil || !seguro || dudosos.includes("patente")) dudosos.push("ubicacion_id");
   if (lectura.chofer && !buscarEmpleado(lectura.chofer, empleados)) dudosos.push("chofer");
   return {
     form: {
@@ -389,7 +391,7 @@ export function FormularioPlanilla({
               <label htmlFor="pl-fecha" className={claseEtiqueta}>
                 Fecha
               </label>
-              <input id="pl-fecha" type="date" max={hoy} value={f.fecha} onChange={(e) => cambiar("fecha", e.target.value)} className={clase("fecha")} />
+              <CampoFecha id="pl-fecha" max={hoy} value={f.fecha} onChange={(fecha) => cambiar("fecha", fecha)} className={clase("fecha")} />
             </div>
             <div>
               <label htmlFor="pl-cliente" className={claseEtiqueta}>
@@ -468,13 +470,13 @@ export function FormularioPlanilla({
                     <label htmlFor={`${tipo}-he`} className={claseEtiqueta}>
                       Hora entrada
                     </label>
-                    <input id={`${tipo}-he`} type="time" value={b.hora_entrada} onChange={(e) => cambiarBloque(tipo, "hora_entrada", e.target.value)} className={clase(`${tipo}.hora_entrada`)} />
+                    <CampoHora id={`${tipo}-he`} value={b.hora_entrada} onChange={(hora) => cambiarBloque(tipo, "hora_entrada", hora)} className={clase(`${tipo}.hora_entrada`)} />
                   </div>
                   <div>
                     <label htmlFor={`${tipo}-hs`} className={claseEtiqueta}>
                       Hora salida
                     </label>
-                    <input id={`${tipo}-hs`} type="time" value={b.hora_salida} onChange={(e) => cambiarBloque(tipo, "hora_salida", e.target.value)} className={clase(`${tipo}.hora_salida`)} />
+                    <CampoHora id={`${tipo}-hs`} value={b.hora_salida} onChange={(hora) => cambiarBloque(tipo, "hora_salida", hora)} className={clase(`${tipo}.hora_salida`)} />
                   </div>
                   <div>
                     <label htmlFor={`${tipo}-ki`} className={claseEtiqueta}>

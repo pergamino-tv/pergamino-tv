@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   buscarEmpleado,
   buscarMovil,
+  buscarMovilSeguro,
   calcularKm,
   fechaDePlanilla,
   minutosEntre,
@@ -91,6 +92,28 @@ test("buscarEmpleado y buscarMovil", () => {
   assert.equal(buscarMovil("008", moviles), null);
   assert.equal(buscarMovil("AC 009 XY", moviles)?.id, "a"); // dominio de una multa
   assert.equal(buscarMovil("AA123BB", moviles), null);
+});
+
+test("buscarMovilSeguro: por la patente, aunque esté escrita a medias o con letras que parecen números", () => {
+  const moviles = [
+    { id: "auto01", patente: "419", dominio: null },
+    { id: "auto02", patente: "078", dominio: "AB 078 CD" },
+    { id: "auto08", patente: "PG", dominio: null },
+    { id: "auto07", patente: "PE", dominio: null },
+  ];
+  assert.deepEqual(buscarMovilSeguro("419", moviles), { movil: moviles[0], seguro: true });
+  assert.deepEqual(buscarMovilSeguro("AG 419", moviles), { movil: moviles[0], seguro: false });
+  assert.deepEqual(buscarMovilSeguro("A6 419", moviles), { movil: moviles[0], seguro: false }); // la planilla real
+  assert.deepEqual(buscarMovilSeguro("AB 078", moviles), { movil: moviles[1], seguro: true }); // comienzo del dominio
+  assert.deepEqual(buscarMovilSeguro("A8078CD", moviles), { movil: moviles[1], seguro: false });
+  assert.deepEqual(buscarMovilSeguro("P6", moviles), { movil: moviles[2], seguro: false });
+  assert.deepEqual(buscarMovilSeguro("pe", moviles), { movil: moviles[3], seguro: true });
+  assert.deepEqual(buscarMovilSeguro("2", moviles), { movil: null, seguro: false }); // el número de móvil no sirve
+  // Con el dominio completo cargado, "AG 419" es seguro; "A6 419" sigue para confirmar.
+  const conDominio = [{ id: "auto01", patente: "419", dominio: "AG 419 XY" }, ...moviles.slice(1)];
+  assert.deepEqual(buscarMovilSeguro("AG 419", conDominio), { movil: conDominio[0], seguro: true });
+  assert.deepEqual(buscarMovilSeguro("A6 419", conDominio), { movil: conDominio[0], seguro: false });
+  assert.deepEqual(buscarMovilSeguro("", moviles), { movil: null, seguro: false });
 });
 
 test("revisarPlanilla: errores, diferencias con lo escrito y continuidad", () => {

@@ -1,13 +1,13 @@
+import { diaMes, isoATexto } from "@/lib/fechas";
+
 const ZONA = "America/Argentina/Buenos_Aires";
 
-const fechaCorta = new Intl.DateTimeFormat("es-AR", { timeZone: ZONA, day: "numeric", month: "numeric" });
-const fechaLarga = new Intl.DateTimeFormat("es-AR", { timeZone: ZONA, day: "numeric", month: "numeric", year: "numeric" });
 const hora = new Intl.DateTimeFormat("es-AR", { timeZone: ZONA, hour: "2-digit", minute: "2-digit", hour12: false });
 
-/** "14/12/2026" */
+/** "14/12/2026" (día en Argentina). */
 export function formatearFecha(iso: string | null | undefined): string {
   if (!iso) return "";
-  return fechaLarga.format(new Date(iso));
+  return isoATexto(claveDia.format(new Date(iso)));
 }
 
 export function plural(n: number, singular: string, pluralTexto = `${singular}s`): string {
@@ -33,14 +33,15 @@ function diasAtras(iso: string, ahora: number): number {
   return Math.round((aUtc(new Date(ahora)) - aUtc(new Date(iso))) / MS_DIA);
 }
 
-/** "Hoy", "Ayer" o "13/12" (con año si es de otro año). */
+/** "Hoy", "Ayer" o "03/12" (con año si es de otro año). */
 export function formatearDia(iso: string | null | undefined, ahora: number): string {
   if (!iso) return "";
   const dias = diasAtras(iso, ahora);
   if (dias === 0) return "Hoy";
   if (dias === 1) return "Ayer";
-  const d = new Date(iso);
-  return (d.getFullYear() === new Date(ahora).getFullYear() ? fechaCorta : fechaLarga).format(d);
+  // Armado a mano: el formato de Intl para es-AR ignora "2-digit" y da "1/12".
+  const dia = claveDia.format(new Date(iso));
+  return dia.slice(0, 4) === hoyISO(ahora).slice(0, 4) ? diaMes(dia) : isoATexto(dia);
 }
 
 /** "Hoy 18:40", "Ayer 09:30", "13/12 18:40". */
@@ -103,5 +104,5 @@ export function fechaYHora(iso: string | number | null | undefined): string {
   if (iso === null || iso === undefined || iso === "") return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
-  return `${fechaLarga.format(d)} ${hora.format(d)}`;
+  return `${isoATexto(claveDia.format(d))} ${hora.format(d)}`;
 }

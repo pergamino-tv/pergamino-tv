@@ -76,8 +76,8 @@ const Respuesta = z.object({
       anio: z.number().int().describe("Solo si está escrito; si no, 0."),
     })
     .describe("Fecha de la planilla (suele estar como 2/12, sin año)."),
-  patente: vacioSiNo('Patente del vehículo tal como está escrita (ej. "008").'),
-  numero_movil: vacioSiNo("Número de móvil (suele estar dentro de un círculo)."),
+  patente: vacioSiNo('Patente del vehículo tal como está escrita (ej. "419", "AG 419", "PG"). Es el dato que identifica al móvil.'),
+  numero_movil: vacioSiNo("Número dentro del círculo, al lado de la patente (no identifica al móvil)."),
   cliente: vacioSiNo('Lo escrito en "Servicio para".'),
   chofer: vacioSiNo("Nombre del chofer, solo si la planilla tiene un lugar para el chofer y está completo."),
   bloques: z.array(Bloque).describe("Siempre los tres bloques, en orden: lapegue, camara1, camara2."),
@@ -90,7 +90,8 @@ const Respuesta = z.object({
 const INSTRUCCIONES = `Leés fotos de planillas de kilómetros en papel de una productora de TV de Pergamino, Argentina. Cada móvil (vehículo) entrega una planilla por día. Los datos se cargan en un sistema interno y una persona los revisa antes de guardarlos.
 
 Cómo es la planilla:
-- Arriba: fecha (casi siempre día/mes sin año, ej. "2/12"), patente del vehículo (ej. "008"), número de móvil (un número dentro de un círculo) y "Servicio para" (el cliente).
+- Arriba: fecha (casi siempre día/mes sin año, ej. "2/12"), patente del vehículo (a veces completa, a veces solo los números o con las letras chiquitas arriba, ej. "AG 419"), un número dentro de un círculo y "Servicio para" (el cliente).
+- La patente es lo que identifica al móvil: leela con mucho cuidado. Ojo con las letras que parecen números (G y 6, O y 0, B y 8, S y 5, I y 1). El número del círculo no identifica al móvil.
 - Tres bloques, uno por turno: LAPEGUE (se completa solo a veces), CÁMARA 1 y CÁMARA 2. Cada bloque tiene Hora entrada, Hora salida, KM INICIO, KM FIN, KM TOT, KM EXC 60, Destinos y el nombre del camarógrafo.
 - Al final: Observaciones.
 
@@ -170,7 +171,7 @@ function convertir(r: z.infer<typeof Respuesta>, hoy: string): LecturaPlanilla {
  * Pide a Claude que lea la foto (o las fotos) de una planilla. `hoy` =
  * "AAAA-MM-DD" en Argentina, para completar el año de la fecha.
  */
-export async function leerPlanilla(fotos: Uint8Array[], hoy: string): Promise<ResultadoLectura> {
+export async function leerPlanilla(fotos: Uint8Array[], hoy: string, patentes: string[] = []): Promise<ResultadoLectura> {
   if (!process.env.ANTHROPIC_API_KEY) return { ok: false, motivo: "sin_clave" };
 
   const contenido: Anthropic.Beta.Messages.BetaContentBlockParam[] = [];
@@ -181,7 +182,10 @@ export async function leerPlanilla(fotos: Uint8Array[], hoy: string): Promise<Re
       source: { type: "base64", media_type: "image/jpeg", data: Buffer.from(jpeg).toString("base64") },
     });
   });
-  contenido.push({ type: "text", text: "Leé la planilla y devolvé los datos." });
+  const referencia = patentes.length
+    ? `Patentes de los móviles de la empresa, como referencia: ${patentes.join(", ")}. Copiá la patente tal como está escrita aunque no coincida con ninguna; si se parece a una pero no estás seguro, marcala como dudosa.\n\n`
+    : "";
+  contenido.push({ type: "text", text: `${referencia}Leé la planilla y devolvé los datos.` });
 
   try {
     const cliente = new Anthropic();

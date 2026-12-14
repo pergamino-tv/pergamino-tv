@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState, useRef } from "react";
+import { useActionState, useRef, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { eliminarEmpleado, guardarEmpleado, type EstadoEmpleado } from "@/app/(app)/empleados/acciones";
+import { CampoFecha } from "@/components/campo-fecha";
 import { DocumentosEmpleado } from "@/components/documentos-empleado";
 import { clasesBoton, claseCampo, claseEtiqueta, Tarjeta } from "@/components/ui";
 import type { TipoDocumento } from "@/lib/documentos";
@@ -60,6 +61,8 @@ export function FormularioEmpleado({ empleado, enlaces }: { empleado?: Empleado;
   const [estado, accion, pendiente] = useActionState(guardarEmpleado, {});
   const formulario = useRef<HTMLFormElement>(null);
   const e = empleado;
+  // El vencimiento va en un campo de fecha propio (DÍA/MES/AÑO): se completa por estado.
+  const [vence, setVence] = useState(e?.licencia_vencimiento ?? "");
 
   /** Pasa al formulario lo leído de una foto; devuelve qué campos cambió. */
   function completar(tipo: TipoDocumento, datos: DatosDocumento): string[] {
@@ -68,6 +71,14 @@ export function FormularioEmpleado({ empleado, enlaces }: { empleado?: Empleado;
     const cambiados: string[] = [];
     for (const campo of Object.keys(ETIQUETAS) as (keyof DatosDocumento)[]) {
       const valor = datos[campo];
+      if (campo === "licencia_vencimiento") {
+        if (!valor || valor === vence) continue;
+        setVence(valor);
+        const visible = document.getElementById("emp-licencia-vence");
+        if (visible instanceof HTMLInputElement) resaltar(visible);
+        cambiados.push(ETIQUETAS[campo]);
+        continue;
+      }
       const entrada = form.elements.namedItem(campo);
       if (!valor || !(entrada instanceof HTMLInputElement)) continue;
       const actual = entrada.value.trim();
@@ -142,7 +153,7 @@ export function FormularioEmpleado({ empleado, enlaces }: { empleado?: Empleado;
             </datalist>
           </Campo>
           <Campo etiqueta="Vence" className="sm:col-span-1">
-            <input name="licencia_vencimiento" type="date" defaultValue={e?.licencia_vencimiento ?? ""} className={claseCampo} />
+            <CampoFecha id="emp-licencia-vence" name="licencia_vencimiento" value={vence} onChange={setVence} className={claseCampo} />
           </Campo>
         </div>
         <p className="text-xs text-zinc-500">Te avisamos en la lista cuando falten 4 semanas o menos para que venza.</p>

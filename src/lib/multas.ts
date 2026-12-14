@@ -2,6 +2,7 @@
  * Multas: estados y el cruce con las planillas para proponer quién manejaba.
  * Lo usan el navegador y el servidor.
  */
+import { diaMes } from "@/lib/fechas";
 import { NOMBRE_BLOQUE, normalizarNombre, textoDuracion, type TipoBloque } from "@/lib/planillas";
 import { formatearPesos } from "@/lib/formato";
 import type { Multa, NombreEmpleado, Planilla } from "@/lib/tipos";
@@ -48,7 +49,7 @@ const aMin = (h: string) => {
   return a * 60 + b;
 };
 
-const fechaCorta = (f: string) => `${Number(f.slice(8))}/${Number(f.slice(5, 7))}`;
+const fechaCorta = diaMes;
 
 /**
  * Propone quién manejaba: busca la planilla del móvil ese día y el turno que

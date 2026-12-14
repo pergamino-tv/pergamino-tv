@@ -33,7 +33,7 @@ test("proponerResponsable: fuera de horario, sin hora, sin planilla y pasada la 
   assert.equal(sinHora.candidatos.length, 1);
   const nada = proponerResponsable({ fecha: "2026-12-05", hora: "10:00", movil: "Auto 02" }, ps, empleados);
   assert.equal(nada.planilla, null);
-  assert.match(nada.explicacion, /No hay planilla de Auto 02 para el 5\/12/);
+  assert.match(nada.explicacion, /No hay planilla de Auto 02 para el 05\/12/);
   const noche = [planilla("p0", "2026-12-01", [bloque("camara2", "20:00", "02:00", "Valentín Correa", "e1")])];
   const madrugada = proponerResponsable({ fecha: "2026-12-02", hora: "01:15" }, noche, empleados);
   assert.equal(madrugada.enHorario, true);
