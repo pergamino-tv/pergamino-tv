@@ -3,6 +3,7 @@ import { ArrowLeftRight, Building2, Camera, Package, Search, TriangleAlert } fro
 import { Encabezado } from "@/components/encabezado";
 import { ListaTrasladosCompacta, TablaTraslados } from "@/components/lista-traslados";
 import { ListaVencimientos } from "@/components/lista-vencimientos";
+import { NumeroAnimado } from "@/components/numero-animado";
 import { TarjetaUbicacion } from "@/components/tarjeta-ubicacion";
 import { EnlaceBoton, EnlaceRojo, Insignia, Tarjeta, TarjetaDato, TituloSeccion, Vacio } from "@/components/ui";
 import { obtenerUsuario } from "@/lib/auth";
@@ -46,6 +47,7 @@ export default async function Panel() {
   return (
     <>
       <Encabezado
+        fuerte
         titulo={`${saludo(momento)}, ${primerNombre}`}
         subtitulo={[fechaDeHoy(momento), "Panel de móviles", plural(flota.length, "móvil", "móviles"), MODO_DEMO && "datos de ejemplo"]
           .filter(Boolean)
@@ -65,28 +67,20 @@ export default async function Panel() {
         }
       />
 
-      {esAdmin && urgentes.length > 0 && (
-        <Tarjeta className="mb-4 px-4 pt-4 ring-2 ring-amber-200 lg:mb-5 lg:px-6">
-          <TituloSeccion
-            titulo={`${urgentes.length === 1 ? "1 vencimiento" : `${urgentes.length} vencimientos`} para atender`}
-            enlace={{ href: "/vencimientos", texto: "Ver todos" }}
-          />
-          <ListaVencimientos items={urgentes.slice(0, 4)} />
-        </Tarjeta>
-      )}
-
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
         <TarjetaDato
           destacada
+          animacion={1}
           icono={Package}
           href="/productos"
-          valor={total.toLocaleString("es-AR")}
+          valor={<NumeroAnimado valor={total} />}
           etiqueta={`Equipos cargados · ${numeros.conSerie.toLocaleString("es-AR")} con N° de serie`}
         />
         <TarjetaDato
+          animacion={2}
           icono={ArrowLeftRight}
           href="/traslados"
-          valor={numeros.trasladosSemana}
+          valor={<NumeroAnimado valor={numeros.trasladosSemana} />}
           extra={
             diferencia !== 0 && (
               <Insignia tono={diferencia > 0 ? "rojo" : "gris"} title="Comparado con los 7 días anteriores">
@@ -97,14 +91,16 @@ export default async function Panel() {
           etiqueta="Traslados en los últimos 7 días"
         />
         <TarjetaDato
+          animacion={3}
           icono={Building2}
           href={oficina ? `/ubicaciones/${oficina.id}` : undefined}
-          valor={oficina?.cantidad ?? 0}
+          valor={<NumeroAnimado valor={oficina?.cantidad ?? 0} />}
           etiqueta="Stock de backup en la oficina"
         />
         <TarjetaDato
+          animacion={4}
           icono={TriangleAlert}
-          valor={noOperativos}
+          valor={<NumeroAnimado valor={noOperativos} />}
           extra={noOperativos === 0 && <Insignia>Todo operativo</Insignia>}
           etiqueta="Equipos en reparación, perdidos o de baja"
         />
@@ -164,6 +160,16 @@ export default async function Panel() {
           </Tarjeta>
         )}
       </div>
+
+      {esAdmin && urgentes.length > 0 && (
+        <Tarjeta className="mt-8 px-4 pt-4 ring-2 ring-amber-200 lg:mt-10 lg:px-6">
+          <TituloSeccion
+            titulo={`${urgentes.length === 1 ? "1 vencimiento" : `${urgentes.length} vencimientos`} para atender`}
+            enlace={{ href: "/vencimientos", texto: "Ver todos" }}
+          />
+          <ListaVencimientos items={urgentes.slice(0, 4)} />
+        </Tarjeta>
+      )}
     </>
   );
 }

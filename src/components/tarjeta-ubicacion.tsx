@@ -40,6 +40,12 @@ export function InsigniaNoOperativos({ cantidad }: { cantidad: number }) {
   );
 }
 
+/** Color de cada vehículo en la grilla (1 a 8 los autos, 9 y 10 los móviles, 0 la oficina). Ver vidrio.css. */
+export function tonoUbicacion(u: Pick<UbicacionResumen, "tipo" | "numero">): number {
+  if (u.tipo === "deposito" || u.numero == null) return 0;
+  return u.tipo === "movil" ? 8 + (((u.numero - 1) % 2) + 1) : ((u.numero - 1) % 8) + 1;
+}
+
 /** Tarjeta de un móvil (o de la oficina) en la grilla de la flota. */
 export function TarjetaUbicacion({
   u,
@@ -59,6 +65,7 @@ export function TarjetaUbicacion({
     <Link
       href={`/ubicaciones/${u.id}`}
       prefetch
+      data-tono={tonoUbicacion(u)}
       className="flex h-full flex-col rounded-[22px] bg-white p-4 ring-1 ring-zinc-200/80 transition duration-200 ease-out hover:z-10 hover:scale-[1.04] hover:shadow-[0_16px_32px_-14px_rgba(24,24,27,0.28)] hover:ring-zinc-300 active:scale-[0.99] motion-reduce:transition-none motion-reduce:hover:scale-100"
     >
       <div className="flex items-start gap-3">

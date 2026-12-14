@@ -2,41 +2,30 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  ArrowLeftRight,
-  ChartColumn,
-  FileText,
-  House,
-  IdCard,
-  Package,
-  SlidersHorizontal,
-  TrafficCone,
-  Truck,
-  type LucideIcon,
-} from "lucide-react";
+import { IconoSeccion, type IconoApp } from "@/components/icono-seccion";
 import { Logo, LogoTV } from "@/components/logo";
 
-type Item = { href: string; texto: string; icono: LucideIcon; soloAdmin?: boolean; tambien?: string[] };
+type Item = { href: string; texto: string; icono: IconoApp; soloAdmin?: boolean; tambien?: string[] };
 
 /** Barra lateral (compu y tablet, desde 768 px de ancho). */
 const LATERAL: Item[] = [
-  { href: "/", texto: "Panel", icono: House },
-  { href: "/moviles", texto: "Móviles", icono: Truck, tambien: ["/ubicaciones"] },
-  { href: "/empleados", texto: "Empleados", icono: IdCard, soloAdmin: true },
-  { href: "/productos", texto: "Inventario", icono: Package },
-  { href: "/traslados", texto: "Traslados", icono: ArrowLeftRight },
-  { href: "/planillas", texto: "Planillas", icono: FileText },
-  { href: "/multas", texto: "Multas", icono: TrafficCone, soloAdmin: true },
-  { href: "/reportes", texto: "Reportes", icono: ChartColumn, soloAdmin: true },
+  { href: "/", texto: "Panel", icono: "panel" },
+  { href: "/moviles", texto: "Móviles", icono: "moviles", tambien: ["/ubicaciones"] },
+  { href: "/empleados", texto: "Empleados", icono: "empleados", soloAdmin: true },
+  { href: "/productos", texto: "Inventario", icono: "inventario" },
+  { href: "/traslados", texto: "Traslados", icono: "traslados" },
+  { href: "/planillas", texto: "Planillas", icono: "planillas" },
+  { href: "/multas", texto: "Multas", icono: "multas", soloAdmin: true },
+  { href: "/reportes", texto: "Reportes", icono: "reportes", soloAdmin: true },
 ];
-const AJUSTES: Item = { href: "/mas", texto: "Ajustes", icono: SlidersHorizontal };
+const AJUSTES: Item = { href: "/mas", texto: "Ajustes", icono: "ajustes" };
 
 /** Barra inferior (celular): lo más usado; móviles y traslados se abren desde el panel. */
 const INFERIOR: Item[] = [
-  { href: "/", texto: "Panel", icono: House, tambien: ["/moviles", "/ubicaciones", "/traslados"] },
-  { href: "/productos", texto: "Inventario", icono: Package },
-  { href: "/planillas", texto: "Planillas", icono: FileText },
-  { href: "/reportes", texto: "Reportes", icono: ChartColumn, soloAdmin: true },
+  { href: "/", texto: "Panel", icono: "panel", tambien: ["/moviles", "/ubicaciones", "/traslados"] },
+  { href: "/productos", texto: "Inventario", icono: "inventario" },
+  { href: "/planillas", texto: "Planillas", icono: "planillas" },
+  { href: "/reportes", texto: "Reportes", icono: "reportes", soloAdmin: true },
   AJUSTES,
 ];
 
@@ -57,7 +46,7 @@ export function BarraLateral({ esAdmin, iniciales, nombre }: { esAdmin: boolean;
   const items = LATERAL.filter((i) => esAdmin || !i.soloAdmin);
 
   const boton = (item: Item) => {
-    const { href, texto, icono: Icono } = item;
+    const { href, texto, icono } = item;
     const esActivo = activo(pathname, item);
     return (
       <li key={href}>
@@ -66,11 +55,11 @@ export function BarraLateral({ esAdmin, iniciales, nombre }: { esAdmin: boolean;
           prefetch
           aria-label={texto}
           aria-current={esActivo ? "page" : undefined}
-          className={`flex h-11 items-center gap-3 rounded-xl px-3 transition-colors ${
-            esActivo ? "bg-marca-600 text-white shadow-sm" : "text-zinc-700 hover:bg-zinc-100"
+          className={`flex h-11 items-center gap-3 rounded-xl pr-3 pl-[7px] transition-colors ${
+            esActivo ? "bg-white text-zinc-900 shadow-sm" : "text-zinc-700 hover:bg-zinc-100"
           }`}
         >
-          <Icono className="size-5 shrink-0" strokeWidth={esActivo ? 2.2 : 1.9} aria-hidden />
+          <IconoSeccion icono={icono} />
           <span className={`${textoBarra} text-[15px] font-semibold`} aria-hidden>
             {texto}
           </span>
@@ -119,7 +108,7 @@ export function NavInferior({ esAdmin }: { esAdmin: boolean }) {
     <nav className="pb-safe fixed inset-x-0 bottom-0 z-20 border-t border-zinc-200/80 bg-white/95 backdrop-blur md:hidden">
       <ul className="mx-auto flex max-w-xl">
         {items.map((item) => {
-          const { href, texto, icono: Icono } = item;
+          const { href, texto, icono } = item;
           const esActivo = activo(pathname, item);
           return (
             <li key={href} className="flex-1">
@@ -131,7 +120,9 @@ export function NavInferior({ esAdmin }: { esAdmin: boolean }) {
                   esActivo ? "text-marca-600" : "text-zinc-500"
                 }`}
               >
-                <Icono className="size-6" strokeWidth={esActivo ? 2.3 : 1.8} aria-hidden />
+                <span className={esActivo ? "" : "opacity-70 saturate-50"}>
+                  <IconoSeccion icono={icono} tamano={26} />
+                </span>
                 {texto}
               </Link>
             </li>

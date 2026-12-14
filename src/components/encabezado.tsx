@@ -12,6 +12,7 @@ export function Encabezado({
   volver,
   junto,
   acciones,
+  fuerte = false,
 }: {
   titulo: React.ReactNode;
   /** Texto del título para la miga de pan, si el título no es texto. */
@@ -21,6 +22,8 @@ export function Encabezado({
   /** Insignias al lado del título. */
   junto?: React.ReactNode;
   acciones?: React.ReactNode;
+  /** Título con letra más gruesa (el saludo del panel). */
+  fuerte?: boolean;
 }) {
   return (
     <header className="mb-5 lg:mb-7">
@@ -28,7 +31,9 @@ export function Encabezado({
       <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
         <div className="min-w-0 flex-1 basis-64">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <h1 className="text-[28px] leading-tight font-bold tracking-tight lg:text-[32px]">{titulo}</h1>
+            <h1 className={`text-[28px] leading-tight tracking-tight lg:text-[32px] ${fuerte ? "font-extrabold" : "font-bold"}`}>
+              {titulo}
+            </h1>
             {junto}
           </div>
           {subtitulo && <p className="mt-1 text-sm text-zinc-500">{subtitulo}</p>}

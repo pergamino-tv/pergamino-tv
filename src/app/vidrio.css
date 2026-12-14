@@ -1,0 +1,277 @@
+/*
+ * Estilo vidrio (tipo Apple) de Pergamino TV.
+ * Se activa con las clases "glass fondo-prolijo" en <body> (ver layout.tsx).
+ * Va fuera de las capas de Tailwind a propósito, para poder ajustar sus utilidades.
+ */
+
+/* ---------- Letra y fondo ---------- */
+.glass {
+  --font-inter: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter", system-ui, sans-serif !important;
+  font-family: var(--font-inter);
+  letter-spacing: -0.01em;
+  -webkit-font-smoothing: antialiased;
+}
+body.glass.fondo-prolijo {
+  background:
+    radial-gradient(60% 45% at 0% 0%, rgba(212, 18, 27, 0.06), transparent 70%),
+    radial-gradient(55% 45% at 100% 100%, rgba(196, 160, 110, 0.16), transparent 70%),
+    linear-gradient(180deg, #fbf7f0 0%, #f3ede3 100%) !important;
+  background-attachment: fixed !important;
+}
+
+/* ---------- Tarjetas y paneles ---------- */
+.glass [class*="rounded"].bg-white,
+.glass dialog.bg-white {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.7) 100%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(190%) brightness(1.04);
+  backdrop-filter: blur(28px) saturate(190%) brightness(1.04);
+  border: 1px solid rgba(255, 255, 255, 0.9) !important;
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 1px 2px rgba(80, 60, 30, 0.05),
+    0 12px 30px -16px rgba(80, 60, 30, 0.22) !important;
+  --tw-ring-color: transparent !important;
+}
+
+/* Campos, filtros y botones claros: vidrio liviano tipo "pastilla" */
+.glass input.bg-white,
+.glass select.bg-white,
+.glass textarea.bg-white,
+.glass button.bg-white,
+.glass a.bg-white.rounded-full,
+.glass button[class*="bg-white"] {
+  background: rgba(255, 255, 255, 0.55) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.75) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 4px 14px -6px rgba(80, 60, 30, 0.18) !important;
+  --tw-ring-color: transparent !important;
+}
+.glass input.bg-white:focus,
+.glass select.bg-white:focus,
+.glass textarea.bg-white:focus {
+  box-shadow: inset 0 1px 0 #fff, 0 0 0 2px #18181b !important;
+}
+
+/* Cuadraditos grises de íconos dentro de las tarjetas */
+.glass .bg-zinc-100,
+.glass .bg-zinc-50 {
+  background: rgba(255, 255, 255, 0.5) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 0 0 1px rgba(120, 90, 50, 0.07);
+}
+
+/* Tarjetas rojas destacadas: vidrio rojo con reflejo */
+.glass [class*="from-marca-500"] {
+  background: linear-gradient(140deg, rgba(239, 48, 56, 0.9) 0%, rgba(179, 14, 22, 0.86) 100%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.35) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 24px 48px -20px rgba(212, 18, 27, 0.65) !important;
+  position: relative;
+  overflow: hidden;
+}
+.glass [class*="from-marca-500"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: radial-gradient(120% 70% at 0% 0%, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0) 55%);
+}
+
+/* Botón oscuro principal */
+.glass .bg-zinc-900[class*="rounded"] {
+  background: linear-gradient(180deg, rgba(39, 39, 42, 0.94), rgba(9, 9, 11, 0.94)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 8px 20px -8px rgba(0, 0, 0, 0.45) !important;
+}
+
+/* Líneas finas */
+.glass .border-zinc-100,
+.glass .border-zinc-200,
+.glass [class*="divide-zinc"] > *,
+.glass tr,
+.glass td,
+.glass th {
+  border-color: rgba(80, 60, 30, 0.08) !important;
+}
+
+/* ---------- Barra lateral y barra inferior ---------- */
+.glass aside.bg-white {
+  background: linear-gradient(180deg, rgba(255, 251, 245, 0.42) 0%, rgba(250, 244, 234, 0.3) 100%) !important;
+  -webkit-backdrop-filter: blur(30px) saturate(170%);
+  backdrop-filter: blur(30px) saturate(170%);
+  border-right: 1px solid rgba(255, 255, 255, 0.55) !important;
+  box-shadow: inset -1px 0 0 rgba(120, 90, 50, 0.06), 8px 0 30px -24px rgba(80, 60, 30, 0.25) !important;
+}
+.glass aside.bg-white:hover,
+.glass aside.bg-white:has(:focus-visible) {
+  background: linear-gradient(180deg, rgba(255, 251, 245, 0.78) 0%, rgba(250, 244, 234, 0.66) 100%) !important;
+}
+.glass aside .bg-zinc-200 {
+  background: rgba(120, 90, 50, 0.12) !important;
+}
+.glass nav[class*="bg-white"] {
+  background: rgba(255, 251, 245, 0.72) !important;
+  -webkit-backdrop-filter: blur(30px) saturate(180%);
+  backdrop-filter: blur(30px) saturate(180%);
+  border-color: rgba(120, 90, 50, 0.1) !important;
+}
+
+/* Sección activa: pastilla de vidrio clara (el color lo da el ícono) */
+.glass aside nav a[aria-current="page"] {
+  background: rgba(255, 255, 255, 0.78) !important;
+  color: #18181b !important;
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 6px 16px -10px rgba(80, 60, 30, 0.35),
+    inset 0 0 0 1px rgba(120, 90, 50, 0.08) !important;
+}
+.glass aside nav a[aria-current="page"] .icono-app {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px rgba(212, 18, 27, 0.55) !important;
+}
+.glass aside nav a:not([aria-current="page"]):hover {
+  background: rgba(255, 255, 255, 0.55) !important;
+}
+
+/* Zoom tipo Dock de la Mac al pasar el mouse por los íconos */
+aside nav li .icono-app {
+  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+aside nav li:hover .icono-app {
+  transform: scale(1.32);
+}
+aside nav li:has(+ li:hover) .icono-app,
+aside nav li:hover + li .icono-app {
+  transform: scale(1.14);
+}
+aside nav li:has(+ li + li:hover) .icono-app,
+aside nav li:hover + li + li .icono-app {
+  transform: scale(1.05);
+}
+
+/* ---------- Un color por móvil (data-tono en la tarjeta) ---------- */
+[data-tono="0"] { --tono: 113 113 122; }
+[data-tono="1"] { --tono: 239 68 68; }
+[data-tono="2"] { --tono: 249 115 22; }
+[data-tono="3"] { --tono: 234 179 8; }
+[data-tono="4"] { --tono: 34 197 94; }
+[data-tono="5"] { --tono: 20 184 166; }
+[data-tono="6"] { --tono: 14 165 233; }
+[data-tono="7"] { --tono: 59 130 246; }
+[data-tono="8"] { --tono: 99 102 241; }
+[data-tono="9"] { --tono: 168 85 247; }
+[data-tono="10"] { --tono: 236 72 153; }
+.glass [data-tono][class*="rounded"].bg-white {
+  background: linear-gradient(145deg, rgb(var(--tono) / 0.2) 0%, rgba(255, 255, 255, 0.75) 55%, rgba(255, 255, 255, 0.85) 100%) !important;
+  border-color: rgb(var(--tono) / 0.25) !important;
+  box-shadow: inset 0 1px 0 #fff, 0 12px 28px -18px rgb(var(--tono) / 0.5) !important;
+}
+[data-tono] .bg-zinc-100 {
+  background: rgb(var(--tono)) !important;
+  color: #fff !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 6px 14px -6px rgb(var(--tono) / 0.8) !important;
+}
+
+/* ---------- Tarjetas del panel con movimiento (data-dato) ---------- */
+[data-dato] {
+  opacity: 0;
+  transform: translateY(22px) scale(0.96);
+  animation:
+    dato-entra 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) forwards,
+    dato-flota 6s ease-in-out infinite;
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.35s ease;
+}
+[data-dato="1"] { animation-delay: 0.05s, 0.9s; }
+[data-dato="2"] { animation-delay: 0.15s, 1.6s; }
+[data-dato="3"] { animation-delay: 0.25s, 2.3s; }
+[data-dato="4"] { animation-delay: 0.35s, 3s; }
+@keyframes dato-entra { to { opacity: 1; transform: none; } }
+@keyframes dato-flota { 0%, 100% { translate: 0 0; } 50% { translate: 0 -5px; } }
+[data-dato]:hover {
+  transform: translateY(-6px) scale(1.025) !important;
+  box-shadow: 0 26px 50px -22px rgba(30, 27, 75, 0.35) !important;
+}
+[data-dato][class*="from-marca-500"]:hover {
+  box-shadow: 0 30px 60px -22px rgba(212, 18, 27, 0.7) !important;
+}
+[data-dato] > div:first-child > span:last-child {
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.2s;
+}
+[data-dato]:hover > div:first-child > span:last-child {
+  transform: rotate(45deg) scale(1.08);
+}
+[data-dato] > div:first-child > span:first-child {
+  animation: dato-icono 3.2s ease-in-out infinite;
+}
+[data-dato="2"] > div:first-child > span:first-child { animation-delay: 0.8s; }
+[data-dato="3"] > div:first-child > span:first-child { animation-delay: 1.6s; }
+[data-dato="4"] > div:first-child > span:first-child { animation-delay: 2.4s; }
+@keyframes dato-icono { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+[data-dato][class*="from-marca-500"]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -60%;
+  width: 45%;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  transform: skewX(-18deg);
+  animation: dato-brillo 4.5s ease-in-out 1.4s infinite;
+}
+@keyframes dato-brillo { 0% { left: -60%; } 35%, 100% { left: 130%; } }
+
+/* ---------- Entrada animada (login) ---------- */
+.intro {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: linear-gradient(180deg, #fbf7f0 0%, #f3ede3 100%) !important;
+  animation: intro-sale 0.35s ease 1.75s forwards;
+}
+.intro-logo {
+  position: relative;
+  width: min(440px, 80vw);
+  aspect-ratio: 508 / 213;
+  animation: intro-achica 0.45s cubic-bezier(0.4, 0, 0.2, 1) 1.55s forwards;
+}
+.intro-logo > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+.intro-palabra { opacity: 0; filter: blur(14px); transform: translateY(18px); animation: intro-palabra 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.1s forwards; }
+.intro-tv { opacity: 0; transform: scale(0.6); transform-origin: 50% 80%; animation: intro-tv 0.65s cubic-bezier(0.34, 1.56, 0.64, 1) 0.55s forwards; }
+.intro-brillo {
+  -webkit-mask: url("/logos/pergamino-tv-logo.svg") center / 100% 100% no-repeat;
+  mask: url("/logos/pergamino-tv-logo.svg") center / 100% 100% no-repeat;
+  background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.95) 50%, transparent 70%);
+  background-size: 250% 100%;
+  background-position: 150% 0;
+  animation: intro-brillo 0.5s ease-in-out 1.1s forwards;
+}
+.intro-halo { position: absolute; width: 520px; height: 520px; border-radius: 50%; background: radial-gradient(closest-side, rgba(239, 48, 56, 0.28), transparent); opacity: 0; animation: intro-halo 1.6s ease-out 0.3s forwards; }
+@keyframes intro-palabra { to { opacity: 1; filter: blur(0); transform: none; } }
+@keyframes intro-tv { to { opacity: 1; transform: scale(1); } }
+@keyframes intro-brillo { to { background-position: -50% 0; } }
+@keyframes intro-halo { 0% { opacity: 0; transform: scale(0.6); } 50% { opacity: 1; } 100% { opacity: 0; transform: scale(1.25); } }
+@keyframes intro-achica { to { opacity: 0; transform: scale(0.55) translateY(-150px); filter: blur(6px); } }
+@keyframes intro-sale { to { opacity: 0; visibility: hidden; } }
+.ingreso-entra { animation: ingreso-entra 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.intro ~ .ingreso-entra { animation-delay: 1.75s; }
+@keyframes ingreso-entra { from { opacity: 0; transform: translateY(16px) scale(0.98); } to { opacity: 1; transform: none; } }
+
+/* ---------- Menos movimiento ---------- */
+@media (prefers-reduced-motion: reduce) {
+  [data-dato],
+  [data-dato] *,
+  aside nav li .icono-app,
+  .ingreso-entra {
+    animation: none !important;
+    transition: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    translate: none !important;
+  }
+  [data-dato]::before { display: none; }
+  .intro { display: none; }
+}
