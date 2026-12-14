@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, FileDown, Pencil } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, FileDown, Pencil } from "lucide-react";
 import { Volver } from "@/components/encabezado";
 import { GaleriaFotos } from "@/components/fotos-producto";
 import { InsigniaEstado } from "@/components/tabla-equipos";
@@ -77,6 +77,12 @@ export default async function FichaProducto({ params }: PageProps<"/productos/[i
       </div>
 
       <div className="mt-4 flex flex-wrap gap-2.5">
+        {p.ubicacion && (
+          <Link href={`/traslados/nuevo?desde=${p.ubicacion.id}&equipos=${p.id}`} className={clasesBoton("rojo")}>
+            <ArrowLeftRight className="size-[18px]" strokeWidth={2.2} aria-hidden />
+            Trasladar
+          </Link>
+        )}
         {esAdmin && (
           <Link href={`/productos/${p.id}/editar`} className={clasesBoton("negro")}>
             <Pencil className="size-[18px]" strokeWidth={2.2} aria-hidden />

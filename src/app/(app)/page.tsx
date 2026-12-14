@@ -41,6 +41,9 @@ export default async function Panel() {
             <EnlaceBoton href="/productos" variante="blanco" icono={Search}>
               Buscar equipo
             </EnlaceBoton>
+            <EnlaceBoton href="/traslados/nuevo" variante="blanco" icono={ArrowLeftRight}>
+              Registrar traslado
+            </EnlaceBoton>
             <EnlaceBoton href="/planillas" icono={Camera}>
               Cargar planilla
             </EnlaceBoton>

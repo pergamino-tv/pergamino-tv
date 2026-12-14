@@ -60,6 +60,9 @@ export type ProductoConUbicacion = ProductoLista & { ubicacion: { codigo: string
 
 export type FiltrosProductos = { prefijo?: string; ubicacion?: string; estado?: EstadoProducto };
 
+/** Filtros del historial de traslados. Las fechas van como "AAAA-MM-DD" (días de Argentina). */
+export type FiltrosTraslados = { ubicacion?: string; equipo?: string; desde?: string; hasta?: string };
+
 /** Foto de un producto con enlaces temporales para verla. */
 export type FotoProducto = {
   id: string;

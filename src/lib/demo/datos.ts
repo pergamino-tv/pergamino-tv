@@ -11,6 +11,7 @@ import type {
   EstadoProducto,
   FichaProducto,
   FiltrosProductos,
+  FiltrosTraslados,
   MovimientoFicha,
   Perfil,
   ProductoConUbicacion,
@@ -278,14 +279,30 @@ export function demoStockPorCategoria(id: string): StockCategoria[] {
     .sort((a, b) => b.cantidad - a.cantidad || a.nombre.localeCompare(b.nombre));
 }
 
-export function demoTrasladosRecientes(limite: number, ubicacionId?: string): Traslado[] {
+export function demoTrasladosRecientes(limite: number, filtros: FiltrosTraslados = {}): Traslado[] {
+  const ubicacionId = filtros.ubicacion;
+  const desde = filtros.desde ? Date.parse(`${filtros.desde}T00:00:00-03:00`) : -Infinity;
+  const hasta = filtros.hasta ? Date.parse(`${filtros.hasta}T00:00:00-03:00`) + 86_400_000 : Infinity;
+  const equipo = filtros.equipo?.toLowerCase();
+  const coincide = (productoId: string) => {
+    if (!equipo) return true;
+    const p = productos.find((x) => x.id === productoId);
+    return Boolean(p && [p.sku, p.numero_serie].some((v) => v?.toLowerCase().includes(equipo)));
+  };
   const ubicacionCorta = (uid: string | null) => {
     const u = UBICACIONES.find((x) => x.id === uid);
     return u ? { id: u.id, codigo: u.codigo } : null;
   };
   const grupos = new Map<string, Traslado>();
   const delTraslado = movimientos
-    .filter((m) => m.tipo === "traslado" && (!ubicacionId || m.origen_id === ubicacionId || m.destino_id === ubicacionId))
+    .filter(
+      (m) =>
+        m.tipo === "traslado" &&
+        (!ubicacionId || m.origen_id === ubicacionId || m.destino_id === ubicacionId) &&
+        Date.parse(m.fecha) >= desde &&
+        Date.parse(m.fecha) < hasta &&
+        coincide(m.producto_id),
+    )
     .sort((a, b) => b.fecha.localeCompare(a.fecha));
   for (const m of delTraslado) {
     const clave = `${m.traslado_id ?? m.id}|${m.origen_id ?? ""}`;
@@ -377,4 +394,29 @@ export function demoSkus(): string[] {
 
 export function demoCategoriasConUso(): (Categoria & { cantidad: number })[] {
   return CATEGORIAS.map((c) => ({ ...c, cantidad: productos.filter((p) => p.prefijo === c.prefijo).length }));
+}
+
+/** Lo que el importador necesita saber de la base (en demo, los datos de ejemplo). */
+export function demoContextoImportacion() {
+  return {
+    productos: productos.map((p) => ({
+      id: p.id,
+      sku: p.sku,
+      sku_original: p.sku_original,
+      prefijo: p.prefijo,
+      marca: p.marca,
+      modelo: p.modelo,
+      descripcion: p.descripcion,
+      numero_serie: p.numero_serie,
+      estado: p.estado,
+      notas: p.notas,
+      ubicacion_id: p.ubicacion_id,
+    })),
+    categorias: CATEGORIAS.map(({ prefijo, nombre }) => ({ prefijo, nombre })),
+    ubicaciones: UBICACIONES.map(({ id, tipo, codigo, nombre, patente }) => ({ id, tipo, codigo, nombre, patente })),
+  };
+}
+
+export function demoExportarProductos() {
+  return productos.map((p) => ({ ...p, categoria: p.categoria?.nombre ?? p.prefijo, ubicacion: p.ubicacion?.codigo ?? "" }));
 }

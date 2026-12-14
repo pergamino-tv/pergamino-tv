@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { Plus } from "lucide-react";
+import { FileDown, FileUp, Plus } from "lucide-react";
 import { Encabezado } from "@/components/encabezado";
 import { FiltrosInventario } from "@/components/filtros-inventario";
 import { TablaEquipos } from "@/components/tabla-equipos";
-import { EnlaceBoton, Tarjeta, Vacio } from "@/components/ui";
+import { clasesBoton, EnlaceBoton, Tarjeta, Vacio } from "@/components/ui";
 import { obtenerUsuario } from "@/lib/auth";
 import { buscarProductos, listarCategorias, miniaturasDeProductos, resumenUbicaciones } from "@/lib/datos";
 import { filaEquipo } from "@/lib/filas";
@@ -49,9 +49,18 @@ export default async function PaginaProductos({ searchParams }: PageProps<"/prod
         subtitulo="Buscá por SKU, N° de serie, marca, modelo o categoría"
         acciones={
           usuario.rol === "admin" && (
-            <EnlaceBoton href="/productos/nuevo" variante="rojo" icono={Plus}>
-              Nuevo equipo
-            </EnlaceBoton>
+            <>
+              <EnlaceBoton href="/productos/nuevo" variante="rojo" icono={Plus}>
+                Nuevo equipo
+              </EnlaceBoton>
+              <EnlaceBoton href="/productos/importar" variante="blanco" icono={FileUp}>
+                Importar
+              </EnlaceBoton>
+              <a href="/api/productos/exportar" download className={clasesBoton("blanco")}>
+                <FileDown className="size-[18px]" strokeWidth={2.2} aria-hidden />
+                Exportar
+              </a>
+            </>
           )
         }
       />

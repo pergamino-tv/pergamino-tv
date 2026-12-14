@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Plus } from "lucide-react";
+import { ArrowLeftRight, Plus } from "lucide-react";
 import { Encabezado } from "@/components/encabezado";
 import { TablaTraslados } from "@/components/lista-traslados";
 import { TablaEquipos } from "@/components/tabla-equipos";
@@ -71,11 +71,18 @@ export default async function PaginaUbicacion({ params, searchParams }: PageProp
         volver={{ href: esOficina ? "/" : "/moviles", texto: esOficina ? "Panel" : "Móviles" }}
         subtitulo={esOficina ? "Stock de backup" : undefined}
         acciones={
-          usuario.rol === "admin" && (
-            <EnlaceBoton href={`/productos/nuevo?ubicacion=${u.id}`} variante="blanco" icono={Plus}>
-              Agregar equipo
-            </EnlaceBoton>
-          )
+          <>
+            {u.cantidad > 0 && (
+              <EnlaceBoton href={`/traslados/nuevo?desde=${u.id}`} variante="rojo" icono={ArrowLeftRight}>
+                Trasladar equipos
+              </EnlaceBoton>
+            )}
+            {usuario.rol === "admin" && (
+              <EnlaceBoton href={`/productos/nuevo?ubicacion=${u.id}`} variante="blanco" icono={Plus}>
+                Agregar equipo
+              </EnlaceBoton>
+            )}
+          </>
         }
         junto={
           <>

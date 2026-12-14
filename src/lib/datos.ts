@@ -5,8 +5,10 @@ import {
   demoBuscarProductos,
   demoCategorias,
   demoCategoriasConUso,
+  demoContextoImportacion,
   demoDetalleUbicacion,
   demoEstadisticasPanel,
+  demoExportarProductos,
   demoFichaProducto,
   demoResumenUbicaciones,
   demoSkus,
@@ -19,13 +21,16 @@ import { MODO_DEMO } from "@/lib/demo/modo";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { BUCKET_EMPLEADOS, CAMPOS_FOTO } from "@/lib/documentos";
 import { nombreEquipo } from "@/lib/formato";
+import type { ContextoImportacion, ProductoExistente } from "@/lib/importacion/tabla";
 import { siguienteSku } from "@/lib/productos";
 import type {
   Categoria,
+  EstadoProducto,
   Empleado,
   EstadisticasPanel,
   FichaProducto,
   FiltrosProductos,
+  FiltrosTraslados,
   FotoProducto,
   MovimientoFicha,
   Perfil,
@@ -205,12 +210,23 @@ function agruparTraslados(filas: FilaMovimientoTraslado[], limite: number): Tras
   return [...grupos.values()];
 }
 
+/** Inicio de un día de Argentina ("AAAA-MM-DD") en ISO; con `siguiente`, el del día siguiente. */
+function inicioDelDia(dia: string, siguiente = false): string {
+  const ms = Date.parse(`${dia}T00:00:00-03:00`) + (siguiente ? MS_DIA : 0);
+  return new Date(ms).toISOString();
+}
+
 /** Últimos traslados, de todos lados o de una ubicación (entrando o saliendo). */
 export async function trasladosRecientes(limite: number, ubicacionId?: string): Promise<Traslado[]> {
+  return buscarTraslados(ubicacionId ? { ubicacion: ubicacionId } : {}, limite);
+}
+
+/** Historial de traslados con filtros: ubicación, equipo (SKU o N° de serie) y rango de días. */
+export async function buscarTraslados(filtros: FiltrosTraslados, limite: number): Promise<Traslado[]> {
   "use cache: private";
   cacheLife("app");
   cacheTag(TAG_DATOS);
-  if (MODO_DEMO) return demoTrasladosRecientes(limite, ubicacionId);
+  if (MODO_DEMO) return demoTrasladosRecientes(limite, filtros);
   const supabase = await crearClienteServidor();
   let consulta = supabase
     .from("movimientos")
@@ -221,7 +237,20 @@ export async function trasladosRecientes(limite: number, ubicacionId?: string): 
     .order("fecha", { ascending: false })
     .order("created_at", { ascending: false })
     .limit(1000);
-  if (ubicacionId) consulta = consulta.or(`origen_id.eq.${ubicacionId},destino_id.eq.${ubicacionId}`);
+  if (filtros.ubicacion) consulta = consulta.or(`origen_id.eq.${filtros.ubicacion},destino_id.eq.${filtros.ubicacion}`);
+  if (filtros.desde) consulta = consulta.gte("fecha", inicioDelDia(filtros.desde));
+  if (filtros.hasta) consulta = consulta.lt("fecha", inicioDelDia(filtros.hasta, true));
+  if (filtros.equipo) {
+    const patron = `%${filtros.equipo}%`;
+    const { data: productos, error } = await supabase
+      .from("productos")
+      .select("id")
+      .or(`sku.ilike.${patron},numero_serie.ilike.${patron}`)
+      .limit(200);
+    if (error) throw new Error(`No se pudieron cargar los traslados: ${error.message}`);
+    if (!productos?.length) return [];
+    consulta = consulta.in("producto_id", productos.map((p) => p.id));
+  }
   const { data, error } = await consulta;
   if (error) throw new Error(`No se pudieron cargar los traslados: ${error.message}`);
   return agruparTraslados((data ?? []) as unknown as FilaMovimientoTraslado[], limite);
@@ -477,4 +506,68 @@ export async function enlacesFotosEmpleado(rutas: string[]): Promise<Record<stri
   const enlaces: Record<string, string> = {};
   for (const d of data ?? []) if (d.path && d.signedUrl) enlaces[d.path] = d.signedUrl;
   return enlaces;
+}
+
+// ---------------------------------------------------------------------------
+// Importar y exportar (sin caché: tienen que ver la base al día)
+// ---------------------------------------------------------------------------
+
+/** Trae todas las filas de una consulta de a 1000 (el máximo de Supabase). */
+async function todas<T>(pedir: (desde: number, hasta: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>) {
+  const filas: T[] = [];
+  for (let desde = 0; ; desde += 1000) {
+    const { data, error } = await pedir(desde, desde + 999);
+    if (error) throw new Error(error.message);
+    filas.push(...(data ?? []));
+    if (!data || data.length < 1000) return filas;
+  }
+}
+
+export async function contextoImportacion(): Promise<ContextoImportacion> {
+  if (MODO_DEMO) return demoContextoImportacion();
+  const supabase = await crearClienteServidor();
+  const [productos, categorias, ubicaciones] = await Promise.all([
+    todas<ProductoExistente>((desde, hasta) =>
+      supabase
+        .from("productos")
+        .select("id, sku, sku_original, prefijo, marca, modelo, descripcion, numero_serie, estado, notas, ubicacion_id")
+        .order("sku")
+        .range(desde, hasta),
+    ),
+    supabase.from("categorias").select("prefijo, nombre"),
+    supabase.from("ubicaciones").select("id, tipo, codigo, nombre, patente").eq("activo", true),
+  ]);
+  if (categorias.error || ubicaciones.error) throw new Error("No se pudieron leer las categorías o las ubicaciones.");
+  return { productos, categorias: categorias.data ?? [], ubicaciones: ubicaciones.data ?? [] };
+}
+
+export type ProductoExportado = {
+  sku: string;
+  categoria: string;
+  marca: string | null;
+  modelo: string | null;
+  descripcion: string | null;
+  numero_serie: string | null;
+  estado: EstadoProducto;
+  ubicacion: string;
+  notas: string | null;
+};
+
+export async function productosParaExportar(): Promise<ProductoExportado[]> {
+  if (MODO_DEMO) return demoExportarProductos();
+  const supabase = await crearClienteServidor();
+  type Fila = Omit<ProductoExportado, "categoria" | "ubicacion"> & {
+    categoria: { nombre: string } | null;
+    ubicacion: { codigo: string } | null;
+    prefijo: string;
+  };
+  const filas = await todas<Fila>((desde, hasta) =>
+    supabase
+      .from("productos")
+      .select("sku, prefijo, marca, modelo, descripcion, numero_serie, estado, notas, categoria:categorias(nombre), ubicacion:ubicaciones(codigo)")
+      .order("sku")
+      .range(desde, hasta)
+      .overrideTypes<Fila[], { merge: false }>(),
+  );
+  return filas.map((f) => ({ ...f, categoria: f.categoria?.nombre ?? f.prefijo, ubicacion: f.ubicacion?.codigo ?? "" }));
 }
