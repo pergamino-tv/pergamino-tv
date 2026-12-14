@@ -4,7 +4,10 @@ Micro app web (instalable en el iPhone) para:
 
 - **Inventario de equipos**: qué hay en cada uno de los 10 móviles y en la oficina (stock de backup), fichas con fotos y traslados.
 - **Documentación de los móviles**: seguro, VTV y patente, con avisos antes de que venzan.
-- **Planillas de kilómetros**: foto de la planilla en papel, lectura con IA, revisión y reportes de kilómetros excedidos.
+- **Empleados**: nómina con fotos del DNI y la licencia (la IA completa los datos) y aviso de vencimiento de licencias.
+- **Planillas de kilómetros**: foto de la planilla en papel, lectura con IA, revisión, historial y calendario.
+- **Multas**: foto o PDF de la multa, lectura con IA y cruce con las planillas para saber quién manejaba.
+- **Reportes**: km totales y excedidos por período, móvil, camarógrafo y cliente, resumen con IA y exportación a Excel, CSV y PDF.
 
 Stack: Next.js 16 (App Router) + TypeScript + Tailwind · Supabase (Postgres, Auth, Storage) · Vercel · API de Claude.
 
@@ -13,12 +16,13 @@ Stack: Next.js 16 (App Router) + TypeScript + Tailwind · Supabase (Postgres, Au
 | Etapa | Contenido | Estado |
 |---|---|---|
 | 1 | Base: login, roles, PWA, dashboard de móviles y oficina, carga inicial del Excel | ✅ |
-| 2 | Inventario: alta y edición de productos con fotos, ficha completa, PDF, categorías | |
-| 3 | Traslados, historial de movimientos e importador de Excel/CSV | |
-| 4 | Móviles: datos, seguro, VTV, patente, vencimientos y recordatorios | |
-| 5 | Planillas: foto → lectura con IA → revisión → guardado | |
-| 6 | Histórico de planillas por móvil y patente, calendario, registro de ediciones | |
-| 7 | Reportes, resumen con IA, exportación a Excel/CSV/PDF | |
+| 2 | Inventario: alta y edición de productos con fotos, ficha completa, PDF, categorías | ✅ |
+| 3 | Traslados, historial de movimientos e importador de Excel/CSV | ✅ |
+| 4 | Móviles: datos, seguro, VTV, patente, vencimientos y recordatorios | ✅ |
+| 5 | Planillas: foto → lectura con IA → revisión → guardado | ✅ |
+| 6 | Histórico de planillas por móvil y patente, calendario, registro de ediciones | ✅ |
+| 7 | Multas: lectura con IA, quién manejaba según las planillas, estados y vencimientos | ✅ |
+| 8 | Reportes, resumen y preguntas con IA, exportación a Excel/CSV/PDF | ✅ |
 
 ## 1. Crear el proyecto en Supabase
 
@@ -50,7 +54,13 @@ Esto aplica las migraciones de `supabase/migrations/`: tablas, reglas de permiso
 | Archivo | Qué crea |
 |---|---|
 | `20261214120000_etapa1_base.sql` | Usuarios, móviles, oficina, categorías, productos e historial de movimientos |
-| `20261214150000_empleados.sql` | Nómina de empleados (solo administradores). Se puede correr más de una vez |
+| `20261214150000_empleados.sql` | Nómina de empleados (solo administradores) |
+| `20261215090000_fotos.sql` | Espacios para las fotos del DNI y la licencia de los empleados y las fotos de los productos |
+| `20261215100000_moviles.sql` | Datos de los móviles: seguro, VTV, patente y sus vencimientos |
+| `20261215110000_planillas.sql` | Planillas de km con sus turnos, registro de correcciones y espacio para las fotos |
+| `20261215120000_multas.sql` | Multas y espacio para sus fotos y PDF (solo administradores) |
+
+Todas menos la primera se pueden correr más de una vez sin romper nada.
 
 Si a la app le falta una tabla, la pantalla correspondiente avisa qué archivo hay que correr.
 
@@ -86,6 +96,7 @@ npx vercel link                 # crea el proyecto en tu cuenta
 npx vercel env add NEXT_PUBLIC_SUPABASE_URL
 npx vercel env add NEXT_PUBLIC_SUPABASE_ANON_KEY
 npx vercel env add SUPABASE_SERVICE_ROLE_KEY
+npx vercel env add ANTHROPIC_API_KEY
 npx vercel --prod
 ```
 
@@ -107,7 +118,8 @@ Queda un ícono "Pergamino TV" que abre la app a pantalla completa, sin la barra
 |---|---|
 | `npm run dev` | Servidor local |
 | `npm run build` | Compilación de producción |
-| `npm test` | Pruebas (lectura del Excel y renumeración de SKU) |
+| `npm test` | Pruebas (Excel, SKU, vencimientos, planillas, multas, reportes…) |
+| `npm run demo` | La app con datos de ejemplo, sin Supabase (no guarda nada) |
 | `npm run db:push` | Aplica migraciones nuevas a Supabase |
 | `npm run crear-admin` | Crea un admin o promueve uno existente |
 | `npm run seed:inventario` | Carga inicial desde el Excel |
@@ -118,7 +130,10 @@ Queda un ícono "Pergamino TV" que abre la app a pantalla completa, sin la barra
 - `supabase/migrations/`: esquema de la base, permisos y datos iniciales.
 - `src/proxy.ts`: renueva la sesión y manda al login a quien no ingresó.
 - `src/app/(app)/`: pantallas con sesión (inicio, ubicaciones, inventario, más).
-- `src/lib/importacion/`: lectura del Excel y renumeración de códigos repetidos (la usan el script y, desde la Etapa 3, la pantalla de importar).
+- `src/lib/importacion/`: lectura del Excel y renumeración de códigos repetidos (la usan el script y la pantalla de importar).
+- `src/lib/ia/`: lo que se le pide a Claude (DNI y licencia, planillas, multas y resumen de reportes). Sin `ANTHROPIC_API_KEY` la app funciona igual y los datos se cargan a mano.
+- `src/lib/planillas.ts`, `src/lib/multas.ts`, `src/lib/reportes.ts`: cuentas de km, validaciones, cruce de multas con planillas y reportes (con pruebas).
+- `src/app/api/`: lecturas con IA, exportaciones y PDF (van por acá y no como acciones del servidor para poder correr varias a la vez).
 - `scripts/`: carga inicial, creación del admin e íconos.
 
 Reglas que cuida la base, no solo la app:
@@ -126,3 +141,6 @@ Reglas que cuida la base, no solo la app:
 - Cada alta y cada cambio de ubicación de un producto queda en `movimientos`, venga de un traslado, de una edición o de una importación. Ese historial no se puede modificar ni borrar.
 - Los operadores ven el inventario y registran traslados con la función `registrar_traslado`, pero no pueden editar productos.
 - Un usuario desactivado no ve nada y no puede ingresar.
+- Las planillas no se pueden borrar. Solo un administrador las corrige, con un motivo, y cada corrección queda registrada con cómo estaba antes y después.
+- Los km totales y excedidos de una planilla los calcula la base al guardar (no se confía en lo que manda la pantalla).
+- Las multas las ven y cargan solo los administradores.
