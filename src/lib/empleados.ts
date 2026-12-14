@@ -9,6 +9,8 @@ export type DatosEmpleado = {
   email: string | null;
   telefono: string | null;
   dni: string | null;
+  nacionalidad: string | null;
+  fecha_nacimiento: string | null;
   licencia_numero: string | null;
   licencia_categoria: string | null;
   licencia_vencimiento: string | null;
@@ -24,6 +26,20 @@ function texto(formData: FormData, campo: string, max: number): string | null {
   return valor ? valor.slice(0, max) : null;
 }
 
+/** "AAAA-MM-DD" de una fecha que existe, desde 1900 y no futura. */
+export function fechaNacimientoValida(fecha: string, hoy = new Date().toISOString().slice(0, 10)): boolean {
+  if (!RE_FECHA.test(fecha) || fecha < "1900-01-01" || fecha > hoy) return false;
+  const d = new Date(`${fecha}T12:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(fecha);
+}
+
+/** "ARGENTINA" o "argentina" → "Argentina". */
+export function limpiarNacionalidad(valor: string | null | undefined): string | null {
+  const t = valor?.trim().replace(/\s+/g, " ") ?? "";
+  if (!t) return null;
+  return t.toLocaleLowerCase("es").replace(/(^|\s)\p{L}/gu, (l) => l.toLocaleUpperCase("es"));
+}
+
 /** Valida y limpia lo que llega del formulario. */
 export function validarEmpleado(
   formData: FormData,
@@ -37,6 +53,9 @@ export function validarEmpleado(
   const dniCrudo = texto(formData, "dni", 20);
   const dni = dniCrudo ? dniCrudo.replace(/\D/g, "") : null;
   if (dniCrudo && !/^\d{6,9}$/.test(dni ?? "")) return { error: "El DNI tiene que tener entre 6 y 9 números." };
+
+  const nacimiento = texto(formData, "fecha_nacimiento", 10);
+  if (nacimiento && !fechaNacimientoValida(nacimiento)) return { error: "La fecha de nacimiento no es válida." };
 
   const vencimiento = texto(formData, "licencia_vencimiento", 10);
   if (vencimiento && (!RE_FECHA.test(vencimiento) || Number.isNaN(Date.parse(vencimiento)))) {
@@ -63,6 +82,8 @@ export function validarEmpleado(
       email,
       telefono: texto(formData, "telefono", 40),
       dni,
+      nacionalidad: limpiarNacionalidad(texto(formData, "nacionalidad", 60)),
+      fecha_nacimiento: nacimiento,
       licencia_numero: texto(formData, "licencia_numero", 40),
       licencia_categoria: texto(formData, "licencia_categoria", 20)?.toUpperCase() ?? null,
       licencia_vencimiento: vencimiento,

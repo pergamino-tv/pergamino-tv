@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { estadoLicencia, validarEmpleado } from "./empleados";
+import { estadoLicencia, fechaNacimientoValida, limpiarNacionalidad, validarEmpleado } from "./empleados";
 
 const formulario = (datos: Record<string, string>) => {
   const f = new FormData();
@@ -34,4 +34,24 @@ test("avisa de la licencia vencida o que vence dentro de 4 semanas", () => {
   assert.equal(estadoLicencia("2027-01-05", "2026-12-14")?.texto, "Licencia: vence en 22 días");
   assert.equal(estadoLicencia("2027-06-01", "2026-12-14"), null);
   assert.equal(estadoLicencia(null, "2026-12-14"), null);
+});
+
+test("nacionalidad y fecha de nacimiento", () => {
+  assert.equal(limpiarNacionalidad("ARGENTINA"), "Argentina");
+  assert.equal(limpiarNacionalidad("  boliviana "), "Boliviana");
+  assert.equal(limpiarNacionalidad(""), null);
+  assert.equal(fechaNacimientoValida("1980-04-17", "2026-12-14"), true);
+  assert.equal(fechaNacimientoValida("2027-01-01", "2026-12-14"), false); // futura
+  assert.equal(fechaNacimientoValida("1899-12-31", "2026-12-14"), false);
+  assert.equal(fechaNacimientoValida("1990-02-30", "2026-12-14"), false); // no existe
+  const f = new FormData();
+  f.set("nombre", "Juan Pérez");
+  f.set("nacionalidad", "ARGENTINA");
+  f.set("fecha_nacimiento", "1980-04-17");
+  const r = validarEmpleado(f);
+  assert.ok("datos" in r);
+  assert.equal(r.datos.nacionalidad, "Argentina");
+  assert.equal(r.datos.fecha_nacimiento, "1980-04-17");
+  f.set("fecha_nacimiento", "2090-01-01");
+  assert.deepEqual(validarEmpleado(f), { error: "La fecha de nacimiento no es válida." });
 });

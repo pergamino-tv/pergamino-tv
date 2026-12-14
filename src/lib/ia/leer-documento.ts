@@ -3,11 +3,15 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import type { TipoDocumento } from "@/lib/documentos";
+import { fechaNacimientoValida, limpiarNacionalidad } from "@/lib/empleados";
 
 /** Lo que se pudo leer de las fotos de un DNI o una licencia argentinos. */
 export type DatosDocumento = {
   nombre: string | null;
   dni: string | null;
+  nacionalidad: string | null;
+  /** "AAAA-MM-DD" */
+  fecha_nacimiento: string | null;
   licencia_numero: string | null;
   licencia_categoria: string | null;
   licencia_vencimiento: string | null;
@@ -27,6 +31,8 @@ const Respuesta = z.object({
     .nullable()
     .describe('Nombres y apellidos en orden natural y con mayúscula inicial, ej. "María Florencia Gómez".'),
   dni: z.string().nullable().describe("Número de documento, solo dígitos, sin puntos."),
+  nacionalidad: z.string().nullable().describe('Nacionalidad tal como figura en el DNI, ej. "Argentina".'),
+  fecha_nacimiento: z.string().nullable().describe("Fecha de nacimiento como AAAA-MM-DD."),
   licencia_numero: z.string().nullable().describe("Número de la licencia tal como figura (suele ser igual al DNI), sin puntos."),
   licencia_clases: z
     .array(z.string())
@@ -36,12 +42,12 @@ const Respuesta = z.object({
 
 const INSTRUCCIONES = `Leés fotos de documentos argentinos para cargar los datos de un empleado en un sistema interno.
 
-- DNI (tarjeta): al frente están el apellido, los nombres y el número de documento; al dorso, el domicilio y el CUIL.
+- DNI (tarjeta): al frente están el apellido, los nombres, la nacionalidad, la fecha de nacimiento y el número de documento; al dorso, el domicilio y el CUIL.
 - Licencia Nacional de Conducir: figuran apellido, nombre, número de licencia (casi siempre igual al DNI), clase o clases (B1, D1, A2.1…) y las fechas de otorgamiento y de vencimiento. En el dorso suelen repetirse las clases con su descripción.
 
 Reglas:
 - Copiá solo lo que se lee con claridad en las fotos. Si un dato no está, está tapado o dudás de algún dígito, devolvelo vacío (null): un dato equivocado es peor que uno vacío.
-- Las fechas en los documentos están como DD/MM/AAAA o DD MMM AAAA: devolvé el vencimiento como AAAA-MM-DD.
+- Las fechas en los documentos están como DD/MM/AAAA o DD MMM AAAA (ej. 17 ABR 1980): devolvé el vencimiento y la fecha de nacimiento como AAAA-MM-DD.
 - Escribí las clases con puntos (B1 → B.1, A21 → A.2.1, D2 → D.2).
 - No uses la fecha de otorgamiento ni la de nacimiento como vencimiento.`;
 
@@ -57,10 +63,14 @@ function limpiar(r: z.infer<typeof Respuesta>, tipo: TipoDocumento): DatosDocume
     ? r.licencia_vencimiento
     : null;
   const nombre = r.nombre_completo?.trim().replace(/\s+/g, " ") ?? "";
+  const nacimiento = r.fecha_nacimiento && fechaNacimientoValida(r.fecha_nacimiento) ? r.fecha_nacimiento : null;
+  const nacionalidad = limpiarNacionalidad(r.nacionalidad);
   const esLicencia = tipo === "licencia";
   return {
     nombre: nombre.length >= 3 && nombre.length <= 120 ? nombre : null,
     dni: /^\d{6,9}$/.test(dni) ? dni : null,
+    nacionalidad: nacionalidad && nacionalidad.length <= 60 ? nacionalidad : null,
+    fecha_nacimiento: nacimiento,
     licencia_numero: esLicencia && numero.length >= 4 && numero.length <= 40 ? numero : null,
     licencia_categoria: esLicencia && clases.length ? clases.join(", ").slice(0, 20) : null,
     licencia_vencimiento: esLicencia ? vence : null,

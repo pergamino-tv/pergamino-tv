@@ -38,9 +38,13 @@ function Campo({
   );
 }
 
+const NACIONALIDADES = ["Argentina", "Uruguaya", "Paraguaya", "Boliviana", "Chilena", "Peruana", "Brasileña", "Venezolana", "Colombiana"];
+
 const ETIQUETAS: Record<keyof DatosDocumento, string> = {
   nombre: "el nombre",
   dni: "el DNI",
+  nacionalidad: "la nacionalidad",
+  fecha_nacimiento: "la fecha de nacimiento",
   licencia_numero: "el número de licencia",
   licencia_categoria: "la categoría",
   licencia_vencimiento: "el vencimiento",
@@ -61,8 +65,13 @@ export function FormularioEmpleado({ empleado, enlaces }: { empleado?: Empleado;
   const [estado, accion, pendiente] = useActionState(guardarEmpleado, {});
   const formulario = useRef<HTMLFormElement>(null);
   const e = empleado;
-  // El vencimiento va en un campo de fecha propio (DÍA/MES/AÑO): se completa por estado.
+  // Las fechas van en campos propios (DÍA/MES/AÑO): se completan por estado.
   const [vence, setVence] = useState(e?.licencia_vencimiento ?? "");
+  const [nacimiento, setNacimiento] = useState(e?.fecha_nacimiento ?? "");
+  const fechas = {
+    licencia_vencimiento: { valor: vence, cambiar: setVence, id: "emp-licencia-vence" },
+    fecha_nacimiento: { valor: nacimiento, cambiar: setNacimiento, id: "emp-nacimiento" },
+  };
 
   /** Pasa al formulario lo leído de una foto; devuelve qué campos cambió. */
   function completar(tipo: TipoDocumento, datos: DatosDocumento): string[] {
@@ -71,10 +80,11 @@ export function FormularioEmpleado({ empleado, enlaces }: { empleado?: Empleado;
     const cambiados: string[] = [];
     for (const campo of Object.keys(ETIQUETAS) as (keyof DatosDocumento)[]) {
       const valor = datos[campo];
-      if (campo === "licencia_vencimiento") {
-        if (!valor || valor === vence) continue;
-        setVence(valor);
-        const visible = document.getElementById("emp-licencia-vence");
+      if (campo === "licencia_vencimiento" || campo === "fecha_nacimiento") {
+        const fecha = fechas[campo];
+        if (!valor || valor === fecha.valor) continue;
+        fecha.cambiar(valor);
+        const visible = document.getElementById(fecha.id);
         if (visible instanceof HTMLInputElement) resaltar(visible);
         cambiados.push(ETIQUETAS[campo]);
         continue;
@@ -115,6 +125,25 @@ export function FormularioEmpleado({ empleado, enlaces }: { empleado?: Empleado;
           </Campo>
           <Campo etiqueta="Teléfono">
             <input name="telefono" type="tel" maxLength={40} defaultValue={e?.telefono ?? ""} autoComplete="off" className={claseCampo} />
+          </Campo>
+          <Campo etiqueta="Fecha de nacimiento">
+            <CampoFecha id="emp-nacimiento" name="fecha_nacimiento" value={nacimiento} onChange={setNacimiento} className={claseCampo} />
+          </Campo>
+          <Campo etiqueta="Nacionalidad">
+            <input
+              name="nacionalidad"
+              list="nacionalidades"
+              maxLength={60}
+              defaultValue={e?.nacionalidad ?? ""}
+              placeholder="ej. Argentina"
+              autoComplete="off"
+              className={claseCampo}
+            />
+            <datalist id="nacionalidades">
+              {NACIONALIDADES.map((n) => (
+                <option key={n} value={n} />
+              ))}
+            </datalist>
           </Campo>
         </div>
         <Campo etiqueta="Email">

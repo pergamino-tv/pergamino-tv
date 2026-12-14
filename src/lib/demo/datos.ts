@@ -109,10 +109,10 @@ export const PERFILES_DEMO: Perfil[] = [
 
 /** Empleados de ejemplo (datos inventados). */
 export const EMPLEADOS_DEMO: Empleado[] = [
-  { nombre: "Juan Pérez", email: "juan.perez@ejemplo.com", telefono: "2477 400100", dni: "28111222", licencia_numero: "28111222", licencia_categoria: "D.1", licencia_vencimiento: "2027-01-05", activo: true, notas: "Chofer del turno mañana." },
-  { nombre: "Laura Gómez", email: "laura.gomez@ejemplo.com", telefono: "2477 400200", dni: "33444555", licencia_numero: "33444555", licencia_categoria: "B.1", licencia_vencimiento: "2029-08-20", activo: true, notas: null },
-  { nombre: "Martín Sosa", email: null, telefono: "2477 400300", dni: "30999888", licencia_numero: "30999888", licencia_categoria: "D.1", licencia_vencimiento: "2026-11-30", activo: true, notas: "Camarógrafo." },
-  { nombre: "Carla Ruiz", email: "carla.ruiz@ejemplo.com", telefono: null, dni: "35222111", licencia_numero: null, licencia_categoria: null, licencia_vencimiento: null, activo: false, notas: null },
+  { nombre: "Juan Pérez", email: "juan.perez@ejemplo.com", telefono: "2477 400100", dni: "28111222", nacionalidad: "Argentina", fecha_nacimiento: "1980-04-17", licencia_numero: "28111222", licencia_categoria: "D.1", licencia_vencimiento: "2027-01-05", activo: true, notas: "Chofer del turno mañana." },
+  { nombre: "Laura Gómez", email: "laura.gomez@ejemplo.com", telefono: "2477 400200", dni: "33444555", nacionalidad: "Argentina", fecha_nacimiento: "1987-11-02", licencia_numero: "33444555", licencia_categoria: "B.1", licencia_vencimiento: "2029-08-20", activo: true, notas: null },
+  { nombre: "Martín Sosa", email: null, telefono: "2477 400300", dni: "30999888", nacionalidad: "Uruguaya", fecha_nacimiento: "1984-06-25", licencia_numero: "30999888", licencia_categoria: "D.1", licencia_vencimiento: "2026-11-30", activo: true, notas: "Camarógrafo." },
+  { nombre: "Carla Ruiz", email: "carla.ruiz@ejemplo.com", telefono: null, dni: "35222111", nacionalidad: "Argentina", fecha_nacimiento: "1990-09-09", licencia_numero: null, licencia_categoria: null, licencia_vencimiento: null, activo: false, notas: null },
 ].map((e, i) => ({ ...e, id: uuid(9500 + i) }));
 
 type ProductoDemo = FichaProducto & { prefijo: string; ubicacion_id: string };

@@ -474,7 +474,7 @@ export async function listarPerfiles(): Promise<Perfil[]> {
 // ---------------------------------------------------------------------------
 
 const COLUMNAS_EMPLEADO =
-  "id, nombre, email, telefono, dni, licencia_numero, licencia_categoria, licencia_vencimiento, activo, notas";
+  "id, nombre, email, telefono, dni, nacionalidad, fecha_nacimiento, licencia_numero, licencia_categoria, licencia_vencimiento, activo, notas";
 
 /** La tabla todavía no se creó en Supabase (falta correr la migración). */
 export function esTablaFaltante(error: { code?: string } | null): boolean {

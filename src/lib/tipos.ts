@@ -128,6 +128,10 @@ export type Empleado = {
   email: string | null;
   telefono: string | null;
   dni: string | null;
+  /** Como figura en el DNI (ej. "Argentina"). */
+  nacionalidad: string | null;
+  /** "AAAA-MM-DD" */
+  fecha_nacimiento: string | null;
   licencia_numero: string | null;
   licencia_categoria: string | null;
   /** "AAAA-MM-DD" */
