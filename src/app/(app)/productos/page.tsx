@@ -1,69 +1,83 @@
 import type { Metadata } from "next";
-import { Search } from "lucide-react";
+import { Plus } from "lucide-react";
 import { Encabezado } from "@/components/encabezado";
+import { FiltrosInventario } from "@/components/filtros-inventario";
 import { TablaEquipos } from "@/components/tabla-equipos";
-import { Tarjeta, Vacio } from "@/components/ui";
+import { EnlaceBoton, Tarjeta, Vacio } from "@/components/ui";
 import { obtenerUsuario } from "@/lib/auth";
-import { buscarProductos, listarCategorias } from "@/lib/datos";
+import { buscarProductos, listarCategorias, miniaturasDeProductos, resumenUbicaciones } from "@/lib/datos";
 import { filaEquipo } from "@/lib/filas";
 import { compararSku, plural } from "@/lib/formato";
-import type { ProductoConUbicacion } from "@/lib/tipos";
+import { ESTADOS, type EstadoProducto, type FiltrosProductos } from "@/lib/tipos";
 
 export const metadata: Metadata = { title: "Inventario" };
 
 const LIMITE = 150;
 
+const uno = (v: string | string[] | undefined) => String(Array.isArray(v) ? v[0] : (v ?? ""));
+
 export default async function PaginaProductos({ searchParams }: PageProps<"/productos">) {
-  await obtenerUsuario();
-  const { q: crudo } = await searchParams;
+  const usuario = await obtenerUsuario();
+  const sp = await searchParams;
   // Se quitan los caracteres que tienen significado especial en el filtro.
-  const q = String(Array.isArray(crudo) ? crudo[0] : (crudo ?? ""))
+  const q = uno(sp.q)
     .replace(/[,()"\\%*]/g, " ")
     .trim()
     .slice(0, 60);
 
-  const categorias = await listarCategorias();
+  const [categorias, ubicaciones] = await Promise.all([listarCategorias(), resumenUbicaciones()]);
+  const ordenadas = [...categorias].sort((a, b) => a.orden - b.orden || a.prefijo.localeCompare(b.prefijo));
   const cats = new Map(categorias.map((c) => [c.prefijo, c.nombre]));
 
-  let resultados: ProductoConUbicacion[] = [];
-  let total = 0;
-  if (q) {
-    const busqueda = await buscarProductos(q, categorias, LIMITE);
-    resultados = busqueda.resultados.sort((a, b) => compararSku(a.sku, b.sku));
-    total = busqueda.total;
-  }
+  const filtros: FiltrosProductos = {};
+  const categoria = uno(sp.categoria).toUpperCase();
+  if (cats.has(categoria)) filtros.prefijo = categoria;
+  const ubicacion = uno(sp.ubicacion);
+  if (ubicaciones.some((u) => u.id === ubicacion)) filtros.ubicacion = ubicacion;
+  const estado = uno(sp.estado);
+  if (estado in ESTADOS) filtros.estado = estado as EstadoProducto;
+  const filtrando = Boolean(q || filtros.prefijo || filtros.ubicacion || filtros.estado);
+
+  const busqueda = await buscarProductos(q, categorias, LIMITE, filtros);
+  const resultados = busqueda.resultados.sort((a, b) => compararSku(a.sku, b.sku));
+  const miniaturas = await miniaturasDeProductos(resultados.filter((p) => (p.fotos?.[0]?.count ?? 0) > 0).map((p) => p.id));
 
   return (
     <>
-      <Encabezado titulo="Inventario" subtitulo="Buscá por SKU, N° de serie, marca, modelo o categoría" />
+      <Encabezado
+        titulo="Inventario"
+        subtitulo="Buscá por SKU, N° de serie, marca, modelo o categoría"
+        acciones={
+          usuario.rol === "admin" && (
+            <EnlaceBoton href="/productos/nuevo" variante="rojo" icono={Plus}>
+              Nuevo equipo
+            </EnlaceBoton>
+          )
+        }
+      />
 
-      <form role="search" className="relative max-w-2xl">
-        <Search className="pointer-events-none absolute top-1/2 left-5 size-5 -translate-y-1/2 text-zinc-400" aria-hidden />
-        <input
-          name="q"
-          type="search"
-          defaultValue={q}
-          placeholder="CAM-03, cámara, Sony…"
-          autoCapitalize="none"
-          autoCorrect="off"
-          enterKeyHint="search"
-          className="h-14 w-full rounded-full bg-white pr-5 pl-13 text-[17px] ring-1 ring-zinc-200 outline-none placeholder:text-zinc-400 focus:ring-2 focus:ring-zinc-900"
-        />
-      </form>
+      <FiltrosInventario
+        valores={{ q, categoria: filtros.prefijo ?? "", ubicacion: filtros.ubicacion ?? "", estado: filtros.estado ?? "" }}
+        categorias={ordenadas}
+        ubicaciones={ubicaciones}
+      />
 
       <div className="mt-5">
-        {!q && <Vacio>Escribí algo para buscar. El alta, la edición y las fotos de los equipos llegan en la Etapa 2.</Vacio>}
-
-        {q && total === 0 && <Vacio>No se encontró nada para “{q}”.</Vacio>}
-
-        {resultados.length > 0 && (
+        {busqueda.total === 0 ? (
+          <Vacio>{filtrando ? "No hay equipos que coincidan." : "Todavía no hay equipos cargados."}</Vacio>
+        ) : (
           <Tarjeta className="p-4 lg:p-6">
             <p className="mb-1 text-sm text-zinc-500">
-              {total > LIMITE ? `${plural(total, "resultado")}; se muestran los primeros ${LIMITE}.` : plural(total, "resultado")}
+              {busqueda.total > LIMITE
+                ? `${plural(busqueda.total, "equipo")}; se muestran los primeros ${LIMITE}. Usá la búsqueda o los filtros para acotar.`
+                : plural(busqueda.total, "equipo")}
             </p>
             <TablaEquipos
               columnaExtra="Ubicación"
-              filas={resultados.map((p) => filaEquipo(p, cats.get(p.prefijo), p.ubicacion?.codigo ?? "—"))}
+              filas={resultados.map((p) => ({
+                ...filaEquipo(p, cats.get(p.prefijo), p.ubicacion?.codigo ?? "—"),
+                miniatura: miniaturas[p.id] ?? null,
+              }))}
             />
           </Tarjeta>
         )}

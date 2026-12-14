@@ -370,3 +370,11 @@ export function demoFichaProducto(id: string): { producto: FichaProducto; histor
     });
   return { producto: p, historial };
 }
+
+export function demoSkus(): string[] {
+  return productos.map((p) => p.sku);
+}
+
+export function demoCategoriasConUso(): (Categoria & { cantidad: number })[] {
+  return CATEGORIAS.map((c) => ({ ...c, cantidad: productos.filter((p) => p.prefijo === c.prefijo).length }));
+}

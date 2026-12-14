@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChartColumn, ChevronRight, IdCard, LogOut, TrafficCone, Users } from "lucide-react";
+import { ChartColumn, ChevronRight, IdCard, LogOut, Tags, TrafficCone, Users } from "lucide-react";
 import { Encabezado } from "@/components/encabezado";
 import { clasesBoton, IconoEnCaja, Insignia, Tarjeta } from "@/components/ui";
 import { obtenerUsuario } from "@/lib/auth";
@@ -16,6 +16,7 @@ export default async function PaginaAjustes() {
     ? [
         { href: "/empleados", texto: "Empleados", detalle: "Nómina, DNI y licencias de conducir", icono: IdCard },
         { href: "/mas/usuarios", texto: "Usuarios de la app", detalle: "Quién puede ingresar, roles y accesos", icono: Users },
+        { href: "/mas/categorias", texto: "Categorías", detalle: "Nombres y prefijos de los SKU", icono: Tags },
         { href: "/multas", texto: "Multas", detalle: "Fotos de multas y quién manejaba", icono: TrafficCone },
         { href: "/reportes", texto: "Reportes", detalle: "Kilómetros y resúmenes", icono: ChartColumn },
       ]
@@ -55,7 +56,7 @@ export default async function PaginaAjustes() {
             </ul>
           </Tarjeta>
           <p className="mt-2 px-1 text-xs text-zinc-500">
-            Categorías, datos de los móviles y kilómetros cubiertos se agregan en las próximas etapas.
+            Los datos de los móviles y los kilómetros cubiertos se agregan en las próximas etapas.
           </p>
         </section>
       )}

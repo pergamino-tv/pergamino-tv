@@ -4,10 +4,12 @@ import { TAG_DATOS } from "@/lib/cache";
 import {
   demoBuscarProductos,
   demoCategorias,
+  demoCategoriasConUso,
   demoDetalleUbicacion,
   demoEstadisticasPanel,
   demoFichaProducto,
   demoResumenUbicaciones,
+  demoSkus,
   demoStockPorCategoria,
   demoTrasladosRecientes,
   EMPLEADOS_DEMO,
@@ -17,6 +19,7 @@ import { MODO_DEMO } from "@/lib/demo/modo";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { BUCKET_EMPLEADOS, CAMPOS_FOTO } from "@/lib/documentos";
 import { nombreEquipo } from "@/lib/formato";
+import { siguienteSku } from "@/lib/productos";
 import type {
   Categoria,
   Empleado,
@@ -63,6 +66,41 @@ export async function listarCategorias(): Promise<Categoria[]> {
   const { data, error } = await supabase.from("categorias").select("prefijo, nombre, orden");
   if (error) throw new Error(`No se pudieron cargar las categorías: ${error.message}`);
   return (data ?? []) as Categoria[];
+}
+
+/** Categorías con cuántos equipos tiene cada una (para administrarlas). */
+export async function categoriasConUso(): Promise<(Categoria & { cantidad: number })[]> {
+  "use cache: private";
+  cacheLife("app");
+  cacheTag(TAG_DATOS);
+  if (MODO_DEMO) return demoCategoriasConUso();
+  const supabase = await crearClienteServidor();
+  const { data, error } = await supabase.from("categorias").select("prefijo, nombre, orden, productos(count)");
+  if (error) throw new Error(`No se pudieron cargar las categorías: ${error.message}`);
+  return (data ?? []).map(({ productos, ...c }) => ({
+    ...(c as Categoria),
+    cantidad: (productos as { count: number }[] | null)?.[0]?.count ?? 0,
+  }));
+}
+
+/** El SKU que le tocaría al próximo equipo de cada categoría: prefijo → "CAM-11". */
+export async function siguientesSkus(categorias: Categoria[]): Promise<Record<string, string>> {
+  "use cache: private";
+  cacheLife("app");
+  cacheTag(TAG_DATOS);
+  let skus: string[] = [];
+  if (MODO_DEMO) skus = demoSkus();
+  else {
+    const supabase = await crearClienteServidor();
+    // De a 1000 (el máximo que devuelve Supabase por consulta).
+    for (let desde = 0; ; desde += 1000) {
+      const { data, error } = await supabase.from("productos").select("sku").order("sku").range(desde, desde + 999);
+      if (error) throw new Error(`No se pudieron cargar los SKU: ${error.message}`);
+      skus.push(...(data ?? []).map((p) => p.sku));
+      if (!data || data.length < 1000) break;
+    }
+  }
+  return Object.fromEntries(categorias.map((c) => [c.prefijo, siguienteSku(c.prefijo, skus)]));
 }
 
 export async function detalleUbicacion(
@@ -298,7 +336,7 @@ const miniaturaDe = (ruta: string) => ruta.replace(/\.jpg$/, "-min.jpg");
 async function firmar(rutas: string[]): Promise<Map<string, string>> {
   if (rutas.length === 0) return new Map();
   const supabase = await crearClienteServidor();
-  const { data } = await supabase.storage.from(BUCKET_PRODUCTOS).createSignedUrls(rutas, 3600);
+  const { data } = await supabase.storage.from(BUCKET_PRODUCTOS).createSignedUrls(rutas, 7200);
   const mapa = new Map<string, string>();
   for (const d of data ?? []) if (d.path && d.signedUrl) mapa.set(d.path, d.signedUrl);
   return mapa;
@@ -324,6 +362,31 @@ export async function fotosDeProducto(id: string): Promise<FotoProducto[]> {
     url: urls.get(f.ruta) ?? null,
     miniatura: urls.get(miniaturaDe(f.ruta)) ?? urls.get(f.ruta) ?? null,
   }));
+}
+
+/** Las primeras fotos de un equipo, en bytes (para armar el PDF). No se cachea. */
+export async function bajarFotosProducto(
+  id: string,
+  maximo: number,
+): Promise<{ fotos: { jpeg: Uint8Array; deSerie: boolean }[]; omitidas: number }> {
+  if (MODO_DEMO) return { fotos: [], omitidas: 0 };
+  const supabase = await crearClienteServidor();
+  const { data, error } = await supabase
+    .from("producto_fotos")
+    .select("ruta, es_numero_serie")
+    .eq("producto_id", id)
+    .order("orden")
+    .order("created_at");
+  if (error || !data?.length) return { fotos: [], omitidas: 0 };
+  const elegidas = data.slice(0, maximo);
+  const bajadas = await Promise.all(
+    elegidas.map(async (f) => {
+      const { data: archivo } = await supabase.storage.from(BUCKET_PRODUCTOS).download(f.ruta);
+      return archivo ? { jpeg: new Uint8Array(await archivo.arrayBuffer()), deSerie: f.es_numero_serie } : null;
+    }),
+  );
+  const fotos = bajadas.filter((f) => f !== null);
+  return { fotos, omitidas: data.length - fotos.length };
 }
 
 /** Miniatura de la foto principal de cada equipo (los que tienen fotos): id → URL. */
@@ -410,7 +473,7 @@ export async function enlacesFotosEmpleado(rutas: string[]): Promise<Record<stri
   cacheTag(TAG_DATOS);
   if (MODO_DEMO || rutas.length === 0) return {};
   const supabase = await crearClienteServidor();
-  const { data } = await supabase.storage.from(BUCKET_EMPLEADOS).createSignedUrls(rutas, 3600);
+  const { data } = await supabase.storage.from(BUCKET_EMPLEADOS).createSignedUrls(rutas, 7200);
   const enlaces: Record<string, string> = {};
   for (const d of data ?? []) if (d.path && d.signedUrl) enlaces[d.path] = d.signedUrl;
   return enlaces;

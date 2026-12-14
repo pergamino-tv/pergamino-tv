@@ -92,3 +92,11 @@ export function saludo(ahora: number | Date): string {
   const h = Number(horaArgentina.format(new Date(ahora)));
   return h >= 5 && h < 12 ? "Buenos días" : h >= 12 && h < 20 ? "Buenas tardes" : "Buenas noches";
 }
+
+/** "14/12/2026 09:05" (hora de Argentina). */
+export function fechaYHora(iso: string | number | null | undefined): string {
+  if (iso === null || iso === undefined || iso === "") return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return `${fechaLarga.format(d)} ${hora.format(d)}`;
+}

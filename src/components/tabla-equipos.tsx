@@ -18,7 +18,16 @@ export type FilaEquipo = {
   estado: EstadoProducto;
   /** Valor de la columna extra: "A bordo desde" o "Ubicación". */
   extra: string;
+  /** Foto principal (enlace temporal), si tiene. */
+  miniatura?: string | null;
 };
+
+/** La foto principal del equipo o, si no tiene, el ícono de su categoría. */
+function Imagen({ f }: { f: FilaEquipo }) {
+  if (!f.miniatura) return <IconoEnCaja icono={iconoCategoria(f.prefijo)} />;
+  // eslint-disable-next-line @next/next/no-img-element -- enlaces temporales de Supabase
+  return <img src={f.miniatura} alt="" loading="lazy" className="size-10 shrink-0 rounded-xl bg-zinc-100 object-cover" />;
+}
 
 export function InsigniaEstado({ estado }: { estado: EstadoProducto }) {
   if (estado === "operativo") return null;
@@ -102,7 +111,7 @@ export function TablaEquipos({
                 <tr key={f.id} className="border-b border-zinc-100 last:border-0">
                   <td className="py-3 pr-4">
                     <div className="flex items-center gap-3">
-                      <IconoEnCaja icono={iconoCategoria(f.prefijo)} />
+                      <Imagen f={f} />
                       <div className="min-w-0">
                         <p className="font-semibold">{f.nombre}</p>
                         {f.detalle && <p className="text-xs text-zinc-500">{f.detalle}</p>}
@@ -129,7 +138,7 @@ export function TablaEquipos({
             {visibles.map((f) => (
               <li key={f.id}>
                 <Link href={`/productos/${f.id}`} className="flex items-center gap-3 px-1 py-3 active:bg-zinc-50">
-                  <IconoEnCaja icono={iconoCategoria(f.prefijo)} />
+                  <Imagen f={f} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-semibold">{f.nombre}</p>
                     <p className="truncate text-xs text-zinc-500">

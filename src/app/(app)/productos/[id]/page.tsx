@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, FileDown, Pencil } from "lucide-react";
 import { Volver } from "@/components/encabezado";
-import { IconoCategoria } from "@/components/icono-categoria";
+import { GaleriaFotos } from "@/components/fotos-producto";
 import { InsigniaEstado } from "@/components/tabla-equipos";
-import { Insignia, Tarjeta } from "@/components/ui";
+import { clasesBoton, Insignia, Tarjeta } from "@/components/ui";
 import { obtenerUsuario } from "@/lib/auth";
-import { fichaProducto } from "@/lib/datos";
+import { fichaProducto, fotosDeProducto } from "@/lib/datos";
 import { formatearCuando, formatearFecha, nombreEquipo } from "@/lib/formato";
 import { ahora } from "@/lib/reloj";
 
@@ -18,9 +18,10 @@ const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export default async function FichaProducto({ params }: PageProps<"/productos/[id]">) {
   const { id } = await params;
   if (!RE_UUID.test(id)) notFound();
-  await obtenerUsuario();
+  const usuario = await obtenerUsuario();
+  const esAdmin = usuario.rol === "admin";
 
-  const [ficha, momento] = await Promise.all([fichaProducto(id), ahora()]);
+  const [ficha, fotos, momento] = await Promise.all([fichaProducto(id), fotosDeProducto(id), ahora()]);
   if (!ficha) notFound();
   const { producto: p, historial } = ficha;
   const alta = historial.at(-1)?.fecha;
@@ -55,13 +56,7 @@ export default async function FichaProducto({ params }: PageProps<"/productos/[i
         }
       />
 
-      {/* Las fotos llegan en la Etapa 2; por ahora, el lugar reservado. */}
-      <div className="grid aspect-[16/9] place-items-center rounded-3xl bg-zinc-200/80 text-zinc-500 sm:aspect-[2/1]">
-        <div className="flex flex-col items-center gap-2 text-sm">
-          <IconoCategoria prefijo={p.sku.split("-")[0]} className="size-9 text-zinc-400" strokeWidth={1.6} aria-hidden />
-          Sin fotos todavía
-        </div>
-      </div>
+      <GaleriaFotos fotos={fotos} prefijo={p.prefijo} agregar={esAdmin ? `/productos/${p.id}/editar#fotos` : undefined} />
 
       <h1 className="mt-5 text-[28px] leading-tight font-bold tracking-tight lg:text-[32px]">
         {nombreEquipo(p.categoria?.nombre, p.marca, p.modelo)}
@@ -79,6 +74,20 @@ export default async function FichaProducto({ params }: PageProps<"/productos/[i
           </Insignia>
         )}
         <InsigniaEstado estado={p.estado} />
+      </div>
+
+      <div className="mt-4 flex flex-wrap gap-2.5">
+        {esAdmin && (
+          <Link href={`/productos/${p.id}/editar`} className={clasesBoton("negro")}>
+            <Pencil className="size-[18px]" strokeWidth={2.2} aria-hidden />
+            Editar
+          </Link>
+        )}
+        {/* Archivo para descargar: enlace común, sin navegación del cliente. */}
+        <a href={`/api/productos/${p.id}/pdf`} className={clasesBoton("blanco")} download>
+          <FileDown className="size-[18px]" strokeWidth={2.2} aria-hidden />
+          Ficha en PDF
+        </a>
       </div>
 
       <Tarjeta className="mt-4 px-5 lg:px-6">
@@ -122,8 +131,6 @@ export default async function FichaProducto({ params }: PageProps<"/productos/[i
           ))}
         </ol>
       </section>
-
-      <p className="mt-6 text-center text-xs text-zinc-500">Las fotos, la edición y el PDF de la ficha llegan en la Etapa 2; los traslados, en la Etapa 3.</p>
     </div>
   );
 }

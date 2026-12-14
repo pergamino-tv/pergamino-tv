@@ -63,3 +63,10 @@ async function abrirImagen(archivo: File): Promise<ImageBitmap | HTMLImageElemen
     URL.revokeObjectURL(url);
   }
 }
+
+/** Foto de un equipo: la grande y una miniatura de 400 px para las listas. */
+export async function fotoConMiniatura(archivo: File): Promise<{ foto: Blob; miniatura: Blob }> {
+  const foto = await achicarFoto(archivo);
+  const miniatura = await achicarFoto(new File([foto], "foto.jpg", { type: "image/jpeg" }), 400, 0.8);
+  return { foto, miniatura };
+}

@@ -92,8 +92,12 @@ export function Insignia({
 // Tarjetas
 // ---------------------------------------------------------------------------
 
-export function Tarjeta({ className = "", children }: { className?: string; children: React.ReactNode }) {
-  return <section className={`rounded-3xl bg-white ${className}`}>{children}</section>;
+export function Tarjeta({ className = "", id, children }: { className?: string; id?: string; children: React.ReactNode }) {
+  return (
+    <section id={id} className={`rounded-3xl bg-white ${className}`}>
+      {children}
+    </section>
+  );
 }
 
 /** Cuadradito gris con un ícono adentro. */

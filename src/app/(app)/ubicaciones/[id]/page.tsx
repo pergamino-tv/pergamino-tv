@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Plus } from "lucide-react";
 import { Encabezado } from "@/components/encabezado";
 import { TablaTraslados } from "@/components/lista-traslados";
 import { TablaEquipos } from "@/components/tabla-equipos";
 import { describirUltimoMovimiento } from "@/components/tarjeta-ubicacion";
-import { Insignia, Tarjeta, TarjetaDato } from "@/components/ui";
+import { EnlaceBoton, Insignia, Tarjeta, TarjetaDato } from "@/components/ui";
 import { obtenerUsuario } from "@/lib/auth";
-import { detalleUbicacion, trasladosRecientes } from "@/lib/datos";
+import { detalleUbicacion, miniaturasDeProductos, trasladosRecientes } from "@/lib/datos";
 import { filaEquipo } from "@/lib/filas";
 import { compararSku, formatearDia, formatearFecha } from "@/lib/formato";
 import { ahora } from "@/lib/reloj";
@@ -43,7 +44,7 @@ export default async function PaginaUbicacion({ params, searchParams }: PageProp
   if (!RE_UUID.test(id)) notFound();
   const { vista: vistaCruda } = await searchParams;
   const vista = vistaCruda === "traslados" ? "traslados" : "inventario";
-  await obtenerUsuario();
+  const usuario = await obtenerUsuario();
 
   // Todo junto: cada consulta es un viaje a la base.
   const [detalle, traslados, momento] = await Promise.all([
@@ -61,6 +62,7 @@ export default async function PaginaUbicacion({ params, searchParams }: PageProp
       (cats.get(a.prefijo)?.orden ?? 999) - (cats.get(b.prefijo)?.orden ?? 999) || compararSku(a.sku, b.sku),
   );
   const conSerie = productos.filter((p) => p.numero_serie).length;
+  const miniaturas = vista === "inventario" ? await miniaturasDeProductos(productos.map((p) => p.id)) : {};
 
   return (
     <>
@@ -68,6 +70,13 @@ export default async function PaginaUbicacion({ params, searchParams }: PageProp
         titulo={u.codigo}
         volver={{ href: esOficina ? "/" : "/moviles", texto: esOficina ? "Panel" : "Móviles" }}
         subtitulo={esOficina ? "Stock de backup" : undefined}
+        acciones={
+          usuario.rol === "admin" && (
+            <EnlaceBoton href={`/productos/nuevo?ubicacion=${u.id}`} variante="blanco" icono={Plus}>
+              Agregar equipo
+            </EnlaceBoton>
+          )
+        }
         junto={
           <>
             {u.patente && (
@@ -102,7 +111,10 @@ export default async function PaginaUbicacion({ params, searchParams }: PageProp
             cabecera={<Pestanas id={id} vista={vista} />}
             columnaExtra={esOficina ? "En la oficina desde" : "A bordo desde"}
             vacio={`No hay equipos en ${esOficina ? "la oficina" : "este móvil"}.`}
-            filas={productos.map((p) => filaEquipo(p, cats.get(p.prefijo)?.nombre, formatearFecha(p.desde)))}
+            filas={productos.map((p) => ({
+              ...filaEquipo(p, cats.get(p.prefijo)?.nombre, formatearFecha(p.desde)),
+              miniatura: miniaturas[p.id] ?? null,
+            }))}
           />
         ) : (
           <>
