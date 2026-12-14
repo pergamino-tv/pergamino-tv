@@ -8,7 +8,7 @@ import { FiltrosPlanillas } from "@/components/planillas/filtros-planillas";
 import { TablaPlanillas } from "@/components/planillas/tabla-planillas";
 import { EnlaceBoton, Tarjeta, TarjetaDato, Vacio } from "@/components/ui";
 import { obtenerUsuario } from "@/lib/auth";
-import { buscarPlanillas, listarVehiculos } from "@/lib/datos";
+import { buscarPlanillas, listarVehiculos, nombresEmpleados, numerosDeMochila } from "@/lib/datos";
 import { hoyISO } from "@/lib/formato";
 import { normalizarMochila } from "@/lib/planillas";
 import { ahora } from "@/lib/reloj";
@@ -26,7 +26,7 @@ const miles = (n: number) => n.toLocaleString("es-AR");
 export default async function PaginaPlanillas({ searchParams }: PageProps<"/planillas">) {
   await obtenerUsuario();
   const sp = await searchParams;
-  const [{ vehiculos }, ms] = await Promise.all([listarVehiculos(), ahora()]);
+  const [{ vehiculos }, ms, empleados, mochilas] = await Promise.all([listarVehiculos(), ahora(), nombresEmpleados(), numerosDeMochila()]);
   const hoy = hoyISO(ms);
 
   const filtros: Filtros = {};
@@ -104,6 +104,8 @@ export default async function PaginaPlanillas({ searchParams }: PageProps<"/plan
             valores={valores}
             fijos={calendario ? { vista: "calendario", mes } : {}}
             ubicaciones={vehiculos}
+            camarografos={empleados.map((e) => e.nombre)}
+            mochilas={mochilas}
             conFechas={!calendario}
           />
 

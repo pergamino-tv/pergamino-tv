@@ -25,7 +25,7 @@ import { crearClienteServidor } from "@/lib/supabase/server";
 import { BUCKET_EMPLEADOS, CAMPOS_FOTO } from "@/lib/documentos";
 import { nombreEquipo } from "@/lib/formato";
 import type { ContextoImportacion, ProductoExistente } from "@/lib/importacion/tabla";
-import { KM_CUBIERTOS_POR_DEFECTO, TIPOS_BLOQUE, ultimoKm } from "@/lib/planillas";
+import { KM_CUBIERTOS_POR_DEFECTO, normalizarMochila, normalizarNombre, TIPOS_BLOQUE, ultimoKm } from "@/lib/planillas";
 import { siguienteSku } from "@/lib/productos";
 import type {
   BloquePlanilla,
@@ -646,6 +646,28 @@ export async function kmCubiertos(): Promise<number> {
   return Number.isFinite(n) && n >= 0 ? n : KM_CUBIERTOS_POR_DEFECTO;
 }
 
+/**
+ * Números de mochila para el filtro de planillas: las mochilas del inventario
+ * (MOCH-01 → "1") y cualquier otro número que figure en una planilla.
+ */
+export async function numerosDeMochila(): Promise<string[]> {
+  "use cache: private";
+  cacheLife("app");
+  cacheTag(TAG_DATOS);
+  if (MODO_DEMO) return Array.from({ length: 10 }, (_, i) => String(i + 1));
+  const supabase = await crearClienteServidor();
+  const [{ data: mochilas }, { data: usadas }] = await Promise.all([
+    supabase.from("productos").select("sku").eq("prefijo", "MOCH"),
+    supabase.from("planillas").select("movil_planilla").not("movil_planilla", "is", null).limit(5000),
+  ]);
+  const numeros = new Set<string>();
+  for (const texto of [...(mochilas ?? []).map((m) => m.sku), ...(usadas ?? []).map((p) => p.movil_planilla)]) {
+    const n = normalizarMochila(texto);
+    if (n) numeros.add(n);
+  }
+  return [...numeros].sort((a, b) => Number(a) - Number(b));
+}
+
 /** Id y nombre de los empleados activos (los ve cualquier usuario, para elegir camarógrafos). */
 export async function nombresEmpleados(): Promise<NombreEmpleado[]> {
   "use cache: private";
@@ -675,10 +697,13 @@ export async function buscarPlanillas(
 
   let ids: string[] | null = null;
   if (filtros.camarografo) {
+    // Por el nombre escrito o por el empleado vinculado (si el filtro es el nombre de uno de la lista).
+    const buscado = normalizarNombre(filtros.camarografo);
+    const empleado = (await nombresEmpleados()).find((e) => normalizarNombre(e.nombre) === buscado);
     const { data, error } = await supabase
       .from("planilla_bloques")
       .select("planilla_id")
-      .ilike("camarografo", `%${filtros.camarografo}%`)
+      .or([`camarografo.ilike.%${filtros.camarografo.replace(/[%,()]/g, "")}%`, ...(empleado ? [`empleado_id.eq.${empleado.id}`] : [])].join(","))
       .limit(3000);
     if (esTablaFaltante(error)) return { planillas: [], faltaTabla: true };
     if (error) throw new Error(`No se pudieron cargar las planillas: ${error.message}`);

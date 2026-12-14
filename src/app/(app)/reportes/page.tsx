@@ -8,7 +8,7 @@ import { GraficoKm, LeyendaKm, TablaMoviles } from "@/components/reportes/grafic
 import { ResumenIA } from "@/components/reportes/resumen-ia";
 import { clasesBoton, EnlaceBoton, Tarjeta, TarjetaDato, TituloSeccion } from "@/components/ui";
 import { requerirAdmin } from "@/lib/auth";
-import { buscarPlanillas, kmCubiertos, listarVehiculos } from "@/lib/datos";
+import { buscarPlanillas, kmCubiertos, listarVehiculos, nombresEmpleados, numerosDeMochila } from "@/lib/datos";
 import { formatearPesos, hoyISO } from "@/lib/formato";
 import { NOMBRE_BLOQUE } from "@/lib/planillas";
 import {
@@ -32,7 +32,14 @@ const VIAJES_EN_PANTALLA = 60;
 
 export default async function PaginaReportes({ searchParams }: PageProps<"/reportes">) {
   await requerirAdmin();
-  const [sp, ms, { vehiculos }, cubiertos] = await Promise.all([searchParams, ahora(), listarVehiculos(), kmCubiertos()]);
+  const [sp, ms, { vehiculos }, cubiertos, empleados, mochilas] = await Promise.all([
+    searchParams,
+    ahora(),
+    listarVehiculos(),
+    kmCubiertos(),
+    nombresEmpleados(),
+    numerosDeMochila(),
+  ]);
   const hoy = hoyISO(ms);
   const c = leerConsultaReporte(sp, hoy);
   if (c.filtros.ubicacion && !vehiculos.some((v) => v.id === c.filtros.ubicacion)) delete c.filtros.ubicacion;
@@ -119,6 +126,8 @@ export default async function PaginaReportes({ searchParams }: PageProps<"/repor
             }}
             fijos={{ periodo: c.periodo }}
             ubicaciones={vehiculos}
+            camarografos={empleados.map((e) => e.nombre)}
+            mochilas={mochilas}
             conFechas={c.periodo === "rango"}
           />
 

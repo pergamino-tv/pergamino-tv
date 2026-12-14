@@ -4,7 +4,6 @@ import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, LoaderCircle, X } from "lucide-react";
 import { CampoFecha } from "@/components/campo-fecha";
-import { normalizarMochila } from "@/lib/planillas";
 
 export type ValoresFiltroPlanillas = {
   ubicacion: string;
@@ -16,27 +15,29 @@ export type ValoresFiltroPlanillas = {
   hasta: string;
 };
 
-/** La mochila queda solo como número ("04" → "4"); el resto, sin espacios de más. */
-const limpiarCampo = (campo: string, valor: string) => (campo === "mochila" ? (normalizarMochila(valor) ?? "") : valor.trim());
-
 const claseControl =
   "h-11 min-w-0 rounded-full bg-white px-4 text-[15px] ring-1 ring-zinc-200 outline-none focus:ring-2 focus:ring-zinc-900";
 
 /**
  * Filtros de planillas (historial y reportes): cambian la URL. `fijos` son
- * parámetros que se conservan (vista, mes, período…).
+ * parámetros que se conservan (vista, mes, período…). Camarógrafo y mochila
+ * se eligen de una lista (`camarografos`: nombres; `mochilas`: números).
  */
 export function FiltrosPlanillas({
   ruta,
   valores,
   fijos = {},
   ubicaciones,
+  camarografos,
+  mochilas,
   conFechas = true,
 }: {
   ruta: string;
   valores: ValoresFiltroPlanillas;
   fijos?: Record<string, string>;
   ubicaciones: { id: string; codigo: string; patente: string | null }[];
+  camarografos: string[];
+  mochilas: string[];
   conFechas?: boolean;
 }) {
   const router = useRouter();
@@ -49,29 +50,52 @@ export function FiltrosPlanillas({
     iniciar(() => router.push(consulta ? `${ruta}?${consulta}` : ruta));
   }
 
-  const texto = (campo: "patente" | "camarografo" | "cliente" | "mochila", placeholder: string, ancho: string, numerico = false) => (
+  const texto = (campo: "patente" | "cliente", placeholder: string, ancho: string) => (
     <form
       className={ancho}
       onSubmit={(ev) => {
         ev.preventDefault();
-        ir({ [campo]: limpiarCampo(campo, String(new FormData(ev.currentTarget).get(campo) ?? "")) });
+        ir({ [campo]: String(new FormData(ev.currentTarget).get(campo) ?? "").trim() });
       }}
     >
       <input
         key={valores[campo]}
         name={campo}
         type="search"
-        inputMode={numerico ? "numeric" : undefined}
         defaultValue={valores[campo]}
         placeholder={placeholder}
         aria-label={placeholder}
         autoCorrect="off"
         enterKeyHint="search"
-        onBlur={(e) => limpiarCampo(campo, e.target.value) !== valores[campo] && ir({ [campo]: limpiarCampo(campo, e.target.value) })}
+        onBlur={(e) => e.target.value.trim() !== valores[campo] && ir({ [campo]: e.target.value.trim() })}
         className={`${claseControl} w-full`}
       />
     </form>
   );
+
+  /** Lista desplegable; si la URL trae un valor que no está en la lista, se suma para que se vea. */
+  const desplegable = (campo: "camarografo" | "mochila", todas: string, opciones: { valor: string; texto: string }[], ancho = "") => {
+    const actual = valores[campo];
+    const lista = actual && !opciones.some((o) => o.valor === actual) ? [{ valor: actual, texto: campo === "mochila" ? `Mochila ${actual}` : actual }, ...opciones] : opciones;
+    return (
+      <span className={`relative inline-flex ${ancho}`}>
+        <select
+          aria-label={todas}
+          value={actual}
+          onChange={(e) => ir({ [campo]: e.target.value })}
+          className={`${claseControl} w-full appearance-none pr-10 ${actual ? "" : "text-zinc-500"}`}
+        >
+          <option value="">{todas}</option>
+          {lista.map((o) => (
+            <option key={o.valor} value={o.valor}>
+              {o.texto}
+            </option>
+          ))}
+        </select>
+        <ChevronDown className="pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2 text-zinc-500" aria-hidden />
+      </span>
+    );
+  };
 
   const hayFiltros = Object.values(valores).some(Boolean);
 
@@ -95,9 +119,18 @@ export function FiltrosPlanillas({
         <ChevronDown className="pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2 text-zinc-500" aria-hidden />
       </span>
       {texto("patente", "Patente", "w-28")}
-      {texto("camarografo", "Camarógrafo", "w-40")}
+      {desplegable(
+        "camarografo",
+        "Todos los camarógrafos",
+        camarografos.map((n) => ({ valor: n, texto: n })),
+        "max-w-64",
+      )}
       {texto("cliente", "Cliente", "w-36")}
-      {texto("mochila", "Mochila", "w-28", true)}
+      {desplegable(
+        "mochila",
+        "Todas las mochilas",
+        mochilas.map((n) => ({ valor: n, texto: `Mochila ${n}` })),
+      )}
       {conFechas && (
         <>
           <div className="flex items-center gap-2 text-sm text-zinc-500">
