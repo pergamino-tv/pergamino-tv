@@ -2,6 +2,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
+import { MODELO_LECTURA } from "@/lib/ia/modelo";
 import { fechaDePlanilla, normalizarHora } from "@/lib/planillas";
 
 /** Lo que se pudo leer de una multa. `dudosos` son los campos a revisar. */
@@ -118,7 +119,7 @@ export async function leerMulta(archivos: ArchivoMulta[], hoy: string): Promise<
   try {
     const cliente = new Anthropic();
     const respuesta = await cliente.beta.messages.parse({
-      model: "claude-opus-5-5",
+      model: MODELO_LECTURA,
       max_tokens: 16000,
       // Si el modelo declina por error, otro modelo retoma el pedido.
       betas: ["server-side-fallback-2026-07-01"],

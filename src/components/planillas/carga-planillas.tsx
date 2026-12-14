@@ -58,11 +58,13 @@ async function pedirLectura(ruta: string): Promise<{ lectura: LecturaPlanilla | 
 export function CargaPlanillas({
   moviles,
   empleados,
+  puedeCrearEmpleados,
   cubiertos,
   hoy,
 }: {
   moviles: MovilElegible[];
   empleados: NombreEmpleado[];
+  puedeCrearEmpleados: boolean;
   cubiertos: number;
   hoy: string;
 }) {
@@ -160,6 +162,7 @@ export function CargaPlanillas({
           aviso={item.aviso}
           moviles={moviles}
           empleados={empleados}
+          puedeCrearEmpleados={puedeCrearEmpleados}
           cubiertos={cubiertos}
           hoy={hoy}
           fotos={[item.vista]}

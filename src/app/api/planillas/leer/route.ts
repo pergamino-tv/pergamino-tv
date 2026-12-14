@@ -6,7 +6,7 @@ import { lecturaDemo, leerPlanilla, type LecturaPlanilla } from "@/lib/ia/leer-p
 import { RE_FOTO_PLANILLA } from "@/lib/planillas";
 import { crearClienteServidor } from "@/lib/supabase/server";
 
-// Leer una planilla a mano lleva entre 10 y 60 segundos.
+// Leer una planilla lleva unos 5 segundos (más si hay que reintentar con otro modelo).
 export const maxDuration = 120;
 
 export type RespuestaLectura = { lectura: LecturaPlanilla } | { aviso: string };
@@ -40,12 +40,17 @@ export async function POST(pedido: Request): Promise<Response> {
     fotos.push(new Uint8Array(await data.arrayBuffer()));
   }
 
-  // Las patentes de los móviles ayudan a leer la patente escrita a mano (es lo que identifica al móvil).
-  const { data: vehiculos } = await supabase.from("ubicaciones").select("patente, dominio").neq("tipo", "deposito");
+  // Las patentes de los móviles ayudan a leer la patente escrita a mano (es lo que identifica al móvil),
+  // y los nombres de los empleados, a reconocer a los camarógrafos y al chofer.
+  const [{ data: vehiculos }, { data: personal }] = await Promise.all([
+    supabase.from("ubicaciones").select("patente, dominio").neq("tipo", "deposito"),
+    supabase.rpc("nombres_empleados"),
+  ]);
   const patentes = (vehiculos ?? [])
     .map((v) => [v.dominio, v.patente].filter(Boolean).join(" / "))
     .filter(Boolean);
-  const r = await leerPlanilla(fotos, hoy, patentes);
+  const empleados = ((personal ?? []) as { nombre: string }[]).map((e) => e.nombre);
+  const r = await leerPlanilla(fotos, hoy, patentes, empleados);
   if (r.ok) return Response.json({ lectura: r.lectura } satisfies RespuestaLectura);
   const avisos: Record<typeof r.motivo, string> = {
     sin_clave: "La lectura automática no está configurada (falta la clave de Claude). Completá los datos a mano.",

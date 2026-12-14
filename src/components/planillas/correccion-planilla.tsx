@@ -24,6 +24,7 @@ export function CorreccionPlanilla({
       inicial={formDesdePlanilla(planilla)}
       moviles={moviles}
       empleados={empleados}
+      puedeCrearEmpleados
       cubiertos={planilla.km_cubiertos}
       hoy={hoy}
       fotos={fotos}

@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { AlertTriangle, CheckCircle2, CircleAlert, Sparkles, UserCheck, UserX } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CircleAlert, Sparkles } from "lucide-react";
 import { contextoPlanilla, guardarPlanilla } from "@/app/(app)/planillas/acciones";
 import { CampoFecha, CampoHora } from "@/components/campo-fecha";
+import { SelectorEmpleado, type ValorEmpleado } from "@/components/planillas/selector-empleado";
 import { VisorFoto } from "@/components/planillas/visor-foto";
 import { clasesBoton, claseCampo, claseEtiqueta, Tarjeta } from "@/components/ui";
 import type { LecturaPlanilla } from "@/lib/ia/leer-planilla";
@@ -40,6 +41,8 @@ type BloqueForm = {
   km_fin: string;
   destinos: string;
   camarografo: string;
+  /** Empleado de la lista ("" = solo el nombre escrito, sin vincular). */
+  empleado_id: string;
 };
 
 export type FormPlanilla = {
@@ -65,6 +68,7 @@ const bloqueVacio = (): BloqueForm => ({
   km_fin: "",
   destinos: "",
   camarografo: "",
+  empleado_id: "",
 });
 
 const miles = (n: number) => n.toLocaleString("es-AR");
@@ -96,9 +100,13 @@ export function formDesdeLectura(
       dudosos: [],
     };
   }
+  const dudosos = [...lectura.dudosos];
   for (const tipo of TIPOS_BLOQUE) {
     const b = lectura.bloques[tipo];
     if (!b) continue;
+    // La IA devuelve el nombre completo de la lista si reconoce al empleado.
+    const empleado = buscarEmpleado(b.camarografo, empleados);
+    if (b.camarografo && !empleado) dudosos.push(`${tipo}.camarografo`);
     bloques[tipo] = {
       usado: true,
       hora_entrada: b.hora_entrada ?? "",
@@ -106,12 +114,12 @@ export function formDesdeLectura(
       km_inicio: b.km_inicio != null ? String(b.km_inicio) : "",
       km_fin: b.km_fin != null ? String(b.km_fin) : "",
       destinos: b.destinos.join("\n"),
-      camarografo: b.camarografo ?? "",
+      camarografo: empleado?.nombre ?? b.camarografo ?? "",
+      empleado_id: empleado?.id ?? "",
     };
   }
   // El móvil sale SIEMPRE de la patente (no del número de móvil escrito al lado).
   const { movil, seguro } = buscarMovilSeguro(lectura.patente, moviles);
-  const dudosos = [...lectura.dudosos];
   if (!movil || !seguro || dudosos.includes("patente")) dudosos.push("ubicacion_id");
   if (lectura.chofer && !buscarEmpleado(lectura.chofer, empleados)) dudosos.push("chofer");
   return {
@@ -143,6 +151,7 @@ export function formDesdePlanilla(p: Planilla): FormPlanilla {
       km_fin: b.km_fin != null ? String(b.km_fin) : "",
       destinos: b.destinos.join("\n"),
       camarografo: b.camarografo ?? "",
+      empleado_id: b.empleado_id ?? "",
     };
   }
   return {
@@ -161,7 +170,7 @@ export function formDesdePlanilla(p: Planilla): FormPlanilla {
 
 const texto = (v: string) => (v.trim() ? v.trim() : null);
 
-function aEntrada(f: FormPlanilla, empleados: NombreEmpleado[]): PlanillaEntrada {
+function aEntrada(f: FormPlanilla): PlanillaEntrada {
   const tarifa = f.tarifa_km.trim() ? Number(f.tarifa_km.replace(",", ".")) : null;
   return {
     ubicacion_id: f.ubicacion_id || null,
@@ -186,7 +195,7 @@ function aEntrada(f: FormPlanilla, empleados: NombreEmpleado[]): PlanillaEntrada
           .map((d) => d.trim())
           .filter(Boolean),
         camarografo: texto(b.camarografo),
-        empleado_id: buscarEmpleado(b.camarografo, empleados)?.id ?? null,
+        empleado_id: b.camarografo.trim() && b.empleado_id ? b.empleado_id : null,
       };
     }),
   };
@@ -203,6 +212,7 @@ export function FormularioPlanilla({
   aviso,
   moviles,
   empleados,
+  puedeCrearEmpleados = false,
   cubiertos,
   hoy,
   fotos,
@@ -219,6 +229,8 @@ export function FormularioPlanilla({
   aviso?: string | null;
   moviles: MovilElegible[];
   empleados: NombreEmpleado[];
+  /** Si puede dar de alta un empleado que no está en la lista (administradores). */
+  puedeCrearEmpleados?: boolean;
   cubiertos: number;
   hoy: string;
   /** URLs para ver las fotos. */
@@ -241,6 +253,18 @@ export function FormularioPlanilla({
   const [error, setError] = useState<string | null>(null);
   const [pendiente, iniciar] = useTransition();
   const dudosos = useMemo(() => new Set(dudososIniciales), [dudososIniciales]);
+  // Empleados creados desde acá: se ven enseguida, antes de que se recargue la lista.
+  const [nuevos, setNuevos] = useState<NombreEmpleado[]>([]);
+  const lista = useMemo(
+    () =>
+      [...empleados, ...nuevos.filter((n) => !empleados.some((e) => e.id === n.id))].sort((a, b) =>
+        a.nombre.localeCompare(b.nombre, "es"),
+      ),
+    [empleados, nuevos],
+  );
+  const sumarEmpleado = (e: NombreEmpleado) => setNuevos((v) => [...v, e]);
+  // El chofer que leyó la IA (si no es de la lista, se muestra para elegirlo o crearlo).
+  const [choferEscrito, setChoferEscrito] = useState(lectura?.chofer ?? "");
 
   // Km de la planilla anterior y si ya hay otra ese día.
   useEffect(() => {
@@ -254,7 +278,7 @@ export function FormularioPlanilla({
     };
   }, [f.ubicacion_id, f.fecha, id]);
 
-  const entrada = aEntrada(f, empleados);
+  const entrada = aEntrada(f);
   const escritos: ContextoRevision["escritos"] = {};
   if (lectura) {
     for (const t of TIPOS_BLOQUE) {
@@ -284,6 +308,15 @@ export function FormularioPlanilla({
   function cambiarBloque(tipo: TipoBloque, campo: keyof BloqueForm, valor: string | boolean) {
     setF((v) => ({ ...v, bloques: { ...v.bloques, [tipo]: { ...v.bloques[tipo], [campo]: valor } } }));
     setTocados((t) => new Set(t).add(`${tipo}.${campo}`));
+  }
+  function elegirCamarografo(tipo: TipoBloque, { empleadoId, texto }: ValorEmpleado) {
+    setF((v) => ({ ...v, bloques: { ...v.bloques, [tipo]: { ...v.bloques[tipo], camarografo: texto, empleado_id: empleadoId } } }));
+    setTocados((t) => new Set(t).add(`${tipo}.camarografo`));
+  }
+  function elegirChofer({ empleadoId, texto }: ValorEmpleado) {
+    setF((v) => ({ ...v, chofer_id: empleadoId }));
+    setChoferEscrito(texto);
+    setTocados((t) => new Set(t).add("chofer"));
   }
 
   /** Clase del campo: rojo si tiene un error, amarillo si hay que mirarlo. */
@@ -403,15 +436,18 @@ export function FormularioPlanilla({
               <label htmlFor="pl-chofer" className={claseEtiqueta}>
                 Chofer <span className="font-normal text-zinc-400">(opcional)</span>
               </label>
-              <select id="pl-chofer" value={f.chofer_id} onChange={(e) => cambiar("chofer_id", e.target.value)} className={clase("chofer")}>
-                <option value="">Sin dato</option>
-                {empleados.map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.nombre}
-                  </option>
-                ))}
-              </select>
-              {lectura?.chofer && !f.chofer_id && <p className="mt-1.5 text-xs text-zinc-500">En la planilla: {lectura.chofer}</p>}
+              <SelectorEmpleado
+                id="pl-chofer"
+                empleados={lista}
+                valor={{ empleadoId: f.chofer_id, texto: f.chofer_id ? "" : choferEscrito }}
+                escrito={lectura?.chofer}
+                onChange={elegirChofer}
+                puedeCrear={puedeCrearEmpleados}
+                alCrear={sumarEmpleado}
+                className={clase("chofer")}
+                placeholder="Sin dato"
+                sinVincular={false}
+              />
             </div>
           </div>
 
@@ -437,16 +473,10 @@ export function FormularioPlanilla({
         </Tarjeta>
 
         {/* Turnos */}
-        <datalist id="pl-empleados">
-          {empleados.map((e) => (
-            <option key={e.id} value={e.nombre} />
-          ))}
-        </datalist>
         {TIPOS_BLOQUE.map((tipo) => {
           const b = f.bloques[tipo];
           const calc = km.bloques.find((x) => x.tipo === tipo);
           const escrito = escritos[tipo];
-          const empleado = buscarEmpleado(b.camarografo, empleados);
           const duracion = minutosEntre(normalizarHora(b.hora_entrada), normalizarHora(b.hora_salida));
           return (
             <Tarjeta key={tipo} className="p-4 lg:p-5">
@@ -514,13 +544,17 @@ export function FormularioPlanilla({
                     <label htmlFor={`${tipo}-cam`} className={claseEtiqueta}>
                       Camarógrafo
                     </label>
-                    <input id={`${tipo}-cam`} list="pl-empleados" autoComplete="off" value={b.camarografo} onChange={(e) => cambiarBloque(tipo, "camarografo", e.target.value)} className={clase(`${tipo}.camarografo`)} maxLength={120} />
-                    {b.camarografo.trim() && (
-                      <p className={`mt-1.5 flex items-center gap-1.5 text-xs ${empleado ? "text-emerald-700" : "text-zinc-500"}`}>
-                        {empleado ? <UserCheck className="size-3.5" aria-hidden /> : <UserX className="size-3.5" aria-hidden />}
-                        {empleado ? `Empleado: ${empleado.nombre}` : "No coincide con ningún empleado cargado (se guarda el nombre igual)."}
-                      </p>
-                    )}
+                    <SelectorEmpleado
+                      id={`${tipo}-cam`}
+                      empleados={lista}
+                      valor={{ empleadoId: b.empleado_id, texto: b.camarografo }}
+                      escrito={lectura?.bloques[tipo]?.camarografo}
+                      onChange={(v) => elegirCamarografo(tipo, v)}
+                      puedeCrear={puedeCrearEmpleados}
+                      alCrear={sumarEmpleado}
+                      className={clase(`${tipo}.camarografo`)}
+                      placeholder="Elegí el camarógrafo…"
+                    />
                   </div>
                   <div className="col-span-2">
                     <label htmlFor={`${tipo}-dest`} className={claseEtiqueta}>

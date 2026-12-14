@@ -4,6 +4,7 @@ import {
   buscarEmpleado,
   buscarMovil,
   buscarMovilSeguro,
+  filtrarEmpleados,
   calcularKm,
   fechaDePlanilla,
   minutosEntre,
@@ -94,6 +95,25 @@ test("buscarEmpleado y buscarMovil", () => {
   assert.equal(buscarMovil("AA123BB", moviles), null);
 });
 
+test("filtrarEmpleados: buscador rápido sin tildes ni mayúsculas", () => {
+  const empleados = [
+    { id: "0", nombre: "Omar López" },
+    { id: "1", nombre: "Alejandro Pablo Romero" },
+    { id: "2", nombre: "Guillermo Rolando Gómez" },
+    { id: "3", nombre: "Valentin Ignacio Correa" },
+    { id: "4", nombre: "Mario Ceferino Polese" },
+    { id: "5", nombre: "Mario Fernando Vidal" },
+  ];
+  const ids = (b: string) => filtrarEmpleados(b, empleados).map((e) => e.id);
+  assert.deepEqual(ids(""), ["0", "1", "2", "3", "4", "5"]);
+  assert.deepEqual(ids("gomez"), ["2"]);
+  assert.deepEqual(ids("GÓMEZ guille"), ["2"]);
+  assert.deepEqual(ids("vale co"), ["3"]);
+  assert.deepEqual(ids("mario"), ["4", "5"]);
+  assert.deepEqual(ids("mar"), ["4", "5", "0"]); // primero los que empiezan con "mar", después "Omar"
+  assert.deepEqual(ids("ezequiel"), []);
+});
+
 test("buscarMovilSeguro: por la patente, aunque esté escrita a medias o con letras que parecen números", () => {
   const moviles = [
     { id: "auto01", patente: "419", dominio: null },
@@ -114,6 +134,14 @@ test("buscarMovilSeguro: por la patente, aunque esté escrita a medias o con let
   assert.deepEqual(buscarMovilSeguro("AG 419", conDominio), { movil: conDominio[0], seguro: true });
   assert.deepEqual(buscarMovilSeguro("A6 419", conDominio), { movil: conDominio[0], seguro: false });
   assert.deepEqual(buscarMovilSeguro("", moviles), { movil: null, seguro: false });
+  // Las planillas reales de los autos con patente corta de letras: "350 PE", "350-PG".
+  assert.deepEqual(buscarMovilSeguro("350 PE", moviles), { movil: moviles[3], seguro: false });
+  assert.deepEqual(buscarMovilSeguro("350-PG", moviles), { movil: moviles[2], seguro: false });
+  assert.deepEqual(buscarMovilSeguro("350 P6", moviles), { movil: moviles[2], seguro: false });
+  assert.deepEqual(buscarMovilSeguro("350", moviles), { movil: null, seguro: false });
+  // Con el dominio completo, el final del dominio también es seguro.
+  const conDominioPE = [...moviles.slice(0, 3), { id: "auto07", patente: "PE", dominio: "AF 350 PE" }];
+  assert.deepEqual(buscarMovilSeguro("350 PE", conDominioPE), { movil: conDominioPE[3], seguro: true });
 });
 
 test("revisarPlanilla: errores, diferencias con lo escrito y continuidad", () => {

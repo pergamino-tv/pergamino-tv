@@ -2,12 +2,13 @@
 
 import { redirect } from "next/navigation";
 import { datosCambiaron } from "@/lib/cache";
-import { requerirAdmin } from "@/lib/auth";
+import { obtenerUsuario, requerirAdmin } from "@/lib/auth";
 import { esTablaFaltante } from "@/lib/datos";
 import { MODO_DEMO } from "@/lib/demo/modo";
 import { BUCKET_EMPLEADOS, CAMPOS_FOTO, type FotosEmpleado } from "@/lib/documentos";
 import { validarEmpleado } from "@/lib/empleados";
 import { crearClienteServidor } from "@/lib/supabase/server";
+import type { NombreEmpleado } from "@/lib/tipos";
 
 export type EstadoEmpleado = { error?: string; ok?: string };
 
@@ -83,6 +84,24 @@ export async function guardarEmpleado(_previo: EstadoEmpleado, formData: FormDat
   if (error) return { error: explicar(error) };
   datosCambiaron();
   redirect("/empleados?creado=1");
+}
+
+/**
+ * Alta rápida con solo el nombre, desde la carga de planillas (un camarógrafo
+ * que no estaba en la lista). El resto de los datos se completa en Empleados.
+ */
+export async function crearEmpleadoRapido(nombre: string): Promise<{ empleado: NombreEmpleado } | { error: string }> {
+  // Sin redirigir: quien carga planillas no pierde lo que está haciendo.
+  if ((await obtenerUsuario()).rol !== "admin") return { error: "Solo un administrador puede crear empleados." };
+  const limpio = String(nombre ?? "").replace(/\s+/g, " ").trim();
+  if (limpio.length < 2 || limpio.length > 120 || !/\p{L}/u.test(limpio)) return { error: "Poné el nombre del empleado." };
+  if (MODO_DEMO) return { error: "En el modo demo no se guarda nada." };
+
+  const supabase = await crearClienteServidor();
+  const { data, error } = await supabase.from("empleados").insert({ nombre: limpio }).select("id, nombre").single();
+  if (error || !data) return { error: error ? explicar(error) : "No se pudo guardar. Probá de nuevo en un momento." };
+  datosCambiaron();
+  return { empleado: { id: data.id, nombre: data.nombre } };
 }
 
 export async function eliminarEmpleado(_previo: EstadoEmpleado, formData: FormData): Promise<EstadoEmpleado> {

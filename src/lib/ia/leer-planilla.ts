@@ -2,6 +2,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
+import { MODELO_LECTURA } from "@/lib/ia/modelo";
 import {
   fechaDePlanilla,
   normalizarHora,
@@ -60,7 +61,7 @@ const Bloque = z.object({
   km_total_escrito: kilometros("Lo escrito en KM TOT, tal cual (no lo calcules)."),
   km_exceso_escrito: kilometros("Lo escrito en KM EXC 60, tal cual (no lo calcules)."),
   destinos: z.array(z.string()).describe("Cada destino o dirección por separado, en el orden escrito."),
-  camarografo: vacioSiNo('Nombre del camarógrafo del bloque (la línea "CÁMARA:"), como está escrito.'),
+  camarografo: vacioSiNo('Camarógrafo del bloque (la línea "CÁMARA:"): el nombre completo de la lista de empleados si es claramente uno de ellos; si no, como está escrito.'),
   dudosos: z
     .array(z.enum(CAMPOS_BLOQUE))
     .describe("Los campos de este bloque que no se leen sin duda (un dígito o una letra dudosa, tachones, letra muy difícil)."),
@@ -79,7 +80,7 @@ const Respuesta = z.object({
   patente: vacioSiNo('Patente del vehículo tal como está escrita (ej. "419", "AG 419", "PG"). Es el dato que identifica al móvil.'),
   numero_movil: vacioSiNo("Número dentro del círculo, al lado de la patente (no identifica al móvil)."),
   cliente: vacioSiNo('Lo escrito en "Servicio para".'),
-  chofer: vacioSiNo("Nombre del chofer, solo si la planilla tiene un lugar para el chofer y está completo."),
+  chofer: vacioSiNo("Chofer, solo si la planilla tiene un lugar para el chofer y está completo: el nombre completo de la lista de empleados si es claramente uno de ellos; si no, como está escrito."),
   bloques: z.array(Bloque).describe("Siempre los tres bloques, en orden: lapegue, camara1, camara2."),
   observaciones: vacioSiNo("Lo escrito en Observaciones."),
   dudosos: z
@@ -101,7 +102,7 @@ Reglas:
 - KM TOT y KM EXC devolvelos como están escritos, aunque la cuenta no dé: el sistema los compara con su propio cálculo.
 - Horas en formato 24 h "HH:MM": "6" o "6 hs" es "06:00"; "21" es "21:00".
 - Destinos: separalos (suelen ir separados por "/", comas o renglones) y escribí cada uno legible, con mayúscula inicial ("Sucre 5200", "Costanera Norte").
-- Nombres de personas con mayúscula inicial ("Valentín Correa").
+- Nombres de personas (camarógrafos y chofer): si lo escrito es claramente uno de los empleados de la lista (aunque esté solo el nombre o solo el apellido, en otro orden o con faltas), devolvé su nombre completo tal como figura en la lista. Si no se parece a ninguno, copialo como está escrito, con mayúscula inicial ("Ezequiel"). Si puede ser más de uno (por ejemplo, "Mario" y hay dos Mario), copialo como está escrito y marcalo como dudoso.
 - Dudosos: poné en la lista "dudosos" (la general o la del bloque) cada campo que no se lea sin ninguna duda: un dígito de un kilómetro que puede ser otro, un número corregido o escrito encima, una letra dudosa de un nombre. La persona que revisa va a mirar esos campos. Un dato dudoso marcado como dudoso es mucho mejor que uno equivocado que parece seguro.`;
 
 const MAX_TEXTO = 200;
@@ -171,7 +172,12 @@ function convertir(r: z.infer<typeof Respuesta>, hoy: string): LecturaPlanilla {
  * Pide a Claude que lea la foto (o las fotos) de una planilla. `hoy` =
  * "AAAA-MM-DD" en Argentina, para completar el año de la fecha.
  */
-export async function leerPlanilla(fotos: Uint8Array[], hoy: string, patentes: string[] = []): Promise<ResultadoLectura> {
+export async function leerPlanilla(
+  fotos: Uint8Array[],
+  hoy: string,
+  patentes: string[] = [],
+  empleados: string[] = [],
+): Promise<ResultadoLectura> {
   if (!process.env.ANTHROPIC_API_KEY) return { ok: false, motivo: "sin_clave" };
 
   const contenido: Anthropic.Beta.Messages.BetaContentBlockParam[] = [];
@@ -182,20 +188,23 @@ export async function leerPlanilla(fotos: Uint8Array[], hoy: string, patentes: s
       source: { type: "base64", media_type: "image/jpeg", data: Buffer.from(jpeg).toString("base64") },
     });
   });
-  const referencia = patentes.length
-    ? `Patentes de los móviles de la empresa, como referencia: ${patentes.join(", ")}. Copiá la patente tal como está escrita aunque no coincida con ninguna; si se parece a una pero no estás seguro, marcala como dudosa.\n\n`
-    : "";
-  contenido.push({ type: "text", text: `${referencia}Leé la planilla y devolvé los datos.` });
+  const referencia = [
+    patentes.length
+      ? `Patentes de los móviles de la empresa, como referencia: ${patentes.join(", ")}. Copiá la patente tal como está escrita aunque no coincida con ninguna; si se parece a una pero no estás seguro, marcala como dudosa.`
+      : "",
+    empleados.length ? `Empleados de la empresa (camarógrafos y choferes): ${empleados.join("; ")}.` : "",
+  ].filter(Boolean);
+  contenido.push({ type: "text", text: [...referencia, "Leé la planilla y devolvé los datos."].join("\n\n") });
 
   try {
     const cliente = new Anthropic();
     const respuesta = await cliente.beta.messages.parse({
-      model: "claude-opus-5-5",
+      model: MODELO_LECTURA,
       max_tokens: 16000,
       // Si el modelo declina por error, otro modelo retoma el pedido.
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
-      // Letra a mano: razonamiento medio para leer bien los números.
+      // Letra a mano: esfuerzo medio (con bajo, más errores en los kilómetros y casi igual de rápido).
       output_config: { effort: "medium", format: betaZodOutputFormat(Respuesta) },
       system: INSTRUCCIONES,
       messages: [{ role: "user", content: contenido }],

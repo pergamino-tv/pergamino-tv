@@ -195,6 +195,32 @@ export function buscarEmpleado<T extends { id: string; nombre: string }>(escrito
   return exactos.length === 1 ? exactos[0] : null;
 }
 
+/**
+ * Empleados que coinciden con lo que se escribe en el buscador: cada palabra
+ * tiene que estar en el nombre, sin importar tildes ni mayúsculas ("vale co"
+ * encuentra a Valentín Correa). Primero los que tienen palabras que empiezan
+ * igual; el resto queda en el orden de la lista.
+ */
+export function filtrarEmpleados<T extends { nombre: string }>(busqueda: string, empleados: T[]): T[] {
+  const palabras = normalizarNombre(busqueda).split(" ").filter(Boolean);
+  if (palabras.length === 0) return empleados;
+  const puntaje = (e: T) => {
+    const suyas = normalizarNombre(e.nombre).split(" ");
+    let total = 0;
+    for (const p of palabras) {
+      if (suyas.some((s) => s.startsWith(p))) total += 2;
+      else if (suyas.some((s) => s.includes(p))) total += 1;
+      else return -1;
+    }
+    return total;
+  };
+  return empleados
+    .map((e) => ({ e, p: puntaje(e) }))
+    .filter((x) => x.p >= 0)
+    .sort((a, b) => b.p - a.p)
+    .map((x) => x.e);
+}
+
 // Letras y números que se confunden en la letra a mano (AG 419 escrito "A6 419").
 const PARECIDOS: Record<string, string> = { "0": "O", "1": "I", "2": "Z", "5": "S", "6": "G", "8": "B" };
 const limpiarPatente = (s: string) => s.replace(/[\s.-]/g, "").toUpperCase();
@@ -221,8 +247,11 @@ export function buscarMovilSeguro<T extends { patente: string | null; dominio?: 
   const iguales = moviles.filter((m) => opciones(m).some((o) => o === buscada || sinCeros(o) === sinCeros(buscada)));
   if (iguales.length) return { movil: unico(iguales), seguro: iguales.length === 1 };
 
-  // 2. Letras y números del dominio completo, aunque falte el final ("AG 419" en "AG 419 XX").
-  const enDominio = moviles.filter((m) => opciones(m).some((o) => o.length >= 6 && buscada.length >= 5 && o.startsWith(buscada)));
+  // 2. Letras y números del dominio completo, aunque falte el principio o el final
+  //    ("AG 419" en "AG 419 XX", "350 PE" en "AB 350 PE").
+  const enDominio = moviles.filter((m) =>
+    opciones(m).some((o) => o.length >= 6 && buscada.length >= 5 && (o.startsWith(buscada) || o.endsWith(buscada))),
+  );
   if (enDominio.length) return { movil: unico(enDominio), seguro: enDominio.length === 1 };
 
   // 3. Parte del dominio o igual por parecido ("P6" = "PG", "A6 419" en "AG 419 XX").
@@ -243,6 +272,14 @@ export function buscarMovilSeguro<T extends { patente: string | null; dominio?: 
     });
     if (porNumero.length) return { movil: unico(porNumero), seguro: false };
   }
+
+  // 5. Solo las letras del final: la patente corta de algunos autos son las
+  //    letras del dominio nuevo (AB 350 PE → PE; "350 P6" → PG).
+  const porLetras = moviles.filter((m) => {
+    const corta = m.patente ? limpiarPatente(m.patente) : "";
+    return /^[A-Z]{2,3}$/.test(corta) && /\d/.test(buscada) && parecida(buscada).endsWith(corta);
+  });
+  if (porLetras.length) return { movil: unico(porLetras), seguro: false };
   return { movil: null, seguro: false };
 }
 

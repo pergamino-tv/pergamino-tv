@@ -10,7 +10,7 @@ import { ahora } from "@/lib/reloj";
 export const metadata: Metadata = { title: "Cargar planillas" };
 
 export default async function PaginaNuevaPlanilla() {
-  await obtenerUsuario();
+  const usuario = await obtenerUsuario();
   const [{ vehiculos }, empleados, cubiertos, prueba, ms] = await Promise.all([
     listarVehiculos(),
     nombresEmpleados(),
@@ -32,6 +32,7 @@ export default async function PaginaNuevaPlanilla() {
         <CargaPlanillas
           moviles={vehiculos.map(({ id, codigo, patente, dominio }) => ({ id, codigo, patente, dominio }))}
           empleados={empleados}
+          puedeCrearEmpleados={usuario.rol === "admin"}
           cubiertos={cubiertos}
           hoy={hoyISO(ms)}
         />
