@@ -129,6 +129,7 @@ export function TarjetaDato({
   href,
   destacada = false,
   extra,
+  animacion,
 }: {
   valor: React.ReactNode;
   etiqueta: React.ReactNode;
@@ -137,6 +138,8 @@ export function TarjetaDato({
   destacada?: boolean;
   /** Pastillita al lado del número (ej. "+3"). */
   extra?: React.ReactNode;
+  /** Orden de entrada (1, 2, 3…) para la animación del panel. Ver vidrio.css. */
+  animacion?: number;
 }) {
   const conCabecera = Boolean(icono || href);
   const contenido = (
@@ -173,11 +176,13 @@ export function TarjetaDato({
       : "bg-white"
   }`;
   return href ? (
-    <Link href={href} className={clases}>
+    <Link href={href} className={clases} data-dato={animacion}>
       {contenido}
     </Link>
   ) : (
-    <div className={clases}>{contenido}</div>
+    <div className={clases} data-dato={animacion}>
+      {contenido}
+    </div>
   );
 }
 
