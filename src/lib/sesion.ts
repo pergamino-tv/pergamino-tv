@@ -35,13 +35,23 @@ function segundosHasta(vence: number, ahora: number) {
   return Math.max(0, Math.floor((vence - ahora) / 1000));
 }
 
+/**
+ * ¿La conexión es https? Según el encabezado x-forwarded-proto (en Vercel
+ * siempre lo es). Las cookies "secure" solo viajan por https: si la app se abre
+ * por http (la IP de la compu desde el celular, en la red de la oficina),
+ * Safari las descarta y la sesión se corta en el primer toque.
+ */
+export function conexionSegura(proto: string | null | undefined): boolean {
+  return proto?.split(",")[0].trim() === "https" || process.env.VERCEL === "1";
+}
+
 /** Opciones de la cookie que guarda el modo. */
-export function opcionesCookieModo(modo: ModoSesion, ahora = Date.now()): CookieOptions {
+export function opcionesCookieModo(modo: ModoSesion, seguro: boolean, ahora = Date.now()): CookieOptions {
   return {
     path: "/",
     sameSite: "lax",
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    secure: seguro,
     ...(modo.recordar ? { maxAge: segundosHasta(modo.vence, ahora) } : {}),
   };
 }

@@ -1,8 +1,8 @@
 "use server";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { COOKIE_MODO, crearModo, opcionesCookieModo, serializarModo } from "@/lib/sesion";
+import { conexionSegura, COOKIE_MODO, crearModo, opcionesCookieModo, serializarModo } from "@/lib/sesion";
 import { crearClienteServidor } from "@/lib/supabase/server";
 
 export type EstadoIngreso = { error: string | null; email?: string; recordar?: boolean };
@@ -25,6 +25,7 @@ export async function ingresar(_previo: EstadoIngreso, formData: FormData): Prom
           : "No se pudo ingresar. Probá de nuevo en un momento.";
     return { error: mensaje, email, recordar };
   }
-  (await cookies()).set(COOKIE_MODO, serializarModo(modo), opcionesCookieModo(modo));
+  const seguro = conexionSegura((await headers()).get("x-forwarded-proto"));
+  (await cookies()).set(COOKIE_MODO, serializarModo(modo), opcionesCookieModo(modo, seguro));
   redirect("/");
 }

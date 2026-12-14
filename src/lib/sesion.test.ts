@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   ajustarOpcionesSupabase,
+  conexionSegura,
   crearModo,
   leerModo,
+  opcionesCookieModo,
   serializarModo,
   sesionVencida,
 } from "./sesion";
@@ -47,4 +49,14 @@ test("la sesión vence a los 60 días del ingreso, aunque se toque la cookie", (
   assert.equal(sesionVencida(trucho, claimsDesde(ingreso), ingreso + 61 * DIA), true);
   // Sin cookie de modo: se pide ingresar de nuevo.
   assert.equal(sesionVencida(null, claimsDesde(ingreso), ingreso + DIA), true);
+});
+
+test("la cookie del modo es secure solo por https (por http, desde el celular en la red local, Safari la descartaría)", () => {
+  assert.equal(conexionSegura("https"), true);
+  assert.equal(conexionSegura("https,http"), true);
+  assert.equal(conexionSegura("http"), process.env.VERCEL === "1");
+  assert.equal(conexionSegura(null), process.env.VERCEL === "1");
+  const modo = crearModo(true, 0);
+  assert.equal(opcionesCookieModo(modo, false, 0).secure, false);
+  assert.equal(opcionesCookieModo(modo, true, 0).secure, true);
 });
