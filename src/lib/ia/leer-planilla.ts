@@ -40,28 +40,30 @@ export type ResultadoLectura =
   | { ok: true; lectura: LecturaPlanilla }
   | { ok: false; motivo: "no_es_planilla" | "ilegible" | "sin_clave" | "error"; detalle?: string };
 
-const Confianza = z
-  .enum(["alta", "media", "baja"])
-  .describe("alta = se lee sin dudas; media = se lee pero algún carácter es dudoso; baja = casi ilegible o adivinado.");
+// El esquema va sin campos opcionales ni `null` (cada uno suma una rama a la
+// gramática que arma la API, y con muchos la rechaza por "too large"): lo que
+// no está escrito vuelve como "" o 0, y la confianza va en listas `dudosos`.
+const CAMPOS_BLOQUE = ["hora_entrada", "hora_salida", "km_inicio", "km_fin", "destinos", "camarografo"] as const;
+const CAMPOS_GENERALES = ["fecha", "patente", "numero_movil", "cliente", "chofer", "observaciones"] as const;
 
-const texto = (descripcion: string) =>
-  z.object({ valor: z.string().nullable(), confianza: Confianza }).describe(descripcion);
-const entero = (descripcion: string) =>
-  z.object({ valor: z.number().int().nullable(), confianza: Confianza }).describe(descripcion);
+const vacioSiNo = (descripcion: string) => z.string().describe(`${descripcion} "" si no está escrito.`);
+const kilometros = (descripcion: string) =>
+  z.string().describe(`${descripcion} Solo dígitos, sin puntos (139.497 → "139497"); "" si no está escrito.`);
 
 const Bloque = z.object({
   tipo: z.enum(["lapegue", "camara1", "camara2"]).describe("LAPEGUE, CÁMARA 1 o CÁMARA 2."),
   tiene_datos: z.boolean().describe("false si el bloque está vacío (sin horarios ni kilómetros escritos)."),
-  hora_entrada: texto('Hora de entrada como "HH:MM" (24 h).'),
-  hora_salida: texto('Hora de salida como "HH:MM" (24 h).'),
-  km_inicio: entero("KM INICIO: lectura del cuentakilómetros, entero sin puntos (139.497 → 139497)."),
-  km_fin: entero("KM FIN: lectura del cuentakilómetros, entero sin puntos."),
-  km_total_escrito: entero("Lo que está escrito en KM TOT, tal cual (no lo calcules)."),
-  km_exceso_escrito: entero("Lo que está escrito en KM EXC 60, tal cual (no lo calcules)."),
-  destinos: z
-    .object({ valor: z.array(z.string()), confianza: Confianza })
-    .describe("Cada destino o dirección por separado, en el orden escrito."),
-  camarografo: texto("Nombre del camarógrafo de ese bloque, como está escrito."),
+  hora_entrada: vacioSiNo('Hora de entrada como "HH:MM" (24 h).'),
+  hora_salida: vacioSiNo('Hora de salida como "HH:MM" (24 h).'),
+  km_inicio: kilometros("KM INICIO: lectura del cuentakilómetros."),
+  km_fin: kilometros("KM FIN: lectura del cuentakilómetros."),
+  km_total_escrito: kilometros("Lo escrito en KM TOT, tal cual (no lo calcules)."),
+  km_exceso_escrito: kilometros("Lo escrito en KM EXC 60, tal cual (no lo calcules)."),
+  destinos: z.array(z.string()).describe("Cada destino o dirección por separado, en el orden escrito."),
+  camarografo: vacioSiNo('Nombre del camarógrafo del bloque (la línea "CÁMARA:"), como está escrito.'),
+  dudosos: z
+    .array(z.enum(CAMPOS_BLOQUE))
+    .describe("Los campos de este bloque que no se leen sin duda (un dígito o una letra dudosa, tachones, letra muy difícil)."),
 });
 
 const Respuesta = z.object({
@@ -69,18 +71,20 @@ const Respuesta = z.object({
   legible: z.boolean().describe("false si está tan borrosa, cortada o movida que no se pueden leer los datos principales."),
   fecha: z
     .object({
-      dia: z.number().int().nullable(),
-      mes: z.number().int().nullable(),
-      anio: z.number().int().nullable().describe("Solo si está escrito; si no, null."),
-      confianza: Confianza,
+      dia: z.number().int().describe("0 si no está escrito."),
+      mes: z.number().int().describe("0 si no está escrito."),
+      anio: z.number().int().describe("Solo si está escrito; si no, 0."),
     })
     .describe("Fecha de la planilla (suele estar como 2/12, sin año)."),
-  patente: texto('Patente del vehículo tal como está escrita (ej. "008").'),
-  numero_movil: texto("Número de móvil (suele estar dentro de un círculo)."),
-  cliente: texto('Lo escrito en "Servicio para".'),
-  chofer: texto("Nombre del chofer, solo si la planilla tiene un lugar para el chofer y está completo."),
+  patente: vacioSiNo('Patente del vehículo tal como está escrita (ej. "008").'),
+  numero_movil: vacioSiNo("Número de móvil (suele estar dentro de un círculo)."),
+  cliente: vacioSiNo('Lo escrito en "Servicio para".'),
+  chofer: vacioSiNo("Nombre del chofer, solo si la planilla tiene un lugar para el chofer y está completo."),
   bloques: z.array(Bloque).describe("Siempre los tres bloques, en orden: lapegue, camara1, camara2."),
-  observaciones: texto("Lo escrito en Observaciones."),
+  observaciones: vacioSiNo("Lo escrito en Observaciones."),
+  dudosos: z
+    .array(z.enum(CAMPOS_GENERALES))
+    .describe("Los datos generales que no se leen sin duda."),
 });
 
 const INSTRUCCIONES = `Leés fotos de planillas de kilómetros en papel de una productora de TV de Pergamino, Argentina. Cada móvil (vehículo) entrega una planilla por día. Los datos se cargan en un sistema interno y una persona los revisa antes de guardarlos.
@@ -91,13 +95,13 @@ Cómo es la planilla:
 - Al final: Observaciones.
 
 Reglas:
-- Copiá solo lo que está escrito. No inventes ni completes datos que no están. Si un bloque está vacío, marcalo con tiene_datos=false y dejá sus campos en null.
+- Copiá solo lo que está escrito. No inventes ni completes datos que no están: lo que no está escrito va como "" (o 0 en la fecha). Si un bloque está vacío, marcalo con tiene_datos=false y dejá sus campos vacíos.
 - Los kilómetros son lecturas del cuentakilómetros con punto de miles: "139.497" es 139497. Devolvé enteros sin puntos.
 - KM TOT y KM EXC devolvelos como están escritos, aunque la cuenta no dé: el sistema los compara con su propio cálculo.
 - Horas en formato 24 h "HH:MM": "6" o "6 hs" es "06:00"; "21" es "21:00".
 - Destinos: separalos (suelen ir separados por "/", comas o renglones) y escribí cada uno legible, con mayúscula inicial ("Sucre 5200", "Costanera Norte").
 - Nombres de personas con mayúscula inicial ("Valentín Correa").
-- Confianza: usá "alta" solo si el dato se lee sin ninguna duda. Si dudás de un dígito de un kilómetro o de una letra de un nombre, poné "media" o "baja": la persona que revisa va a mirar esos campos. Un dato dudoso marcado como dudoso es mucho mejor que uno equivocado marcado como seguro.`;
+- Dudosos: poné en la lista "dudosos" (la general o la del bloque) cada campo que no se lea sin ninguna duda: un dígito de un kilómetro que puede ser otro, un número corregido o escrito encima, una letra dudosa de un nombre. La persona que revisa va a mirar esos campos. Un dato dudoso marcado como dudoso es mucho mejor que uno equivocado que parece seguro.`;
 
 const MAX_TEXTO = 200;
 
@@ -108,31 +112,34 @@ const limpiarTexto = (v: string | null | undefined, max = MAX_TEXTO) => {
 
 function convertir(r: z.infer<typeof Respuesta>, hoy: string): LecturaPlanilla {
   const dudosos: string[] = [];
-  const marcar = (campo: string, c: string, tieneValor = true) => {
-    if (c !== "alta" && tieneValor) dudosos.push(campo);
+  const general = {
+    patente: limpiarTexto(r.patente, 20),
+    numero_movil: limpiarTexto(r.numero_movil, 20),
+    cliente: limpiarTexto(r.cliente),
+    chofer: limpiarTexto(r.chofer, 120),
+    observaciones: limpiarTexto(r.observaciones, 2000),
   };
 
-  const fecha = fechaDePlanilla(r.fecha.dia, r.fecha.mes, r.fecha.anio, hoy);
-  if (r.fecha.confianza !== "alta" || !fecha) dudosos.push("fecha");
-  marcar("patente", r.patente.confianza, r.patente.valor != null);
-  marcar("numero_movil", r.numero_movil.confianza, r.numero_movil.valor != null);
-  marcar("cliente", r.cliente.confianza, r.cliente.valor != null);
-  marcar("chofer", r.chofer.confianza, r.chofer.valor != null);
-  marcar("observaciones", r.observaciones.confianza, r.observaciones.valor != null);
+  const fecha = fechaDePlanilla(r.fecha.dia || null, r.fecha.mes || null, r.fecha.anio || null, hoy);
+  if (!fecha) dudosos.push("fecha");
+  for (const campo of r.dudosos) {
+    // Un campo vacío no se marca: no hay nada que revisar.
+    if (campo === "fecha" || general[campo] != null) dudosos.push(campo);
+  }
 
   const bloques = { lapegue: null, camara1: null, camara2: null } as Record<TipoBloque, BloqueLeido | null>;
   for (const tipo of TIPOS_BLOQUE) {
     const b = r.bloques.find((x) => x.tipo === tipo);
     if (!b) continue;
     const leido: BloqueLeido = {
-      hora_entrada: normalizarHora(b.hora_entrada.valor),
-      hora_salida: normalizarHora(b.hora_salida.valor),
-      km_inicio: normalizarKm(b.km_inicio.valor),
-      km_fin: normalizarKm(b.km_fin.valor),
-      km_total_escrito: normalizarKm(b.km_total_escrito.valor),
-      km_exceso_escrito: normalizarKm(b.km_exceso_escrito.valor),
-      destinos: b.destinos.valor.map((d) => limpiarTexto(d)).filter((d): d is string => Boolean(d)).slice(0, 30),
-      camarografo: limpiarTexto(b.camarografo.valor, 120),
+      hora_entrada: normalizarHora(b.hora_entrada),
+      hora_salida: normalizarHora(b.hora_salida),
+      km_inicio: normalizarKm(b.km_inicio),
+      km_fin: normalizarKm(b.km_fin),
+      km_total_escrito: normalizarKm(b.km_total_escrito),
+      km_exceso_escrito: normalizarKm(b.km_exceso_escrito),
+      destinos: b.destinos.map((d) => limpiarTexto(d)).filter((d): d is string => Boolean(d)).slice(0, 30),
+      camarografo: limpiarTexto(b.camarografo, 120),
     };
     const vacio =
       !b.tiene_datos &&
@@ -144,33 +151,19 @@ function convertir(r: z.infer<typeof Respuesta>, hoy: string): LecturaPlanilla {
       leido.camarografo == null;
     if (vacio) continue;
     bloques[tipo] = leido;
-    const campos = [
-      ["hora_entrada", b.hora_entrada],
-      ["hora_salida", b.hora_salida],
-      ["km_inicio", b.km_inicio],
-      ["km_fin", b.km_fin],
-      ["destinos", b.destinos],
-      ["camarografo", b.camarografo],
-    ] as const;
-    for (const [campo, dato] of campos) {
-      const tieneValor = Array.isArray(dato.valor) ? dato.valor.length > 0 : dato.valor != null;
-      marcar(`${tipo}.${campo}`, dato.confianza, tieneValor);
+    for (const campo of b.dudosos) {
+      const valor = leido[campo];
+      const tieneValor = Array.isArray(valor) ? valor.length > 0 : valor != null;
+      if (tieneValor) dudosos.push(`${tipo}.${campo}`);
     }
     // Un valor que estaba escrito pero no se pudo interpretar también va a revisión.
-    if (b.hora_entrada.valor && !leido.hora_entrada) dudosos.push(`${tipo}.hora_entrada`);
-    if (b.hora_salida.valor && !leido.hora_salida) dudosos.push(`${tipo}.hora_salida`);
+    if (b.hora_entrada.trim() && !leido.hora_entrada) dudosos.push(`${tipo}.hora_entrada`);
+    if (b.hora_salida.trim() && !leido.hora_salida) dudosos.push(`${tipo}.hora_salida`);
+    if (b.km_inicio.trim() && leido.km_inicio == null) dudosos.push(`${tipo}.km_inicio`);
+    if (b.km_fin.trim() && leido.km_fin == null) dudosos.push(`${tipo}.km_fin`);
   }
 
-  return {
-    fecha,
-    patente: limpiarTexto(r.patente.valor, 20),
-    numero_movil: limpiarTexto(r.numero_movil.valor, 20),
-    cliente: limpiarTexto(r.cliente.valor),
-    chofer: limpiarTexto(r.chofer.valor, 120),
-    observaciones: limpiarTexto(r.observaciones.valor, 2000),
-    bloques,
-    dudosos: [...new Set(dudosos)],
-  };
+  return { fecha, ...general, bloques, dudosos: [...new Set(dudosos)] };
 }
 
 /**
