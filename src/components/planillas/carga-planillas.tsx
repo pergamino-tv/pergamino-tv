@@ -12,6 +12,7 @@ import type { LecturaPlanilla } from "@/lib/ia/leer-planilla";
 import { ACEPTA_FOTOS, achicarFoto } from "@/lib/imagen-cliente";
 import { buscarMovil, calcularKm, fechaCorta, TIPOS_BLOQUE } from "@/lib/planillas";
 import type { NombreEmpleado } from "@/lib/tipos";
+import { idAlAzar } from "@/lib/id";
 
 type Estado = "preparando" | "subiendo" | "leyendo" | "lista" | "error" | "guardada";
 
@@ -115,7 +116,7 @@ export function CargaPlanillas({
     const nuevos: Item[] = [...archivos].map((archivo) => {
       const vista = URL.createObjectURL(archivo);
       vistas.current.push(vista);
-      return { clave: crypto.randomUUID(), nombre: archivo.name, vista, archivo, estado: "preparando" };
+      return { clave: idAlAzar(), nombre: archivo.name, vista, archivo, estado: "preparando" };
     });
     setItems((lista) => [...lista, ...nuevos]);
     nuevos.forEach(procesar);

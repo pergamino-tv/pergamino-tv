@@ -13,6 +13,7 @@ import {
 import { IconoCategoria } from "@/components/icono-categoria";
 import { ACEPTA_FOTOS, fotoConMiniatura } from "@/lib/imagen-cliente";
 import type { FotoProducto } from "@/lib/tipos";
+import { idAlAzar } from "@/lib/id";
 
 /* eslint-disable @next/next/no-img-element -- fotos privadas con enlaces temporales de Supabase */
 
@@ -80,7 +81,7 @@ async function preparar(
     let lista: FotoLista;
     try {
       const { foto, miniatura } = await fotoConMiniatura(archivo);
-      lista = { clave: crypto.randomUUID(), foto, miniatura, vista: URL.createObjectURL(miniatura), serie: false };
+      lista = { clave: idAlAzar(), foto, miniatura, vista: URL.createObjectURL(miniatura), serie: false };
     } catch (e) {
       alFallar(e instanceof Error ? e.message : "No se pudo abrir una de las fotos.");
       continue;

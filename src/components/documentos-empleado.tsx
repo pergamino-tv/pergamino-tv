@@ -14,6 +14,7 @@ import {
 } from "@/lib/documentos";
 import type { DatosDocumento } from "@/lib/ia/leer-documento";
 import { ACEPTA_FOTOS, achicarFoto } from "@/lib/imagen-cliente";
+import { idAlAzar } from "@/lib/id";
 
 type Foto = {
   ruta: string | null;
@@ -99,7 +100,7 @@ export function DocumentosEmpleado({
       vistaLocal = URL.createObjectURL(jpeg);
       cambiar(campo, { vista: vistaLocal });
 
-      carpeta.current ??= crypto.randomUUID();
+      carpeta.current ??= idAlAzar();
       const datos = new FormData();
       datos.set("tipo", tipo);
       datos.set("lado", lado);
