@@ -526,11 +526,14 @@ export async function enlacesFotosEmpleado(rutas: string[]): Promise<Record<stri
 // ---------------------------------------------------------------------------
 
 /** Trae todas las filas de una consulta de a 1000 (el máximo de Supabase). */
-async function todas<T>(pedir: (desde: number, hasta: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>) {
+async function todas<T>(
+  pedir: (desde: number, hasta: number) => PromiseLike<{ data: T[] | null; error: { message: string; code?: string } | null }>,
+) {
   const filas: T[] = [];
   for (let desde = 0; ; desde += 1000) {
     const { data, error } = await pedir(desde, desde + 999);
-    if (error) throw new Error(error.message);
+    // Se conserva el código (ej. tabla faltante) para quien llama.
+    if (error) throw Object.assign(new Error(error.message), { code: error.code });
     filas.push(...(data ?? []));
     if (!data || data.length < 1000) return filas;
   }
