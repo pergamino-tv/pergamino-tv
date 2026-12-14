@@ -1,0 +1,44 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-inter);
+  --font-mono: var(--font-geist-mono);
+}
+
+/* Colores de Pergamino TV */
+@theme {
+  --color-fondo: #f1f1f3;
+  --color-marca-50: #fdeeee;
+  --color-marca-100: #fbdcdc;
+  --color-marca-500: #e5262e;
+  --color-marca-600: #d4121b;
+  --color-marca-700: #b30e16;
+}
+
+:root {
+  color-scheme: light;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Los inputs con letra menor a 16px hacen que el iPhone haga zoom al tocarlos. */
+input,
+select,
+textarea {
+  font-size: 16px;
+}
+
+/* Espacio para la barra inferior (celular) y el indicador de inicio del iPhone. */
+.pb-nav {
+  padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+}
+@media (min-width: 48rem) {
+  .pb-nav {
+    padding-bottom: 3rem;
+  }
+}
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}

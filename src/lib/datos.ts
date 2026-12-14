@@ -1,0 +1,417 @@
+import "server-only";
+import { cacheLife, cacheTag } from "next/cache";
+import { TAG_DATOS } from "@/lib/cache";
+import {
+  demoBuscarProductos,
+  demoCategorias,
+  demoDetalleUbicacion,
+  demoEstadisticasPanel,
+  demoFichaProducto,
+  demoResumenUbicaciones,
+  demoStockPorCategoria,
+  demoTrasladosRecientes,
+  EMPLEADOS_DEMO,
+  PERFILES_DEMO,
+} from "@/lib/demo/datos";
+import { MODO_DEMO } from "@/lib/demo/modo";
+import { crearClienteServidor } from "@/lib/supabase/server";
+import { BUCKET_EMPLEADOS, CAMPOS_FOTO } from "@/lib/documentos";
+import { nombreEquipo } from "@/lib/formato";
+import type {
+  Categoria,
+  Empleado,
+  EstadisticasPanel,
+  FichaProducto,
+  FiltrosProductos,
+  FotoProducto,
+  MovimientoFicha,
+  Perfil,
+  ProductoConUbicacion,
+  ProductoEnUbicacion,
+  ProductoLista,
+  StockCategoria,
+  Traslado,
+  UbicacionResumen,
+} from "@/lib/tipos";
+
+const MS_DIA = 86_400_000;
+
+/**
+ * Lecturas de la base. Cada pantalla pide los datos acá (en modo demo salen
+ * de datos de ejemplo). Todas van en una caché privada de la sesión: así las
+ * secciones se precargan con su contenido y abren sin esperar al servidor.
+ * Las acciones que cambian datos llaman a `datosCambiaron()` (src/lib/cache.ts).
+ */
+
+export async function resumenUbicaciones(): Promise<UbicacionResumen[]> {
+  "use cache: private";
+  cacheLife("app");
+  cacheTag(TAG_DATOS);
+  if (MODO_DEMO) return demoResumenUbicaciones();
+  const supabase = await crearClienteServidor();
+  const { data, error } = await supabase.from("v_ubicaciones_resumen").select("*").eq("activo", true).order("orden");
+  if (error) throw new Error(`No se pudieron cargar los móviles: ${error.message}`);
+  return (data ?? []) as UbicacionResumen[];
+}
+
+export async function listarCategorias(): Promise<Categoria[]> {
+  "use cache: private";
+  cacheLife("app");
+  cacheTag(TAG_DATOS);
+  if (MODO_DEMO) return demoCategorias();
+  const supabase = await crearClienteServidor();
+  const { data, error } = await supabase.from("categorias").select("prefijo, nombre, orden");
+  if (error) throw new Error(`No se pudieron cargar las categorías: ${error.message}`);
+  return (data ?? []) as Categoria[];
+}
+
+export async function detalleUbicacion(
+  id: string,
+): Promise<{ ubicacion: UbicacionResumen; productos: ProductoEnUbicacion[]; categorias: Categoria[] } | null> {
+  "use cache: private";
+  cacheLife("app");
+  cacheTag(TAG_DATOS);
+  if (MODO_DEMO) return demoDetalleUbicacion(id);
+  const supabase = await crearClienteServidor();
+  const [ubicacion, productos, categorias] = await Promise.all([
+    supabase.from("v_ubicaciones_resumen").select("*").eq("id", id).maybeSingle(),
+    supabase.from("productos").select("id, sku, prefijo, marca, modelo, numero_serie, estado").eq("ubicacion_id", id),
+    supabase.from("categorias").select("prefijo, nombre, orden"),
+  ]);
+  if (ubicacion.error || productos.error || categorias.error) {
+    throw new Error("No se pudo cargar el inventario de esta ubicación.");
+  }
+  if (!ubicacion.data) return null;
+  const lista = (productos.data ?? []) as ProductoLista[];
+
+  // Desde cuándo está cada equipo acá: el último movimiento que lo trajo.
+  // Se consulta por tandas de equipos para no superar el máximo de filas.
+  const desde = new Map<string, string>();
+  const ids = lista.map((p) => p.id);
+  for (let i = 0; i < ids.length; i += 80) {
+    const { data, error } = await supabase
+      .from("movimientos")
+      .select("producto_id, fecha")
+      .eq("destino_id", id)
+      .in("producto_id", ids.slice(i, i + 80))
+      .order("fecha", { ascending: false });
+    if (error) throw new Error("No se pudo cargar el inventario de esta ubicación.");
+    for (const m of data ?? []) if (!desde.has(m.producto_id)) desde.set(m.producto_id, m.fecha);
+  }
+
+  return {
+    ubicacion: ubicacion.data as UbicacionResumen,
+    productos: lista.map((p) => ({ ...p, desde: desde.get(p.id) ?? null })),
+    categorias: (categorias.data ?? []) as Categoria[],
+  };
+}
+
+/** Cuántos equipos hay de cada categoría en una ubicación (de mayor a menor). */
+export async function stockPorCategoria(ubicacionId: string): Promise<StockCategoria[]> {
+  "use cache: private";
+  cacheLife("app");
+  cacheTag(TAG_DATOS);
+  if (MODO_DEMO) return demoStockPorCategoria(ubicacionId);
+  const supabase = await crearClienteServidor();
+  const [productos, categorias] = await Promise.all([
+    supabase.from("productos").select("prefijo").eq("ubicacion_id", ubicacionId),
+    supabase.from("categorias").select("prefijo, nombre"),
+  ]);
+  if (productos.error || categorias.error) throw new Error("No se pudo cargar el stock de la oficina.");
+  const nombres = new Map((categorias.data ?? []).map((c) => [c.prefijo as string, c.nombre as string]));
+  const cuenta = new Map<string, number>();
+  for (const { prefijo } of productos.data ?? []) cuenta.set(prefijo, (cuenta.get(prefijo) ?? 0) + 1);
+  return [...cuenta.entries()]
+    .map(([prefijo, cantidad]) => ({ prefijo, nombre: nombres.get(prefijo) ?? prefijo, cantidad }))
+    .sort((a, b) => b.cantidad - a.cantidad || a.nombre.localeCompare(b.nombre));
+}
+
+type FilaMovimientoTraslado = {
+  id: string;
+  traslado_id: string | null;
+  fecha: string;
+  nota: string | null;
+  producto: { id: string; sku: string; marca: string | null; modelo: string | null; categoria: { nombre: string } | null } | null;
+  origen: { id: string; codigo: string } | null;
+  destino: { id: string; codigo: string } | null;
+  usuario: { nombre: string; email: string } | null;
+};
+
+/** Agrupa los movimientos de un mismo traslado (y mismo origen) en una fila. */
+function agruparTraslados(filas: FilaMovimientoTraslado[], limite: number): Traslado[] {
+  const grupos = new Map<string, Traslado>();
+  for (const m of filas) {
+    const clave = `${m.traslado_id ?? m.id}|${m.origen?.id ?? ""}`;
+    let t = grupos.get(clave);
+    if (!t) {
+      if (grupos.size >= limite) continue;
+      t = {
+        id: clave,
+        fecha: m.fecha,
+        origen: m.origen,
+        destino: m.destino,
+        usuario: m.usuario ? m.usuario.nombre || m.usuario.email : null,
+        nota: m.nota,
+        equipos: [],
+      };
+      grupos.set(clave, t);
+    }
+    if (m.producto) {
+      t.equipos.push({
+        id: m.producto.id,
+        sku: m.producto.sku,
+        nombre: nombreEquipo(m.producto.categoria?.nombre, m.producto.marca, m.producto.modelo),
+      });
+    }
+  }
+  return [...grupos.values()];
+}
+
+/** Últimos traslados, de todos lados o de una ubicación (entrando o saliendo). */
+export async function trasladosRecientes(limite: number, ubicacionId?: string): Promise<Traslado[]> {
+  "use cache: private";
+  cacheLife("app");
+  cacheTag(TAG_DATOS);
+  if (MODO_DEMO) return demoTrasladosRecientes(limite, ubicacionId);
+  const supabase = await crearClienteServidor();
+  let consulta = supabase
+    .from("movimientos")
+    .select(
+      "id, traslado_id, fecha, nota, producto:productos(id, sku, marca, modelo, categoria:categorias(nombre)), origen:ubicaciones!movimientos_origen_id_fkey(id, codigo), destino:ubicaciones!movimientos_destino_id_fkey(id, codigo), usuario:perfiles(nombre, email)",
+    )
+    .eq("tipo", "traslado")
+    .order("fecha", { ascending: false })
+    .order("created_at", { ascending: false })
+    .limit(1000);
+  if (ubicacionId) consulta = consulta.or(`origen_id.eq.${ubicacionId},destino_id.eq.${ubicacionId}`);
+  const { data, error } = await consulta;
+  if (error) throw new Error(`No se pudieron cargar los traslados: ${error.message}`);
+  return agruparTraslados((data ?? []) as unknown as FilaMovimientoTraslado[], limite);
+}
+
+/** Números del panel: equipos con nº de serie y traslados de los últimos 7 días (y los 7 anteriores). */
+export async function estadisticasPanel(): Promise<EstadisticasPanel> {
+  "use cache: private";
+  cacheLife("app");
+  cacheTag(TAG_DATOS);
+  if (MODO_DEMO) return demoEstadisticasPanel();
+  const supabase = await crearClienteServidor();
+  const ahora = Date.now();
+  const [serie, movimientos] = await Promise.all([
+    supabase.from("productos").select("id", { count: "exact", head: true }).not("numero_serie", "is", null),
+    supabase
+      .from("movimientos")
+      .select("id, traslado_id, fecha")
+      .eq("tipo", "traslado")
+      .gte("fecha", new Date(ahora - 14 * MS_DIA).toISOString())
+      .limit(1000),
+  ]);
+  if (serie.error || movimientos.error) throw new Error("No se pudieron cargar los números del panel.");
+  const semana = new Set<string>();
+  const anterior = new Set<string>();
+  for (const m of movimientos.data ?? []) {
+    const clave = m.traslado_id ?? m.id;
+    (ahora - Date.parse(m.fecha) < 7 * MS_DIA ? semana : anterior).add(clave);
+  }
+  return { conSerie: serie.count ?? 0, trasladosSemana: semana.size, trasladosSemanaAnterior: anterior.size };
+}
+
+/** Busca por SKU, nº de serie, marca, modelo, descripción o nombre de categoría. */
+export async function buscarProductos(
+  q: string,
+  categorias: Categoria[],
+  limite: number,
+  filtros: FiltrosProductos = {},
+): Promise<{ resultados: ProductoConUbicacion[]; total: number }> {
+  "use cache: private";
+  cacheLife("app");
+  cacheTag(TAG_DATOS);
+  if (MODO_DEMO) return demoBuscarProductos(q, limite, filtros);
+  const patron = `%${q}%`;
+  const prefijos = categorias
+    .filter((c) => c.nombre.toLowerCase().includes(q.toLowerCase()) || c.prefijo === q.toUpperCase())
+    .map((c) => c.prefijo);
+  const condiciones = [
+    `sku.ilike.${patron}`,
+    `numero_serie.ilike.${patron}`,
+    `marca.ilike.${patron}`,
+    `modelo.ilike.${patron}`,
+    `descripcion.ilike.${patron}`,
+    ...(prefijos.length ? [`prefijo.in.(${prefijos.join(",")})`] : []),
+  ];
+  const supabase = await crearClienteServidor();
+  let consulta = supabase
+    .from("productos")
+    .select("id, sku, prefijo, marca, modelo, numero_serie, estado, ubicacion:ubicaciones(codigo), fotos:producto_fotos(count)", {
+      count: "exact",
+    });
+  if (q) consulta = consulta.or(condiciones.join(","));
+  if (filtros.prefijo) consulta = consulta.eq("prefijo", filtros.prefijo);
+  if (filtros.ubicacion) consulta = consulta.eq("ubicacion_id", filtros.ubicacion);
+  if (filtros.estado) consulta = consulta.eq("estado", filtros.estado);
+  const { data, error, count } = await consulta.order("sku").limit(limite);
+  if (error) throw new Error(`No se pudo buscar: ${error.message}`);
+  const resultados = (data ?? []) as unknown as ProductoConUbicacion[];
+  return { resultados, total: count ?? resultados.length };
+}
+
+export async function fichaProducto(
+  id: string,
+): Promise<{ producto: FichaProducto; historial: MovimientoFicha[] } | null> {
+  "use cache: private";
+  cacheLife("app");
+  cacheTag(TAG_DATOS);
+  if (MODO_DEMO) return demoFichaProducto(id);
+  const supabase = await crearClienteServidor();
+  const [producto, movimientos] = await Promise.all([
+    supabase
+      .from("productos")
+      .select(
+        "id, sku, prefijo, sku_original, marca, modelo, descripcion, numero_serie, estado, notas, categoria:categorias(nombre), ubicacion:ubicaciones(id, codigo, nombre)",
+      )
+      .eq("id", id)
+      .maybeSingle(),
+    supabase
+      .from("movimientos")
+      .select(
+        "id, tipo, fecha, nota, origen:ubicaciones!movimientos_origen_id_fkey(codigo), destino:ubicaciones!movimientos_destino_id_fkey(codigo), usuario:perfiles(nombre, email)",
+      )
+      .eq("producto_id", id)
+      .order("fecha", { ascending: false })
+      .order("created_at", { ascending: false }),
+  ]);
+  if (producto.error || movimientos.error) throw new Error("No se pudo cargar la ficha del producto.");
+  if (!producto.data) return null;
+  return {
+    producto: producto.data as unknown as FichaProducto,
+    historial: (movimientos.data ?? []) as unknown as MovimientoFicha[],
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Fotos de productos (espacio privado "productos": se ven con enlaces de 1 hora)
+// ---------------------------------------------------------------------------
+
+const BUCKET_PRODUCTOS = "productos";
+const miniaturaDe = (ruta: string) => ruta.replace(/\.jpg$/, "-min.jpg");
+
+async function firmar(rutas: string[]): Promise<Map<string, string>> {
+  if (rutas.length === 0) return new Map();
+  const supabase = await crearClienteServidor();
+  const { data } = await supabase.storage.from(BUCKET_PRODUCTOS).createSignedUrls(rutas, 3600);
+  const mapa = new Map<string, string>();
+  for (const d of data ?? []) if (d.path && d.signedUrl) mapa.set(d.path, d.signedUrl);
+  return mapa;
+}
+
+/** Fotos de un equipo, la principal primero. */
+export async function fotosDeProducto(id: string): Promise<FotoProducto[]> {
+  "use cache: private";
+  cacheLife("app");
+  cacheTag(TAG_DATOS);
+  if (MODO_DEMO) return [];
+  const supabase = await crearClienteServidor();
+  const { data, error } = await supabase
+    .from("producto_fotos")
+    .select("id, ruta, es_numero_serie, orden")
+    .eq("producto_id", id)
+    .order("orden")
+    .order("created_at");
+  if (error || !data?.length) return [];
+  const urls = await firmar(data.flatMap((f) => [f.ruta, miniaturaDe(f.ruta)]));
+  return data.map((f) => ({
+    ...f,
+    url: urls.get(f.ruta) ?? null,
+    miniatura: urls.get(miniaturaDe(f.ruta)) ?? urls.get(f.ruta) ?? null,
+  }));
+}
+
+/** Miniatura de la foto principal de cada equipo (los que tienen fotos): id → URL. */
+export async function miniaturasDeProductos(ids: string[]): Promise<Record<string, string>> {
+  "use cache: private";
+  cacheLife("app");
+  cacheTag(TAG_DATOS);
+  if (MODO_DEMO || ids.length === 0) return {};
+  const supabase = await crearClienteServidor();
+  const principal = new Map<string, string>();
+  for (let i = 0; i < ids.length; i += 100) {
+    const { data, error } = await supabase
+      .from("producto_fotos")
+      .select("producto_id, ruta")
+      .in("producto_id", ids.slice(i, i + 100))
+      .order("orden")
+      .order("created_at");
+    if (error) return {};
+    for (const f of data ?? []) if (!principal.has(f.producto_id)) principal.set(f.producto_id, miniaturaDe(f.ruta));
+  }
+  const urls = await firmar([...principal.values()]);
+  const resultado: Record<string, string> = {};
+  for (const [id, ruta] of principal) {
+    const url = urls.get(ruta);
+    if (url) resultado[id] = url;
+  }
+  return resultado;
+}
+
+export async function listarPerfiles(): Promise<Perfil[]> {
+  "use cache: private";
+  cacheLife("app");
+  cacheTag(TAG_DATOS);
+  if (MODO_DEMO) return PERFILES_DEMO;
+  const supabase = await crearClienteServidor();
+  const { data, error } = await supabase.from("perfiles").select("id, email, nombre, rol, activo").order("nombre");
+  if (error) throw new Error(`No se pudieron cargar los usuarios: ${error.message}`);
+  return (data ?? []) as Perfil[];
+}
+
+// ---------------------------------------------------------------------------
+// Empleados (solo administradores; la base lo exige)
+// ---------------------------------------------------------------------------
+
+const COLUMNAS_EMPLEADO =
+  "id, nombre, email, telefono, dni, licencia_numero, licencia_categoria, licencia_vencimiento, activo, notas";
+
+/** La tabla todavía no se creó en Supabase (falta correr la migración). */
+export function esTablaFaltante(error: { code?: string } | null): boolean {
+  return error?.code === "PGRST205" || error?.code === "42P01";
+}
+
+export async function listarEmpleados(): Promise<{ empleados: Empleado[]; faltaTabla: boolean }> {
+  "use cache: private";
+  cacheLife("app");
+  cacheTag(TAG_DATOS);
+  if (MODO_DEMO) return { empleados: EMPLEADOS_DEMO, faltaTabla: false };
+  const supabase = await crearClienteServidor();
+  const { data, error } = await supabase.from("empleados").select(COLUMNAS_EMPLEADO).order("nombre");
+  if (esTablaFaltante(error)) return { empleados: [], faltaTabla: true };
+  if (error) throw new Error(`No se pudieron cargar los empleados: ${error.message}`);
+  return { empleados: (data ?? []) as Empleado[], faltaTabla: false };
+}
+
+export async function obtenerEmpleado(id: string): Promise<Empleado | null> {
+  "use cache: private";
+  cacheLife("app");
+  cacheTag(TAG_DATOS);
+  if (MODO_DEMO) return EMPLEADOS_DEMO.find((e) => e.id === id) ?? null;
+  const supabase = await crearClienteServidor();
+  const consulta = (columnas: string) => supabase.from("empleados").select(columnas).eq("id", id).maybeSingle();
+  let { data, error } = await consulta(`${COLUMNAS_EMPLEADO}, ${CAMPOS_FOTO.join(", ")}`);
+  // Sin la migración de fotos todavía: se trae el resto igual.
+  if (error?.code === "42703") ({ data, error } = await consulta(COLUMNAS_EMPLEADO));
+  if (esTablaFaltante(error)) return null;
+  if (error) throw new Error(`No se pudo cargar el empleado: ${error.message}`);
+  return data as unknown as Empleado | null;
+}
+
+/** Enlaces temporales (1 hora) para ver fotos privadas de documentos: ruta → URL. */
+export async function enlacesFotosEmpleado(rutas: string[]): Promise<Record<string, string>> {
+  "use cache: private";
+  cacheLife("app");
+  cacheTag(TAG_DATOS);
+  if (MODO_DEMO || rutas.length === 0) return {};
+  const supabase = await crearClienteServidor();
+  const { data } = await supabase.storage.from(BUCKET_EMPLEADOS).createSignedUrls(rutas, 3600);
+  const enlaces: Record<string, string> = {};
+  for (const d of data ?? []) if (d.path && d.signedUrl) enlaces[d.path] = d.signedUrl;
+  return enlaces;
+}

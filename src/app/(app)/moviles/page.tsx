@@ -1,0 +1,49 @@
+import type { Metadata } from "next";
+import { Encabezado } from "@/components/encabezado";
+import { TarjetaUbicacion } from "@/components/tarjeta-ubicacion";
+import { TituloSeccion, Vacio } from "@/components/ui";
+import { obtenerUsuario } from "@/lib/auth";
+import { resumenUbicaciones } from "@/lib/datos";
+import { plural } from "@/lib/formato";
+import { ahora } from "@/lib/reloj";
+
+export const metadata: Metadata = { title: "Móviles" };
+
+export default async function PaginaMoviles() {
+  await obtenerUsuario();
+  const [ubicaciones, momento] = await Promise.all([resumenUbicaciones(), ahora()]);
+  const flota = ubicaciones.filter((u) => u.tipo !== "deposito");
+  const depositos = ubicaciones.filter((u) => u.tipo === "deposito");
+  const equipos = flota.reduce((s, u) => s + u.cantidad, 0);
+
+  return (
+    <>
+      <Encabezado
+        titulo="Móviles"
+        subtitulo={`${plural(flota.length, "móvil", "móviles")} · ${plural(equipos, "equipo")} a bordo`}
+      />
+      <TituloSeccion titulo="Flota" ayuda="Tocá un móvil para ver su inventario" />
+      {flota.length === 0 ? (
+        <Vacio>Todavía no hay móviles cargados.</Vacio>
+      ) : (
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:gap-4 xl:grid-cols-5">
+          {flota.map((u) => (
+            <TarjetaUbicacion key={u.id} u={u} ahora={momento} />
+          ))}
+        </div>
+      )}
+
+      {depositos.length > 0 && (
+        <section className="mt-8">
+          <TituloSeccion titulo="Depósito" ayuda="Stock de backup" />
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:gap-4 xl:grid-cols-5">
+            {depositos.map((u) => (
+              <TarjetaUbicacion key={u.id} u={u} ahora={momento} />
+            ))}
+          </div>
+        </section>
+      )}
+      <p className="mt-6 text-xs text-zinc-500">El seguro, la VTV y los avisos de vencimiento de cada móvil llegan en la Etapa 4.</p>
+    </>
+  );
+}

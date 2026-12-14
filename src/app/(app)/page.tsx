@@ -1,0 +1,142 @@
+import type { Metadata } from "next";
+import { ArrowLeftRight, Building2, Camera, Package, Search, TriangleAlert } from "lucide-react";
+import { Encabezado } from "@/components/encabezado";
+import { ListaTrasladosCompacta, TablaTraslados } from "@/components/lista-traslados";
+import { TarjetaUbicacion } from "@/components/tarjeta-ubicacion";
+import { EnlaceBoton, EnlaceRojo, Insignia, Tarjeta, TarjetaDato, TituloSeccion, Vacio } from "@/components/ui";
+import { obtenerUsuario } from "@/lib/auth";
+import { estadisticasPanel, resumenUbicaciones, stockPorCategoria, trasladosRecientes } from "@/lib/datos";
+import { MODO_DEMO } from "@/lib/demo/modo";
+import { fechaDeHoy, plural, saludo } from "@/lib/formato";
+import { ahora } from "@/lib/reloj";
+
+export const metadata: Metadata = { title: "Panel" };
+
+export default async function Panel() {
+  const usuario = await obtenerUsuario();
+  const primerNombre = usuario.nombre.trim().split(/\s+/)[0] || usuario.email.split("@")[0];
+  const [ubicaciones, numeros, traslados, momento] = await Promise.all([
+    resumenUbicaciones(),
+    estadisticasPanel(),
+    trasladosRecientes(6),
+    ahora(),
+  ]);
+  const oficina = ubicaciones.find((u) => u.tipo === "deposito");
+  const flota = ubicaciones.filter((u) => u.tipo !== "deposito");
+  const stockOficina = oficina ? await stockPorCategoria(oficina.id) : [];
+
+  const total = ubicaciones.reduce((s, u) => s + u.cantidad, 0);
+  const noOperativos = ubicaciones.reduce((s, u) => s + u.no_operativos, 0);
+  const diferencia = numeros.trasladosSemana - numeros.trasladosSemanaAnterior;
+
+  return (
+    <>
+      <Encabezado
+        titulo={`${saludo(momento)}, ${primerNombre}`}
+        subtitulo={[fechaDeHoy(momento), "Panel de móviles", plural(flota.length, "móvil", "móviles"), MODO_DEMO && "datos de ejemplo"]
+          .filter(Boolean)
+          .join(" · ")}
+        acciones={
+          <>
+            <EnlaceBoton href="/productos" variante="blanco" icono={Search}>
+              Buscar equipo
+            </EnlaceBoton>
+            <EnlaceBoton href="/planillas" icono={Camera}>
+              Cargar planilla
+            </EnlaceBoton>
+          </>
+        }
+      />
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        <TarjetaDato
+          destacada
+          icono={Package}
+          href="/productos"
+          valor={total.toLocaleString("es-AR")}
+          etiqueta={`Equipos cargados · ${numeros.conSerie.toLocaleString("es-AR")} con N° de serie`}
+        />
+        <TarjetaDato
+          icono={ArrowLeftRight}
+          href="/traslados"
+          valor={numeros.trasladosSemana}
+          extra={
+            diferencia !== 0 && (
+              <Insignia tono={diferencia > 0 ? "rojo" : "gris"} title="Comparado con los 7 días anteriores">
+                {diferencia > 0 ? `+${diferencia}` : `−${-diferencia}`}
+              </Insignia>
+            )
+          }
+          etiqueta="Traslados en los últimos 7 días"
+        />
+        <TarjetaDato
+          icono={Building2}
+          href={oficina ? `/ubicaciones/${oficina.id}` : undefined}
+          valor={oficina?.cantidad ?? 0}
+          etiqueta="Stock de backup en la oficina"
+        />
+        <TarjetaDato
+          icono={TriangleAlert}
+          valor={noOperativos}
+          extra={noOperativos === 0 && <Insignia>Todo operativo</Insignia>}
+          etiqueta="Equipos en reparación, perdidos o de baja"
+        />
+      </div>
+
+      <section className="mt-8 lg:mt-10">
+        <TituloSeccion titulo="Flota" ayuda="Tocá un móvil para ver su inventario" />
+        {flota.length === 0 ? (
+          <Vacio>Todavía no hay móviles cargados.</Vacio>
+        ) : (
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:gap-4 xl:grid-cols-5">
+            {flota.map((u) => (
+              <TarjetaUbicacion key={u.id} u={u} ahora={momento} />
+            ))}
+          </div>
+        )}
+      </section>
+
+      <div className="mt-8 grid gap-4 lg:mt-10 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <Tarjeta className="p-5 lg:p-6">
+          <TituloSeccion titulo="Traslados recientes" enlace={{ href: "/traslados", texto: "Ver todos" }} />
+          {traslados.length === 0 ? (
+            <p className="py-8 text-center text-sm text-zinc-500">Todavía no hubo traslados.</p>
+          ) : (
+            <>
+              <div className="hidden lg:block">
+                <TablaTraslados traslados={traslados} ahora={momento} />
+              </div>
+              <div className="lg:hidden">
+                <ListaTrasladosCompacta traslados={traslados} ahora={momento} />
+              </div>
+            </>
+          )}
+        </Tarjeta>
+
+        {oficina && (
+          <Tarjeta className="p-5 lg:p-6">
+            <TituloSeccion titulo="Stock en oficina" enlace={{ href: `/ubicaciones/${oficina.id}`, texto: "Ver todo" }} />
+            {stockOficina.length === 0 ? (
+              <p className="py-8 text-center text-sm text-zinc-500">No hay equipos de backup en la oficina.</p>
+            ) : (
+              <ul className="divide-y divide-zinc-100">
+                {stockOficina.slice(0, 7).map((c) => (
+                  <li key={c.prefijo} className="flex items-baseline justify-between gap-3 py-2.5 first:pt-0">
+                    <span className="truncate text-[15px] font-semibold">{c.nombre}</span>
+                    <span className="text-sm text-zinc-500 tabular-nums">{plural(c.cantidad, "unidad", "unidades")}</span>
+                  </li>
+                ))}
+                {stockOficina.length > 7 && (
+                  <li className="pt-2.5 text-sm text-zinc-500">
+                    y {plural(stockOficina.length - 7, "categoría", "categorías")} más ·{" "}
+                    <EnlaceRojo href={`/ubicaciones/${oficina.id}`}>ver</EnlaceRojo>
+                  </li>
+                )}
+              </ul>
+            )}
+          </Tarjeta>
+        )}
+      </div>
+    </>
+  );
+}

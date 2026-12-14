@@ -1,0 +1,62 @@
+import Link from "next/link";
+import { Building2, Car, TriangleAlert, Truck } from "lucide-react";
+import { IconoEnCaja, Insignia } from "@/components/ui";
+import { formatearDia } from "@/lib/formato";
+import type { UbicacionResumen } from "@/lib/tipos";
+
+/** "Entraron 2 desde Oficina", "Carga inicial"… (sin la fecha). */
+export function describirUltimoMovimiento(u: UbicacionResumen): string {
+  if (!u.ultimo_mov_tipo) return "Sin movimientos todavía";
+  if (u.ultimo_mov_tipo === "importacion") return "Carga inicial del inventario";
+  if (u.ultimo_mov_tipo === "alta") return "Alta de un equipo";
+  const n = u.ultimo_mov_cantidad ?? 1;
+  const otra = u.ultimo_mov_otra_ubicacion ?? "otro lugar";
+  return u.ultimo_mov_entrada
+    ? `${n === 1 ? "Entró 1 equipo" : `Entraron ${n} equipos`} desde ${otra}`
+    : `${n === 1 ? "Salió 1 equipo" : `Salieron ${n} equipos`} hacia ${otra}`;
+}
+
+export function iconoUbicacion(tipo: UbicacionResumen["tipo"]) {
+  return tipo === "deposito" ? Building2 : tipo === "movil" ? Truck : Car;
+}
+
+export function InsigniaNoOperativos({ cantidad }: { cantidad: number }) {
+  if (cantidad === 0) return null;
+  return (
+    <Insignia tono="ambar" title={`${cantidad} ${cantidad === 1 ? "equipo no operativo" : "equipos no operativos"}`}>
+      <TriangleAlert className="size-3" strokeWidth={2.5} aria-hidden />
+      {cantidad}
+    </Insignia>
+  );
+}
+
+/** Tarjeta de un móvil (o de la oficina) en la grilla de la flota. */
+export function TarjetaUbicacion({ u, ahora }: { u: UbicacionResumen; ahora: number }) {
+  const ultimoTraslado = u.ultimo_mov_tipo === "traslado" ? formatearDia(u.ultimo_mov_fecha, ahora) : "—";
+  return (
+    <Link
+      href={`/ubicaciones/${u.id}`}
+      prefetch
+      className="flex h-full flex-col rounded-[22px] bg-white p-4 ring-1 ring-zinc-200/80 transition duration-200 ease-out hover:z-10 hover:scale-[1.04] hover:shadow-[0_16px_32px_-14px_rgba(24,24,27,0.28)] hover:ring-zinc-300 active:scale-[0.99] motion-reduce:transition-none motion-reduce:hover:scale-100"
+    >
+      <div className="flex items-start gap-3">
+        <IconoEnCaja icono={iconoUbicacion(u.tipo)} />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[17px] leading-tight font-bold tracking-tight">{u.codigo}</p>
+          <p className="truncate text-xs text-zinc-500">{u.patente ?? u.descripcion ?? " "}</p>
+        </div>
+        <InsigniaNoOperativos cantidad={u.no_operativos} />
+      </div>
+      <div className="mt-4 grid grid-cols-2 gap-2 border-t border-zinc-100 pt-3">
+        <div>
+          <p className="text-xs text-zinc-500">Equipos</p>
+          <p className="text-lg font-bold tabular-nums">{u.cantidad}</p>
+        </div>
+        <div>
+          <p className="truncate text-xs text-zinc-500">Traslado</p>
+          <p className="truncate text-lg font-bold">{ultimoTraslado}</p>
+        </div>
+      </div>
+    </Link>
+  );
+}
