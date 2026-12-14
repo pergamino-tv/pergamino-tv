@@ -19,6 +19,7 @@ import {
   NOMBRE_MODO,
   normalizarHora,
   normalizarKm,
+  normalizarMochila,
   revisarPlanilla,
   textoDuracion,
   TIPOS_BLOQUE,
@@ -50,7 +51,8 @@ export type FormPlanilla = {
   fecha: string;
   cliente: string;
   patente_planilla: string;
-  movil_planilla: string;
+  /** Número de mochila (el del redondel); se guarda en `movil_planilla`. */
+  mochila: string;
   chofer_id: string;
   modo: ModoPlanilla;
   tarifa_km: string;
@@ -90,7 +92,7 @@ export function formDesdeLectura(
         fecha: "",
         cliente: "",
         patente_planilla: "",
-        movil_planilla: "",
+        mochila: "",
         chofer_id: "",
         modo: "por_turno",
         tarifa_km: "",
@@ -128,7 +130,7 @@ export function formDesdeLectura(
       fecha: lectura.fecha ?? "",
       cliente: lectura.cliente ?? "",
       patente_planilla: lectura.patente ?? "",
-      movil_planilla: lectura.numero_movil ?? "",
+      mochila: lectura.mochila ?? "",
       chofer_id: buscarEmpleado(lectura.chofer, empleados)?.id ?? "",
       modo: "por_turno",
       tarifa_km: "",
@@ -159,7 +161,7 @@ export function formDesdePlanilla(p: Planilla): FormPlanilla {
     fecha: p.fecha,
     cliente: p.cliente ?? "",
     patente_planilla: p.patente_planilla ?? "",
-    movil_planilla: p.movil_planilla ?? "",
+    mochila: p.movil_planilla ?? "",
     chofer_id: p.chofer_id ?? "",
     modo: p.modo,
     tarifa_km: p.tarifa_km != null ? String(p.tarifa_km) : "",
@@ -177,7 +179,7 @@ function aEntrada(f: FormPlanilla): PlanillaEntrada {
     fecha: f.fecha || null,
     cliente: texto(f.cliente),
     patente_planilla: texto(f.patente_planilla),
-    movil_planilla: texto(f.movil_planilla),
+    movil_planilla: normalizarMochila(f.mochila),
     chofer_id: f.chofer_id || null,
     modo: f.modo,
     tarifa_km: tarifa != null && Number.isFinite(tarifa) ? tarifa : tarifa == null ? null : -1,
@@ -389,36 +391,49 @@ export function FormularioPlanilla({
         <Tarjeta className="p-4 lg:p-5">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="pl-movil" className={claseEtiqueta}>
-                Móvil
-              </label>
-              <select id="pl-movil" value={f.ubicacion_id} onChange={(e) => cambiar("ubicacion_id", e.target.value)} className={clase("ubicacion_id")}>
-                <option value="">Elegí el móvil…</option>
-                <optgroup label="Autos">
-                  {autos.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.codigo}
-                      {m.patente ? ` · ${m.patente}` : ""}
-                    </option>
-                  ))}
-                </optgroup>
-                {otros.length > 0 && (
-                  <optgroup label="Móviles">
-                    {otros.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.codigo}
-                        {m.patente ? ` · ${m.patente}` : ""}
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
-              </select>
-              {(f.patente_planilla || f.movil_planilla) && (
-                <p className="mt-1.5 text-xs text-zinc-500">
-                  En la planilla:{" "}
-                  {[f.patente_planilla && `patente ${f.patente_planilla}`, f.movil_planilla && `móvil ${f.movil_planilla}`].filter(Boolean).join(" · ")}
-                </p>
-              )}
+              <div className="flex gap-2">
+                <div className="min-w-0 flex-1">
+                  <label htmlFor="pl-movil" className={claseEtiqueta}>
+                    Móvil
+                  </label>
+                  <select id="pl-movil" value={f.ubicacion_id} onChange={(e) => cambiar("ubicacion_id", e.target.value)} className={clase("ubicacion_id")}>
+                    <option value="">Elegí el móvil…</option>
+                    <optgroup label="Autos">
+                      {autos.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.codigo}
+                          {m.patente ? ` · ${m.patente}` : ""}
+                        </option>
+                      ))}
+                    </optgroup>
+                    {otros.length > 0 && (
+                      <optgroup label="Móviles">
+                        {otros.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.codigo}
+                            {m.patente ? ` · ${m.patente}` : ""}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                  </select>
+                </div>
+                <div className="w-24 shrink-0">
+                  <label htmlFor="pl-mochila" className={claseEtiqueta}>
+                    Mochila
+                  </label>
+                  <input
+                    id="pl-mochila"
+                    value={f.mochila}
+                    onChange={(e) => cambiar("mochila", e.target.value.replace(/\D/g, "").slice(0, 4))}
+                    className={clase("mochila", "text-center tabular-nums")}
+                    inputMode="numeric"
+                    placeholder="N°"
+                    autoComplete="off"
+                  />
+                </div>
+              </div>
+              {f.patente_planilla && <p className="mt-1.5 text-xs text-zinc-500">En la planilla: patente {f.patente_planilla}</p>}
             </div>
             <div>
               <label htmlFor="pl-fecha" className={claseEtiqueta}>

@@ -25,6 +25,7 @@ export function TablaPlanillas({ planillas }: { planillas: Planilla[] }) {
                   {p.ubicacion.codigo}
                   <span className="ml-2 text-sm font-medium text-zinc-500">
                     {diaSemana(p.fecha)} {formatearFechaSola(p.fecha).slice(0, 5)}
+                    {p.movil_planilla && ` · mochila ${p.movil_planilla}`}
                   </span>
                 </span>
                 <span className="block truncate text-sm text-zinc-500">
@@ -46,6 +47,7 @@ export function TablaPlanillas({ planillas }: { planillas: Planilla[] }) {
           <tr className="border-b border-zinc-100">
             <th className="py-2 pr-3 font-semibold">Fecha</th>
             <th className="py-2 pr-3 font-semibold">Móvil</th>
+            <th className="py-2 pr-3 text-center font-semibold">Mochila</th>
             <th className="py-2 pr-3 font-semibold">Servicio para</th>
             <th className="py-2 pr-3 font-semibold">Turnos y camarógrafos</th>
             <th className="py-2 pr-3 text-right font-semibold">Km</th>
@@ -66,6 +68,7 @@ export function TablaPlanillas({ planillas }: { planillas: Planilla[] }) {
                 {p.ubicacion.codigo}
                 {p.ubicacion.patente && <span className="ml-1.5 text-sm text-zinc-400">{p.ubicacion.patente}</span>}
               </td>
+              <td className="py-3 pr-3 text-center font-semibold tabular-nums">{p.movil_planilla ?? <span className="font-normal text-zinc-300">—</span>}</td>
               <td className="max-w-48 truncate py-3 pr-3 text-zinc-600">{p.cliente ?? "—"}</td>
               <td className="py-3 pr-3 text-sm text-zinc-600">
                 {p.bloques.map((b) => (

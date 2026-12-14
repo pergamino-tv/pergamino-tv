@@ -137,6 +137,16 @@ export function normalizarKm(texto: string | number | null | undefined): number 
   return Number(limpio);
 }
 
+/**
+ * Número de mochila: el del redondel de la planilla, al lado de la patente
+ * (cada mochila de equipo está numerada). Se guarda en `movil_planilla`.
+ * "04", "N° 4", "(4)" → "4"; sin número → null.
+ */
+export function normalizarMochila(texto: string | number | null | undefined): string | null {
+  const numero = String(texto ?? "").match(/\d+/)?.[0]?.replace(/^0+(?=\d)/, "");
+  return numero && numero.length <= 4 ? numero : null;
+}
+
 /** Minutos entre dos horas; si la salida es antes que la entrada, pasó la medianoche. */
 export function minutosEntre(entrada: string | null, salida: string | null): number | null {
   if (!entrada || !salida) return null;
@@ -436,7 +446,7 @@ export function diferencias(
   const simples: [keyof VersionPlanilla, string][] = [
     ["cliente", "Servicio para"],
     ["patente_planilla", "Patente en la planilla"],
-    ["movil_planilla", "Móvil en la planilla"],
+    ["movil_planilla", "Mochila"],
     ["observaciones", "Observaciones"],
     ["tarifa_km", "Tarifa por km"],
   ];

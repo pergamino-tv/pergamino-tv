@@ -4,15 +4,20 @@ import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, LoaderCircle, X } from "lucide-react";
 import { CampoFecha } from "@/components/campo-fecha";
+import { normalizarMochila } from "@/lib/planillas";
 
 export type ValoresFiltroPlanillas = {
   ubicacion: string;
   patente: string;
   camarografo: string;
   cliente: string;
+  mochila: string;
   desde: string;
   hasta: string;
 };
+
+/** La mochila queda solo como número ("04" → "4"); el resto, sin espacios de más. */
+const limpiarCampo = (campo: string, valor: string) => (campo === "mochila" ? (normalizarMochila(valor) ?? "") : valor.trim());
 
 const claseControl =
   "h-11 min-w-0 rounded-full bg-white px-4 text-[15px] ring-1 ring-zinc-200 outline-none focus:ring-2 focus:ring-zinc-900";
@@ -44,24 +49,25 @@ export function FiltrosPlanillas({
     iniciar(() => router.push(consulta ? `${ruta}?${consulta}` : ruta));
   }
 
-  const texto = (campo: "patente" | "camarografo" | "cliente", placeholder: string, ancho: string) => (
+  const texto = (campo: "patente" | "camarografo" | "cliente" | "mochila", placeholder: string, ancho: string, numerico = false) => (
     <form
       className={ancho}
       onSubmit={(ev) => {
         ev.preventDefault();
-        ir({ [campo]: String(new FormData(ev.currentTarget).get(campo) ?? "").trim() });
+        ir({ [campo]: limpiarCampo(campo, String(new FormData(ev.currentTarget).get(campo) ?? "")) });
       }}
     >
       <input
         key={valores[campo]}
         name={campo}
         type="search"
+        inputMode={numerico ? "numeric" : undefined}
         defaultValue={valores[campo]}
         placeholder={placeholder}
         aria-label={placeholder}
         autoCorrect="off"
         enterKeyHint="search"
-        onBlur={(e) => e.target.value.trim() !== valores[campo] && ir({ [campo]: e.target.value.trim() })}
+        onBlur={(e) => limpiarCampo(campo, e.target.value) !== valores[campo] && ir({ [campo]: limpiarCampo(campo, e.target.value) })}
         className={`${claseControl} w-full`}
       />
     </form>
@@ -91,6 +97,7 @@ export function FiltrosPlanillas({
       {texto("patente", "Patente", "w-28")}
       {texto("camarografo", "Camarógrafo", "w-40")}
       {texto("cliente", "Cliente", "w-36")}
+      {texto("mochila", "Mochila", "w-28", true)}
       {conFechas && (
         <>
           <div className="flex items-center gap-2 text-sm text-zinc-500">
@@ -106,7 +113,7 @@ export function FiltrosPlanillas({
       {hayFiltros && (
         <button
           type="button"
-          onClick={() => ir({ ubicacion: "", patente: "", camarografo: "", cliente: "", desde: "", hasta: "" })}
+          onClick={() => ir({ ubicacion: "", patente: "", camarografo: "", cliente: "", mochila: "", desde: "", hasta: "" })}
           className="inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-marca-600 hover:bg-marca-50"
         >
           <X className="size-4" aria-hidden />

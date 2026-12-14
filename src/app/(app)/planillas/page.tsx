@@ -10,6 +10,7 @@ import { EnlaceBoton, Tarjeta, TarjetaDato, Vacio } from "@/components/ui";
 import { obtenerUsuario } from "@/lib/auth";
 import { buscarPlanillas, listarVehiculos } from "@/lib/datos";
 import { hoyISO } from "@/lib/formato";
+import { normalizarMochila } from "@/lib/planillas";
 import { ahora } from "@/lib/reloj";
 import { diaValido } from "@/lib/traslados";
 import type { FiltrosPlanillas as Filtros } from "@/lib/tipos";
@@ -35,6 +36,8 @@ export default async function PaginaPlanillas({ searchParams }: PageProps<"/plan
     const valor = limpiar(uno(sp[campo]), 60);
     if (valor) filtros[campo] = valor;
   }
+  const mochila = normalizarMochila(uno(sp.mochila));
+  if (mochila) filtros.mochila = mochila;
   const calendario = uno(sp.vista) === "calendario";
   const mes = /^\d{4}-(0[1-9]|1[0-2])$/.test(uno(sp.mes)) && uno(sp.mes) <= hoy.slice(0, 7) ? uno(sp.mes) : hoy.slice(0, 7);
   if (calendario) {
@@ -46,13 +49,14 @@ export default async function PaginaPlanillas({ searchParams }: PageProps<"/plan
   }
 
   const { planillas, faltaTabla } = await buscarPlanillas(filtros, calendario ? undefined : LIMITE);
-  const filtrando = Boolean(filtros.ubicacion || filtros.patente || filtros.camarografo || filtros.cliente || (!calendario && (filtros.desde || filtros.hasta)));
+  const filtrando = Boolean(filtros.ubicacion || filtros.patente || filtros.camarografo || filtros.cliente || filtros.mochila || (!calendario && (filtros.desde || filtros.hasta)));
 
   const valores = {
     ubicacion: filtros.ubicacion ?? "",
     patente: filtros.patente ?? "",
     camarografo: filtros.camarografo ?? "",
     cliente: filtros.cliente ?? "",
+    mochila: filtros.mochila ?? "",
     desde: calendario ? "" : (filtros.desde ?? ""),
     hasta: calendario ? "" : (filtros.hasta ?? ""),
   };
@@ -110,6 +114,7 @@ export default async function PaginaPlanillas({ searchParams }: PageProps<"/plan
               moviles={vehiculos}
               hoy={hoy}
               movil={movil}
+              filtrado={Boolean(filtros.patente || filtros.camarografo || filtros.cliente || filtros.mochila)}
               enlaceMes={(m) => consulta({ vista: "calendario", mes: m, ubicacion: movil?.id ?? "" })}
             />
           ) : planillas.length === 0 ? (

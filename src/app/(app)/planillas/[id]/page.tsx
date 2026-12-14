@@ -33,7 +33,8 @@ export default async function PaginaPlanilla({ params }: PageProps<"/planillas/[
   const datos: [string, React.ReactNode][] = [
     ["Servicio para", p.cliente],
     ["Chofer", p.chofer],
-    ["En la planilla", [p.patente_planilla && `patente ${p.patente_planilla}`, p.movil_planilla && `móvil ${p.movil_planilla}`].filter(Boolean).join(" · ")],
+    ["Mochila", p.movil_planilla && `N° ${p.movil_planilla}`],
+    ["En la planilla", p.patente_planilla && `patente ${p.patente_planilla}`],
     ["Cálculo", `${NOMBRE_MODO[p.modo]} · ${p.km_cubiertos} km cubiertos${p.modo === "por_turno" ? " por turno" : ""}`],
     ["Tarifa", p.tarifa_km != null ? `$${p.tarifa_km.toLocaleString("es-AR")} por km${importe != null ? ` → $${importe.toLocaleString("es-AR")}` : ""}` : null],
     ["Observaciones", p.observaciones],

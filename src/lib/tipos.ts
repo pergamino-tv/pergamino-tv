@@ -213,6 +213,8 @@ export type FiltrosPlanillas = {
   hasta?: string;
   camarografo?: string;
   cliente?: string;
+  /** Número de mochila (solo dígitos, sin ceros adelante). */
+  mochila?: string;
 };
 
 /** Cómo estaba una planilla antes o después de una corrección. */

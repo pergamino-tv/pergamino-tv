@@ -24,9 +24,18 @@ const diaSemana = (fecha: string) => (new Date(`${fecha}T12:00:00Z`).getUTCDay()
 
 type Movil = { id: string; codigo: string; patente: string | null };
 
+/** "Mochila 4" / "Mochilas 2 y 4" de las planillas de un día. */
+function textoMochilas(ps: Planilla[]): string {
+  const n = [...new Set(ps.map((p) => p.movil_planilla).filter(Boolean))];
+  if (n.length === 0) return "";
+  return n.length === 1 ? `Mochila ${n[0]}` : `Mochilas ${n.slice(0, -1).join(", ")} y ${n.at(-1)}`;
+}
+
 /**
  * Calendario del mes: con un móvil elegido, un mes clásico con los km de cada
  * día; con todos, una grilla móvil × día para ver de un vistazo qué falta.
+ * `filtrado`: hay filtros (mochila, camarógrafo…), así que un día vacío no
+ * quiere decir que falte la planilla, sino que no hay coincidencias.
  */
 export function CalendarioPlanillas({
   mes,
@@ -35,6 +44,7 @@ export function CalendarioPlanillas({
   hoy,
   enlaceMes,
   movil,
+  filtrado = false,
 }: {
   mes: string;
   planillas: Planilla[];
@@ -42,6 +52,7 @@ export function CalendarioPlanillas({
   hoy: string;
   enlaceMes: (mes: string) => string;
   movil?: Movil;
+  filtrado?: boolean;
 }) {
   const [anio, numMes] = mes.split("-").map(Number);
   const cantidad = diasDelMes(mes);
@@ -77,7 +88,7 @@ export function CalendarioPlanillas({
           <span className="size-3 rounded bg-marca-600" /> Con km excedidos
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="size-3 rounded bg-zinc-200" /> Sin planilla
+          <span className="size-3 rounded bg-zinc-200" /> {filtrado ? "Sin coincidencias" : "Sin planilla"}
         </span>
       </div>
     </div>
@@ -91,8 +102,16 @@ export function CalendarioPlanillas({
       <div>
         {navegacion}
         <p className="mb-3 text-sm text-zinc-500">
-          {movil.codigo}: planilla en {conPlanilla} de {transcurridos} {transcurridos === 1 ? "día" : "días"}
-          {transcurridos - conPlanilla > 0 && <> · <b className="text-zinc-800">{transcurridos - conPlanilla} sin planilla</b></>}
+          {filtrado ? (
+            <>
+              {movil.codigo}: {conPlanilla} {conPlanilla === 1 ? "día" : "días"} con estos filtros
+            </>
+          ) : (
+            <>
+              {movil.codigo}: planilla en {conPlanilla} de {transcurridos} {transcurridos === 1 ? "día" : "días"}
+              {transcurridos - conPlanilla > 0 && <> · <b className="text-zinc-800">{transcurridos - conPlanilla} sin planilla</b></>}
+            </>
+          )}
         </p>
         <Tarjeta className="p-3 lg:p-5">
           <div className="grid grid-cols-7 gap-1.5 text-center text-xs font-semibold text-zinc-400">
@@ -112,23 +131,25 @@ export function CalendarioPlanillas({
                 return (
                   <div key={d} className={`flex aspect-square flex-col rounded-xl p-1.5 text-left sm:aspect-auto sm:h-20 ${futuro ? "" : "bg-zinc-100"}`}>
                     <span className={`text-xs font-semibold ${futuro ? "text-zinc-300" : "text-zinc-400"}`}>{numero}</span>
-                    {!futuro && <span className="mt-auto hidden text-[11px] text-zinc-400 sm:block">Sin planilla</span>}
+                    {!futuro && !filtrado && <span className="mt-auto hidden text-[11px] text-zinc-400 sm:block">Sin planilla</span>}
                   </div>
                 );
               }
               const km = ps.reduce((s, p) => s + p.km_total, 0);
               const exc = ps.reduce((s, p) => s + p.km_exceso, 0);
+              const mochilas = textoMochilas(ps);
               return (
                 <Link
                   key={d}
                   href={`/planillas/${ps[0].id}`}
-                  title={`${km} km${exc ? `, ${exc} excedidos` : ""}`}
+                  title={[`${km} km${exc ? `, ${exc} excedidos` : ""}`, mochilas].filter(Boolean).join(" · ")}
                   className={`flex aspect-square flex-col rounded-xl p-1.5 text-left text-white transition hover:opacity-90 sm:aspect-auto sm:h-20 ${exc ? "bg-marca-600" : "bg-zinc-800"}`}
                 >
                   <span className="text-xs font-semibold opacity-80">
                     {numero}
                     {ps.length > 1 && <span className="ml-1 rounded bg-white/25 px-1">×{ps.length}</span>}
                   </span>
+                  {mochilas && <span className="hidden truncate text-[11px] opacity-80 sm:block">{mochilas}</span>}
                   <span className="mt-auto hidden text-sm font-bold tabular-nums sm:block">{miles(km)} km</span>
                   {exc > 0 && <span className="hidden text-[11px] font-semibold tabular-nums sm:block">+{miles(exc)} exc.</span>}
                 </Link>
@@ -136,6 +157,17 @@ export function CalendarioPlanillas({
             })}
           </div>
         </Tarjeta>
+      </div>
+    );
+  }
+
+  // Con filtros, solo los móviles que tienen alguna planilla que coincide.
+  const filas = filtrado ? moviles.filter((m) => planillas.some((p) => p.ubicacion.id === m.id)) : moviles;
+  if (filas.length === 0) {
+    return (
+      <div>
+        {navegacion}
+        <p className="rounded-3xl bg-white px-6 py-10 text-center text-sm text-zinc-500">No hay planillas con estos filtros en este mes.</p>
       </div>
     );
   }
@@ -162,7 +194,7 @@ export function CalendarioPlanillas({
               </tr>
             </thead>
             <tbody>
-              {moviles.map((m) => {
+              {filas.map((m) => {
                 let cuenta = 0;
                 return (
                   <tr key={m.id}>
@@ -183,7 +215,7 @@ export function CalendarioPlanillas({
                         <td key={d} className="h-7 p-0">
                           <Link
                             href={`/planillas/${ps[0].id}`}
-                            title={`${m.codigo} · ${Number(d.slice(8))}/${numMes}: ${km} km${exc ? `, ${exc} excedidos` : ""}`}
+                            title={[`${m.codigo} · ${Number(d.slice(8))}/${numMes}: ${km} km${exc ? `, ${exc} excedidos` : ""}`, textoMochilas(ps)].filter(Boolean).join(" · ")}
                             className={`block h-7 rounded-md transition hover:opacity-80 ${exc ? "bg-marca-600" : "bg-zinc-800"}`}
                           >
                             <span className="sr-only">{`${Number(d.slice(8))}: ${km} km`}</span>

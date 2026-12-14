@@ -77,6 +77,14 @@ test("consulta desde la URL: período por defecto, filtros limpios e ida y vuelt
   assert.equal(describirFiltros(r.filtros, "Auto 02"), "Auto 02");
 });
 
+test("leerConsultaReporte: la mochila queda como número y vuelve a la URL", () => {
+  const c = leerConsultaReporte({ periodo: "mes", mochila: "04" }, "2026-12-14");
+  assert.equal(c.filtros.mochila, "4");
+  assert.equal(parametrosDeConsulta(c).get("mochila"), "4");
+  assert.equal(describirFiltros(c.filtros), "mochila 4");
+  assert.equal(leerConsultaReporte({ mochila: "abc" }, "2026-12-14").filtros.mochila, undefined);
+});
+
 test("reporte: totales, por móvil, por día, camarógrafos, clientes y viajes ordenados", () => {
   const planillas: Planilla[] = [
     planilla({

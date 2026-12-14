@@ -698,6 +698,7 @@ export async function buscarPlanillas(
     if (filtros.desde) q = q.gte("fecha", filtros.desde);
     if (filtros.hasta) q = q.lte("fecha", filtros.hasta);
     if (filtros.cliente) q = q.ilike("cliente", `%${filtros.cliente}%`);
+    if (filtros.mochila) q = q.eq("movil_planilla", filtros.mochila);
     if (filtros.patente) {
       const patron = `%${filtros.patente.replace(/[%,()]/g, "")}%`;
       q = q.or([`patente_planilla.ilike.${patron}`, ...(lugares.length ? [`ubicacion_id.in.(${lugares.join(",")})`] : [])].join(","));

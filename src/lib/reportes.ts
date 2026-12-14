@@ -2,7 +2,7 @@
  * Reportes de kilómetros: períodos, filtros y cuentas sobre las planillas.
  * Lo usan la página, las exportaciones y el resumen con IA (navegador y servidor).
  */
-import { importeExceso, NOMBRE_BLOQUE, normalizarNombre, TIPOS_BLOQUE, type TipoBloque } from "@/lib/planillas";
+import { importeExceso, NOMBRE_BLOQUE, normalizarMochila, normalizarNombre, TIPOS_BLOQUE, type TipoBloque } from "@/lib/planillas";
 import type { FiltrosPlanillas, Planilla } from "@/lib/tipos";
 
 export type Periodo = "semana" | "semana_anterior" | "mes" | "mes_anterior" | "rango";
@@ -125,6 +125,8 @@ export function leerConsultaReporte(sp: Parametros, hoy: string): ConsultaReport
     const v = limpiarTexto(uno(sp, campo));
     if (v) filtros[campo] = v;
   }
+  const mochila = normalizarMochila(uno(sp, "mochila"));
+  if (mochila) filtros.mochila = mochila;
   return { periodo, rango, filtros };
 }
 
@@ -135,7 +137,7 @@ export function parametrosDeConsulta(c: ConsultaReporte): URLSearchParams {
     p.set("desde", c.rango.desde);
     p.set("hasta", c.rango.hasta);
   }
-  for (const campo of ["ubicacion", "patente", "camarografo", "cliente"] as const) {
+  for (const campo of ["ubicacion", "patente", "camarografo", "cliente", "mochila"] as const) {
     const v = c.filtros[campo];
     if (v) p.set(campo, v);
   }
@@ -400,6 +402,7 @@ export function describirFiltros(f: FiltrosPlanillas, nombreMovil?: string | nul
     f.patente && `patente: ${f.patente}`,
     f.camarografo && `camarógrafo: ${f.camarografo}`,
     f.cliente && `cliente: ${f.cliente}`,
+    f.mochila && `mochila ${f.mochila}`,
   ]
     .filter(Boolean)
     .join(" · ");

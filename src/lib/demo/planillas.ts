@@ -5,7 +5,7 @@
  */
 import { demoVehiculos, EMPLEADOS_DEMO, PERFILES_DEMO } from "@/lib/demo/datos";
 import { hoyISO } from "@/lib/formato";
-import { calcularKm, normalizarNombre, ultimoKm } from "@/lib/planillas";
+import { calcularKm, normalizarMochila, normalizarNombre, ultimoKm } from "@/lib/planillas";
 import type { BloquePlanilla, CambioPlanilla, DetallePlanilla, FiltrosPlanillas, Planilla, TipoBloquePlanilla } from "@/lib/tipos";
 
 const DIAS = 75;
@@ -127,6 +127,7 @@ export function demoBuscarPlanillas(filtros: FiltrosPlanillas, limite?: number):
       (!filtros.hasta || p.fecha <= filtros.hasta) &&
       (!filtros.patente || incluye(p.ubicacion.patente, filtros.patente) || incluye(p.patente_planilla, filtros.patente)) &&
       (!filtros.cliente || incluye(p.cliente, filtros.cliente)) &&
+      (!filtros.mochila || normalizarMochila(p.movil_planilla) === filtros.mochila) &&
       (!filtros.camarografo || p.bloques.some((b) => incluye(b.camarografo, filtros.camarografo!))),
   );
   return limite ? lista.slice(0, limite) : lista;

@@ -7,6 +7,7 @@ import {
   fechaDePlanilla,
   normalizarHora,
   normalizarKm,
+  normalizarMochila,
   TIPOS_BLOQUE,
   type TipoBloque,
 } from "@/lib/planillas";
@@ -28,7 +29,8 @@ export type BloqueLeido = {
 export type LecturaPlanilla = {
   fecha: string | null;
   patente: string | null;
-  numero_movil: string | null;
+  /** Número de mochila (el del redondel). */
+  mochila: string | null;
   cliente: string | null;
   chofer: string | null;
   observaciones: string | null;
@@ -45,7 +47,7 @@ export type ResultadoLectura =
 // gramática que arma la API, y con muchos la rechaza por "too large"): lo que
 // no está escrito vuelve como "" o 0, y la confianza va en listas `dudosos`.
 const CAMPOS_BLOQUE = ["hora_entrada", "hora_salida", "km_inicio", "km_fin", "destinos", "camarografo"] as const;
-const CAMPOS_GENERALES = ["fecha", "patente", "numero_movil", "cliente", "chofer", "observaciones"] as const;
+const CAMPOS_GENERALES = ["fecha", "patente", "mochila", "cliente", "chofer", "observaciones"] as const;
 
 const vacioSiNo = (descripcion: string) => z.string().describe(`${descripcion} "" si no está escrito.`);
 const kilometros = (descripcion: string) =>
@@ -78,7 +80,7 @@ const Respuesta = z.object({
     })
     .describe("Fecha de la planilla (suele estar como 2/12, sin año)."),
   patente: vacioSiNo('Patente del vehículo tal como está escrita (ej. "419", "AG 419", "PG"). Es el dato que identifica al móvil.'),
-  numero_movil: vacioSiNo("Número dentro del círculo, al lado de la patente (no identifica al móvil)."),
+  mochila: vacioSiNo('Número de mochila: el número dentro del círculo, al lado de la patente y debajo de "Pergamino TV". Solo el número (ej. "4"). No identifica al móvil.'),
   cliente: vacioSiNo('Lo escrito en "Servicio para".'),
   chofer: vacioSiNo("Chofer, solo si la planilla tiene un lugar para el chofer y está completo: el nombre completo de la lista de empleados si es claramente uno de ellos; si no, como está escrito."),
   bloques: z.array(Bloque).describe("Siempre los tres bloques, en orden: lapegue, camara1, camara2."),
@@ -91,8 +93,8 @@ const Respuesta = z.object({
 const INSTRUCCIONES = `Leés fotos de planillas de kilómetros en papel de una productora de TV de Pergamino, Argentina. Cada móvil (vehículo) entrega una planilla por día. Los datos se cargan en un sistema interno y una persona los revisa antes de guardarlos.
 
 Cómo es la planilla:
-- Arriba: fecha (casi siempre día/mes sin año, ej. "2/12"), patente del vehículo (a veces completa, a veces solo los números o con las letras chiquitas arriba, ej. "AG 419"), un número dentro de un círculo y "Servicio para" (el cliente).
-- La patente es lo que identifica al móvil: leela con mucho cuidado. Ojo con las letras que parecen números (G y 6, O y 0, B y 8, S y 5, I y 1). El número del círculo no identifica al móvil.
+- Arriba: fecha (casi siempre día/mes sin año, ej. "2/12"), patente del vehículo (a veces completa, a veces solo los números o con las letras chiquitas arriba, ej. "AG 419"), al lado de la patente y debajo de "Pergamino TV" un número dentro de un círculo (el número de mochila: cada mochila de equipo está numerada) y "Servicio para" (el cliente).
+- La patente es lo que identifica al móvil: leela con mucho cuidado. Ojo con las letras que parecen números (G y 6, O y 0, B y 8, S y 5, I y 1). El número del círculo es la mochila, no el móvil.
 - Tres bloques, uno por turno: LAPEGUE (se completa solo a veces), CÁMARA 1 y CÁMARA 2. Cada bloque tiene Hora entrada, Hora salida, KM INICIO, KM FIN, KM TOT, KM EXC 60, Destinos y el nombre del camarógrafo.
 - Al final: Observaciones.
 
@@ -116,7 +118,7 @@ function convertir(r: z.infer<typeof Respuesta>, hoy: string): LecturaPlanilla {
   const dudosos: string[] = [];
   const general = {
     patente: limpiarTexto(r.patente, 20),
-    numero_movil: limpiarTexto(r.numero_movil, 20),
+    mochila: normalizarMochila(r.mochila),
     cliente: limpiarTexto(r.cliente),
     chofer: limpiarTexto(r.chofer, 120),
     observaciones: limpiarTexto(r.observaciones, 2000),
@@ -124,6 +126,8 @@ function convertir(r: z.infer<typeof Respuesta>, hoy: string): LecturaPlanilla {
 
   const fecha = fechaDePlanilla(r.fecha.dia || null, r.fecha.mes || null, r.fecha.anio || null, hoy);
   if (!fecha) dudosos.push("fecha");
+  // Algo escrito en el redondel que no es un número: que lo mire la persona.
+  if (r.mochila.trim() && !general.mochila) dudosos.push("mochila");
   for (const campo of r.dudosos) {
     // Un campo vacío no se marca: no hay nada que revisar.
     if (campo === "fecha" || general[campo] != null) dudosos.push(campo);
@@ -229,7 +233,7 @@ export function lecturaDemo(hoy: string, n: number): LecturaPlanilla {
   return {
     fecha,
     patente: n % 2 ? "009" : "008",
-    numero_movil: "2",
+    mochila: "2",
     cliente: "Noticiero central",
     chofer: null,
     observaciones: n % 2 ? null : "Cubierta trasera con poco aire.",
@@ -259,6 +263,6 @@ export function lecturaDemo(hoy: string, n: number): LecturaPlanilla {
             }
           : null,
     },
-    dudosos: ["numero_movil", "camara1.km_fin", "camara1.destinos"],
+    dudosos: ["mochila", "camara1.km_fin", "camara1.destinos"],
   };
 }

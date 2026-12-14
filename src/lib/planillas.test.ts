@@ -10,6 +10,7 @@ import {
   minutosEntre,
   normalizarHora,
   normalizarKm,
+  normalizarMochila,
   revisarPlanilla,
   type BloqueEntrada,
   type PlanillaEntrada,
@@ -192,4 +193,17 @@ test("diferencias: lista legible de lo que cambió", async () => {
     "Km excedidos: 140 → 40",
   ]);
   assert.deepEqual(diferencias(antes, antes), []);
+});
+
+test("normalizarMochila: solo el número del redondel, sin ceros adelante", () => {
+  assert.equal(normalizarMochila("4"), "4");
+  assert.equal(normalizarMochila("04"), "4");
+  assert.equal(normalizarMochila(" N° 12 "), "12");
+  assert.equal(normalizarMochila("(7)"), "7");
+  assert.equal(normalizarMochila(3), "3");
+  assert.equal(normalizarMochila("0"), "0");
+  assert.equal(normalizarMochila(""), null);
+  assert.equal(normalizarMochila("—"), null);
+  assert.equal(normalizarMochila(null), null);
+  assert.equal(normalizarMochila("123456"), null);
 });

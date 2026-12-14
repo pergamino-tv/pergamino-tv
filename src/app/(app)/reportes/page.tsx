@@ -113,6 +113,7 @@ export default async function PaginaReportes({ searchParams }: PageProps<"/repor
               patente: c.filtros.patente ?? "",
               camarografo: c.filtros.camarografo ?? "",
               cliente: c.filtros.cliente ?? "",
+              mochila: c.filtros.mochila ?? "",
               desde: c.periodo === "rango" ? c.rango.desde : "",
               hasta: c.periodo === "rango" ? c.rango.hasta : "",
             }}
