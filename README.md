@@ -88,21 +88,27 @@ Abrí http://localhost:3000 e ingresá con el usuario admin.
 
 ## 6. Publicar en Vercel
 
-La forma más simple, sin GitHub:
+El código está en GitHub y Vercel lo publica solo cada vez que se sube un cambio a `main`.
 
-```bash
-npx vercel login
-npx vercel link                 # crea el proyecto en tu cuenta
-npx vercel env add NEXT_PUBLIC_SUPABASE_URL
-npx vercel env add NEXT_PUBLIC_SUPABASE_ANON_KEY
-npx vercel env add SUPABASE_SERVICE_ROLE_KEY
-npx vercel env add ANTHROPIC_API_KEY
-npx vercel --prod
-```
+1. En Vercel: **Add New → Project → Import** y elegí el repositorio.
+2. Antes de **Deploy**, en **Environment Variables** cargá:
 
-Al agregar cada variable, marcá los tres entornos (Production, Preview y Development). La app queda en `https://<nombre>.vercel.app`. Si preferís GitHub, subí el repo y en Vercel usá **Add New → Project → Import**, cargando las mismas variables en **Settings → Environment Variables**.
+   | Variable | De dónde sale |
+   |---|---|
+   | `NEXT_PUBLIC_SUPABASE_URL` | Supabase → Project Settings → API |
+   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase → API Keys → *Publishable key* |
+   | `SUPABASE_SERVICE_ROLE_KEY` | Supabase → API Keys → *Secret key* |
+   | `ANTHROPIC_API_KEY` | console.anthropic.com → API Keys |
 
-Cada vez que haya cambios: `npx vercel --prod`.
+3. **Deploy**. La app queda en `https://<nombre>.vercel.app`.
+
+`vercel.json` fija la región de las funciones en Cleveland (`cle1`), al lado de la base de Supabase (us-east-2, Ohio): cada consulta a la base tarda ~1 ms.
+
+Sin GitHub también se puede: `npx vercel login`, `npx vercel link`, `npx vercel env add …` (las cuatro variables) y `npx vercel --prod`.
+
+### Dónde quedan los datos
+
+Vercel solo corre la app: los datos (planillas, empleados, multas, inventario) y las fotos están en **Supabase**. En el plan gratis de Supabase el proyecto se pausa tras una semana sin uso (no se borra), no hay copias de seguridad automáticas y el espacio para fotos es de 1 GB. Para uso diario conviene el plan **Pro** (copias diarias, sin pausas y mucho más espacio).
 
 ## 7. Instalar en el iPhone
 
