@@ -40,7 +40,7 @@ export default async function PaginaMultas({ searchParams }: PageProps<"/multas"
         subtitulo="Quién manejaba cada móvil en el día y la hora de cada multa"
         acciones={
           <EnlaceBoton href="/multas/nueva" variante="rojo" icono={FileUp}>
-            Cargar multa
+            Cargar multas
           </EnlaceBoton>
         }
       />

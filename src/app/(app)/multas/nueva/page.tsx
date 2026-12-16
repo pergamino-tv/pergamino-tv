@@ -7,14 +7,14 @@ import { listarEmpleados, listarMultas, listarVehiculos } from "@/lib/datos";
 import { hoyISO } from "@/lib/formato";
 import { ahora } from "@/lib/reloj";
 
-export const metadata: Metadata = { title: "Cargar multa" };
+export const metadata: Metadata = { title: "Cargar multas" };
 
 export default async function PaginaNuevaMulta() {
   await requerirAdmin();
-  const [{ vehiculos }, { empleados }, { faltaTabla }, ms] = await Promise.all([listarVehiculos(), listarEmpleados(), listarMultas(), ahora()]);
+  const [{ vehiculos }, { empleados }, { multas, faltaTabla }, ms] = await Promise.all([listarVehiculos(), listarEmpleados(), listarMultas(), ahora()]);
   return (
     <>
-      <Encabezado titulo="Cargar multa" subtitulo="Foto o PDF → la IA la lee → se cruza con las planillas" volver={{ href: "/multas", texto: "Multas" }} />
+      <Encabezado titulo="Cargar multas" subtitulo="Una o muchas: fotos o PDF → la IA las lee → revisás cada una" volver={{ href: "/multas", texto: "Multas" }} />
       {faltaTabla ? (
         <FaltaTabla que="las multas" archivo="supabase/migrations/20261215120000_multas.sql" />
       ) : (
@@ -22,6 +22,7 @@ export default async function PaginaNuevaMulta() {
           moviles={vehiculos.map(({ id, codigo, patente, dominio }) => ({ id, codigo, patente, dominio }))}
           empleados={empleados.map(({ id, nombre, activo }) => ({ id, nombre, activo }))}
           hoy={hoyISO(ms)}
+          actasCargadas={multas.map((m) => m.numero_acta).filter((n): n is string => Boolean(n))}
         />
       )}
     </>
