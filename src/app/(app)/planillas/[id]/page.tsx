@@ -6,7 +6,7 @@ import { borrarPlanillas } from "@/app/(app)/planillas/acciones";
 import { BotonBorrarUno } from "@/components/borrar-con-clave";
 import { BotonImportes } from "@/components/boton-importes";
 import { Encabezado } from "@/components/encabezado";
-import { VisorFoto } from "@/components/planillas/visor-foto";
+import { FotosPlanillaGuardada } from "@/components/planillas/visor-foto";
 import { EnlaceBoton, Insignia, Tarjeta } from "@/components/ui";
 import { obtenerUsuario } from "@/lib/auth";
 import { detallePlanilla, listarVehiculos, nombresEmpleados } from "@/lib/datos";
@@ -97,7 +97,7 @@ export default async function PaginaPlanilla({ params }: PageProps<"/planillas/[
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-start lg:gap-6">
         <div className="lg:sticky lg:top-6">
-          <VisorFoto fotos={p.fotosUrl.map((f) => f.url).filter((u): u is string => Boolean(u))} />
+          <FotosPlanillaGuardada id={p.id} editable={esAdmin} fotos={p.fotosUrl.flatMap((f) => (f.url ? [{ ruta: f.ruta, url: f.url }] : []))} />
         </div>
 
         <div className="space-y-4">

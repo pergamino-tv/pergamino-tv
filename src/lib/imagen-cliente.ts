@@ -41,7 +41,8 @@ async function abrirHeic(archivo: File): Promise<ImageBitmap> {
   }
 }
 
-async function abrirImagen(archivo: File): Promise<ImageBitmap | HTMLImageElement> {
+/** Abre una foto (también las HEIC del iPhone) respetando la orientación con que se sacó. */
+export async function abrirImagen(archivo: File): Promise<ImageBitmap | HTMLImageElement> {
   try {
     // Respeta la orientación con que la sacó el celular.
     return await createImageBitmap(archivo, { imageOrientation: "from-image" });

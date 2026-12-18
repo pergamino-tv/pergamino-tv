@@ -224,6 +224,7 @@ export function FormularioPlanilla({
   id,
   alGuardar,
   alDescartar,
+  alEditarFoto,
 }: {
   inicial: FormPlanilla;
   dudosos?: string[];
@@ -245,6 +246,8 @@ export function FormularioPlanilla({
   id?: string;
   alGuardar: (id: string) => void;
   alDescartar?: () => void;
+  /** Recortar o girar la foto antes de guardar (devuelve un texto si falló). */
+  alEditarFoto?: (indice: number, archivo: File) => Promise<string | null | void>;
 }) {
   const [f, setF] = useState(inicial);
   const [tocados, setTocados] = useState<Set<string>>(() => new Set());
@@ -364,7 +367,7 @@ export function FormularioPlanilla({
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-start lg:gap-6">
       <div className="lg:sticky lg:top-6">
-        <VisorFoto fotos={fotos} />
+        <VisorFoto fotos={fotos} alEditar={alEditarFoto} />
       </div>
 
       <div className="space-y-4">

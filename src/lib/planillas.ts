@@ -494,6 +494,7 @@ export type VersionPlanilla = {
   observaciones: string | null;
   km_total?: number;
   km_exceso?: number;
+  fotos?: string[];
   bloques: VersionBloque[];
 };
 
@@ -524,6 +525,9 @@ export function diferencias(
   }
   if (antes.chofer_id !== despues.chofer_id) lineas.push(`Chofer: ${mostrar(emp(antes.chofer_id))} → ${mostrar(emp(despues.chofer_id))}`);
   if (antes.modo !== despues.modo) lineas.push(`Cálculo: ${NOMBRE_MODO[antes.modo]} → ${NOMBRE_MODO[despues.modo]}`);
+  if (antes.fotos && despues.fotos && antes.fotos.join() !== despues.fotos.join()) {
+    lineas.push(antes.fotos.length === despues.fotos.length ? "Se editó la foto (recorte o giro)" : "Cambiaron las fotos");
+  }
 
   for (const tipo of TIPOS_BLOQUE) {
     const a = antes.bloques.find((b) => b.tipo === tipo);

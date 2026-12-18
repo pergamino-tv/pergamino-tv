@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Camera, CheckCircle2, ChevronLeft, ImagePlus, Loader2, RotateCcw, TriangleAlert, X } from "lucide-react";
-import { subirFotoPlanilla } from "@/app/(app)/planillas/acciones";
+import { Camera, CheckCircle2, ChevronLeft, Crop, ImagePlus, Loader2, RotateCcw, TriangleAlert, X } from "lucide-react";
+import { descartarFotoPlanilla, subirFotoPlanilla } from "@/app/(app)/planillas/acciones";
 import type { RespuestaLectura } from "@/app/api/planillas/leer/route";
+import { EditorFoto } from "@/components/editor-foto";
 import { FormularioPlanilla, formDesdeLectura, type MovilElegible } from "@/components/planillas/formulario-planilla";
 import { clasesBoton, Tarjeta } from "@/components/ui";
 import type { LecturaPlanilla } from "@/lib/ia/leer-planilla";
@@ -71,6 +72,7 @@ export function CargaPlanillas({
   const router = useRouter();
   const [items, setItems] = useState<Item[]>([]);
   const [activa, setActiva] = useState<string | null>(null);
+  const [editando, setEditando] = useState<string | null>(null);
   const cola = useRef<Promise<void>>(Promise.resolve());
   const leyendo = useRef(0);
   const esperando = useRef<(() => void)[]>([]);
@@ -125,8 +127,34 @@ export function CargaPlanillas({
   }
 
   function quitar(clave: string) {
+    const item = items.find((i) => i.clave === clave);
+    // La foto ya subida no queda guardada en ningún lado: se borra.
+    if (item?.ruta && item.estado !== "guardada") void descartarFotoPlanilla(item.ruta);
     setItems((lista) => lista.filter((i) => i.clave !== clave));
     if (activa === clave) setActiva(null);
+  }
+
+  /** La foto editada reemplaza a la anterior: se vuelve a subir y (desde la lista) a leer. */
+  function cambiarFoto(item: Item, archivo: File, leerDeNuevo: boolean): Promise<string | void> | void {
+    const vista = URL.createObjectURL(archivo);
+    vistas.current.push(vista);
+    const vieja = item.ruta;
+    if (leerDeNuevo) {
+      const nuevo: Item = { ...item, archivo, vista, ruta: undefined, lectura: undefined, aviso: null, estado: "preparando" };
+      setItems((lista) => lista.map((i) => (i.clave === item.clave ? nuevo : i)));
+      if (vieja) void descartarFotoPlanilla(vieja);
+      procesar(nuevo);
+      return;
+    }
+    return (async () => {
+      const jpeg = await achicarFoto(archivo, 2000, 0.85);
+      const datos = new FormData();
+      datos.set("archivo", new File([jpeg], "planilla.jpg", { type: "image/jpeg" }));
+      const r = await subirFotoPlanilla(datos);
+      if ("error" in r) return r.error;
+      actualizar(item.clave, { archivo, vista, ruta: r.ruta });
+      if (vieja) void descartarFotoPlanilla(vieja);
+    })();
   }
 
   function alGuardar(clave: string, id: string) {
@@ -169,12 +197,14 @@ export function CargaPlanillas({
           rutas={[item.ruta]}
           alGuardar={(id) => alGuardar(item.clave, id)}
           alDescartar={() => quitar(item.clave)}
+          alEditarFoto={(_, archivo) => Promise.resolve(cambiarFoto(item, archivo, false))}
         />
       </div>
     );
   }
 
   const pendientes = items.filter((i) => i.estado === "lista").length;
+  const enEdicion = items.find((i) => i.clave === editando);
   const guardadas = items.filter((i) => i.estado === "guardada").length;
 
   return (
@@ -208,11 +238,32 @@ export function CargaPlanillas({
           <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {items.map((i) => (
               <li key={i.clave}>
-                <TarjetaFoto item={i} moviles={moviles} cubiertos={cubiertos} alRevisar={() => setActiva(i.clave)} alQuitar={() => quitar(i.clave)} alReintentar={() => procesar(i)} />
+                <TarjetaFoto
+                  item={i}
+                  moviles={moviles}
+                  cubiertos={cubiertos}
+                  alRevisar={() => setActiva(i.clave)}
+                  alQuitar={() => quitar(i.clave)}
+                  alReintentar={() => procesar(i)}
+                  alEditar={() => setEditando(i.clave)}
+                />
               </li>
             ))}
           </ul>
         </>
+      )}
+
+      {enEdicion && (
+        <EditorFoto
+          fuente={enEdicion.archivo}
+          titulo="Recortar o girar la planilla"
+          boton="Usar esta foto"
+          alCancelar={() => setEditando(null)}
+          alListo={(archivo) => {
+            setEditando(null);
+            cambiarFoto(enEdicion, archivo, true);
+          }}
+        />
       )}
     </div>
   );
@@ -225,6 +276,7 @@ function TarjetaFoto({
   alRevisar,
   alQuitar,
   alReintentar,
+  alEditar,
 }: {
   item: Item;
   moviles: MovilElegible[];
@@ -232,6 +284,7 @@ function TarjetaFoto({
   alRevisar: () => void;
   alQuitar: () => void;
   alReintentar: () => void;
+  alEditar: () => void;
 }) {
   const l = item.lectura;
   const bloques = l ? TIPOS_BLOQUE.map((t) => (l.bloques[t] ? { tipo: t, ...l.bloques[t]! } : null)).filter((b) => b !== null) : [];
@@ -267,10 +320,16 @@ function TarjetaFoto({
           </p>
         )}
         {item.aviso && item.estado === "lista" && <p className="mt-0.5 line-clamp-2 text-xs text-amber-800">{item.aviso}</p>}
-        <div className="mt-auto pt-2">
+        <div className="mt-auto flex flex-wrap gap-2 pt-2">
           {item.estado === "lista" && (
             <button type="button" onClick={alRevisar} className={`${clasesBoton("negro")} h-9 px-4 text-sm`}>
               Revisar y guardar
+            </button>
+          )}
+          {(item.estado === "lista" || item.estado === "error") && (
+            <button type="button" onClick={alEditar} className={`${clasesBoton("blanco")} h-9 px-3 text-sm`}>
+              <Crop className="size-4" aria-hidden />
+              Editar foto
             </button>
           )}
           {item.estado === "error" && (

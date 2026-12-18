@@ -3,13 +3,15 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Camera, Hash, ImagePlus, LoaderCircle, Star, Trash2, X } from "lucide-react";
+import { Camera, Crop, Hash, ImagePlus, LoaderCircle, Star, Trash2, X } from "lucide-react";
 import {
   borrarFotoProducto,
   hacerFotoPrincipal,
   marcarFotoDeSerie,
+  reemplazarFotoProducto,
   subirFotoProducto,
 } from "@/app/(app)/productos/acciones";
+import { EditorFoto } from "@/components/editor-foto";
 import { IconoCategoria } from "@/components/icono-categoria";
 import { ACEPTA_FOTOS, fotoConMiniatura } from "@/lib/imagen-cliente";
 import type { FotoProducto } from "@/lib/tipos";
@@ -119,6 +121,7 @@ export function FotosPendientes({
 }) {
   const [procesando, setProcesando] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [editando, setEditando] = useState<FotoLista | null>(null);
 
   useEffect(() => alProcesar(procesando), [procesando, alProcesar]);
 
@@ -156,6 +159,15 @@ export function FotosPendientes({
             >
               <X className="size-4" aria-hidden />
             </button>
+            <button
+              type="button"
+              aria-label="Recortar o girar la foto"
+              title="Recortar o girar"
+              onClick={() => setEditando(f)}
+              className="absolute top-1.5 right-11 grid size-8 place-items-center rounded-full bg-zinc-900/70 text-white"
+            >
+              <Crop className="size-4" aria-hidden />
+            </button>
             <label className="mt-1.5 flex items-center gap-1.5 text-xs text-zinc-600">
               <input
                 type="checkbox"
@@ -176,6 +188,20 @@ export function FotosPendientes({
         <BotonElegir alElegir={elegir} texto={fotos.length ? "Agregar más" : "Agregar fotos"} />
       </div>
       {error && <Aviso>{error}</Aviso>}
+      {editando && (
+        <EditorFoto
+          fuente={editando.foto}
+          titulo="Recortar o girar la foto"
+          alCancelar={() => setEditando(null)}
+          alListo={async (archivo) => {
+            const { foto, miniatura } = await fotoConMiniatura(archivo);
+            const vista = URL.createObjectURL(miniatura);
+            URL.revokeObjectURL(editando.vista);
+            setFotos((previas) => previas.map((x) => (x.clave === editando.clave ? { ...x, foto, miniatura, vista } : x)));
+            setEditando(null);
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -197,6 +223,7 @@ export function AdministrarFotos({ productoId, fotos }: { productoId: string; fo
   const [subiendo, setSubiendo] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [ocupada, setOcupada] = useState<string | null>(null);
+  const [editando, setEditando] = useState<FotoProducto | null>(null);
   const [, iniciar] = useTransition();
 
   async function elegir(archivos: File[]) {
@@ -262,6 +289,9 @@ export function AdministrarFotos({ productoId, fotos }: { productoId: string; fo
                 onClick={() => accion(f.id, () => marcarFotoDeSerie(f.id, !f.es_numero_serie))}
                 icono={<Hash className="size-4" aria-hidden />}
               />
+              {f.url && (
+                <BotonFoto titulo="Recortar o girar la foto" onClick={() => setEditando(f)} icono={<Crop className="size-4" aria-hidden />} />
+              )}
               <BotonFoto
                 titulo="Borrar foto"
                 peligro
@@ -279,6 +309,25 @@ export function AdministrarFotos({ productoId, fotos }: { productoId: string; fo
         <BotonElegir alElegir={elegir} texto="Agregar fotos" />
       </div>
       {error && <Aviso>{error}</Aviso>}
+      {editando?.url && (
+        <EditorFoto
+          fuente={editando.url}
+          titulo="Recortar o girar la foto"
+          boton="Guardar"
+          alCancelar={() => setEditando(null)}
+          alListo={async (archivo) => {
+            const { foto, miniatura } = await fotoConMiniatura(archivo);
+            const datos = new FormData();
+            datos.set("foto_id", editando.id);
+            datos.set("foto", new File([foto], "foto.jpg", { type: "image/jpeg" }));
+            datos.set("miniatura", new File([miniatura], "miniatura.jpg", { type: "image/jpeg" }));
+            const r = await reemplazarFotoProducto(datos);
+            if ("error" in r) return r.error;
+            setEditando(null);
+            router.refresh();
+          }}
+        />
+      )}
       <p className="text-xs text-zinc-500">
         La principal es la que se ve en las listas. Marcá con <Hash className="inline size-3" aria-label="#" /> la foto donde se lee el N° de serie.
       </p>

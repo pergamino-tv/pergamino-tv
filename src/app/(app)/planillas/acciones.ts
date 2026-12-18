@@ -1,14 +1,15 @@
 "use server";
 
 import { z } from "zod";
-import { obtenerUsuario } from "@/lib/auth";
+import { obtenerUsuario, requerirAdmin } from "@/lib/auth";
 import { MAX_CLAVE, mensajeErrorBorrar, type ResultadoBorrar } from "@/lib/borrar";
 import { datosCambiaron } from "@/lib/cache";
 import { BUCKET_PLANILLAS, contextoKmPlanilla, kmCubiertos } from "@/lib/datos";
 import { MODO_DEMO } from "@/lib/demo/modo";
 import { RE_UUID } from "@/lib/documentos";
 import { hoyISO } from "@/lib/formato";
-import { RE_FOTO_PLANILLA, revisarPlanilla, TIPOS_BLOQUE, type PlanillaEntrada } from "@/lib/planillas";
+import { RE_FOTO_PLANILLA, revisarPlanilla, TIPOS_BLOQUE, type PlanillaEntrada, type TipoBloque } from "@/lib/planillas";
+import { crearClienteAdmin } from "@/lib/supabase/admin";
 import { crearClienteServidor } from "@/lib/supabase/server";
 
 const MAX_BYTES = 4 * 1024 * 1024;
@@ -165,4 +166,74 @@ export async function borrarPlanillas(ids: string[], clave: string): Promise<Res
   }
   datosCambiaron();
   return { borradas: lista.data.length };
+}
+
+/**
+ * Foto subida en la carga que ya no se usa (se editó o se descartó la
+ * planilla). La base solo deja borrar fotos que ninguna planilla guardada usa.
+ */
+export async function descartarFotoPlanilla(ruta: string): Promise<void> {
+  await obtenerUsuario();
+  if (MODO_DEMO || typeof ruta !== "string" || !RE_FOTO_PLANILLA.test(ruta)) return;
+  const supabase = await crearClienteServidor();
+  await supabase.storage.from(BUCKET_PLANILLAS).remove([ruta]);
+}
+
+/**
+ * Reemplaza una foto de una planilla guardada por la versión editada
+ * (recortada o girada). Solo administradores; queda en el historial de
+ * correcciones, como cualquier otro cambio.
+ */
+export async function editarFotoPlanilla(formData: FormData): Promise<{ ok: true } | { error: string }> {
+  const usuario = await requerirAdmin();
+  const id = String(formData.get("id") ?? "");
+  const vieja = String(formData.get("ruta") ?? "");
+  const archivo = formData.get("archivo");
+  if (!RE_UUID.test(id) || !RE_FOTO_PLANILLA.test(vieja)) return { error: "Foto no válida." };
+  if (!(archivo instanceof File) || archivo.size === 0) return { error: "No llegó la foto. Probá de nuevo." };
+  if (archivo.size > MAX_BYTES) return { error: "La foto es demasiado pesada." };
+  const bytes = new Uint8Array(await archivo.arrayBuffer());
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return { error: "El archivo no es una foto JPEG." };
+  if (MODO_DEMO) return { error: "En el modo demo no se guardan cambios." };
+
+  // Las planillas no se modifican directo (ni los administradores): se usa la
+  // clave del servidor, después de comprobar que quien llama es administrador.
+  const admin = crearClienteAdmin();
+  const { data: planilla } = await admin
+    .from("planillas")
+    .select(
+      "ubicacion_id, fecha, cliente, patente_planilla, movil_planilla, chofer_id, modo, km_cubiertos, tarifa_km, km_total, km_exceso, observaciones, fotos, planilla_bloques(tipo, hora_entrada, hora_salida, km_inicio, km_fin, km_total, km_exceso, destinos, camarografo, empleado_id)",
+    )
+    .eq("id", id)
+    .maybeSingle();
+  const fotos = (planilla?.fotos ?? []) as string[];
+  if (!planilla || !fotos.includes(vieja)) return { error: "Esa foto ya no está en la planilla. Recargá la página." };
+
+  const nueva = `${crypto.randomUUID()}/${Date.now()}.jpg`;
+  const subida = await admin.storage.from(BUCKET_PLANILLAS).upload(nueva, bytes, { contentType: "image/jpeg", upsert: false });
+  if (subida.error) return { error: "No se pudo subir la foto. Probá de nuevo." };
+
+  const nuevas = fotos.map((f) => (f === vieja ? nueva : f));
+  const { error } = await admin.from("planillas").update({ fotos: nuevas, updated_by: usuario.id }).eq("id", id);
+  if (error) {
+    await admin.storage.from(BUCKET_PLANILLAS).remove([nueva]);
+    console.error("editarFotoPlanilla:", error);
+    return { error: "No se pudo guardar la foto. Probá de nuevo." };
+  }
+  // En el historial, igual que una corrección (mismo formato que planilla_json en la base).
+  const { planilla_bloques: bloques, ...datos } = planilla as typeof planilla & { planilla_bloques: Record<string, unknown>[] };
+  const hora = (h: unknown) => (typeof h === "string" ? h.slice(0, 5) : null);
+  const antes = {
+    ...datos,
+    bloques: [...bloques]
+      .sort((a, b) => TIPOS_BLOQUE.indexOf(a.tipo as TipoBloque) - TIPOS_BLOQUE.indexOf(b.tipo as TipoBloque))
+      .map((b) => ({ ...b, hora_entrada: hora(b.hora_entrada), hora_salida: hora(b.hora_salida) })),
+  };
+  const { error: errorHistorial } = await admin
+    .from("planilla_cambios")
+    .insert({ planilla_id: id, cambiado_por: usuario.id, antes, despues: { ...antes, fotos: nuevas }, motivo: "Foto editada (recorte o giro)." });
+  if (errorHistorial) console.error("editarFotoPlanilla (historial):", errorHistorial);
+  await admin.storage.from(BUCKET_PLANILLAS).remove([vieja]);
+  datosCambiaron();
+  return { ok: true };
 }

@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Camera, CheckCircle2, ChevronLeft, FileText, FileUp, Files, Loader2, RotateCcw, TriangleAlert, X } from "lucide-react";
-import { subirArchivoMulta } from "@/app/(app)/multas/acciones";
+import { Camera, CheckCircle2, ChevronLeft, Crop, FileText, FileUp, Files, Loader2, RotateCcw, TriangleAlert, X } from "lucide-react";
+import { descartarArchivoMulta, subirArchivoMulta } from "@/app/(app)/multas/acciones";
 import type { RespuestaLecturaMulta } from "@/app/api/multas/leer/route";
+import { EditorFoto } from "@/components/editor-foto";
 import { FormularioMulta, formDesdeLecturaMulta } from "@/components/multas/formulario-multa";
 import { clasesBoton, Tarjeta } from "@/components/ui";
 import { formatearFechaSola, formatearPesos } from "@/lib/formato";
@@ -79,6 +80,7 @@ export function CargaMulta({
   const router = useRouter();
   const [items, setItems] = useState<Item[]>([]);
   const [activa, setActiva] = useState<string | null>(null);
+  const [editando, setEditando] = useState<{ clave: string; indice: number } | null>(null);
   const cola = useRef<Promise<void>>(Promise.resolve());
   const leyendo = useRef(0);
   const esperando = useRef<(() => void)[]>([]);
@@ -151,8 +153,22 @@ export function CargaMulta({
   }
 
   function quitar(clave: string) {
+    const item = items.find((i) => i.clave === clave);
+    // Los archivos ya subidos no quedan en ninguna multa: se borran.
+    if (item && item.estado !== "guardada") item.rutas?.forEach((r) => void descartarArchivoMulta(r));
     setItems((lista) => lista.filter((i) => i.clave !== clave));
     if (activa === clave) setActiva(null);
+  }
+
+  /** Foto editada desde la lista: reemplaza a la original y la multa se vuelve a subir y a leer. */
+  function cambiarFoto(item: Item, indice: number, archivo: File) {
+    const archivos = item.archivos.map((a, i) => (i === indice ? archivo : a));
+    const url = URL.createObjectURL(archivo);
+    vistas.current.push(url);
+    const nuevo: Item = { ...item, archivos, vistas: item.vistas.map((v, i) => (i === indice ? { url, pdf: false } : v)), rutas: undefined, lectura: undefined, aviso: null, estado: "preparando" };
+    item.rutas?.forEach((r) => void descartarArchivoMulta(r));
+    setItems((lista) => lista.map((i) => (i.clave === item.clave ? nuevo : i)));
+    procesar(nuevo);
   }
 
   function alGuardar(clave: string, id: string) {
@@ -204,8 +220,7 @@ export function CargaMulta({
           moviles={moviles}
           empleados={empleados}
           hoy={hoy}
-          archivos={item.vistas}
-          rutas={item.rutas}
+          adjuntos={item.vistas.map((v, i) => ({ ...v, ruta: item.rutas![i], nueva: true }))}
           alGuardar={(id) => alGuardar(item.clave, id)}
           alDescartar={() => quitar(item.clave)}
         />
@@ -297,12 +312,33 @@ export function CargaMulta({
                   alRevisar={() => setActiva(i.clave)}
                   alQuitar={() => quitar(i.clave)}
                   alReintentar={() => procesar(i)}
+                  alEditar={() => {
+                    const indice = i.archivos.findIndex((a) => !esPdf(a));
+                    if (indice >= 0) setEditando({ clave: i.clave, indice });
+                  }}
                 />
               </li>
             ))}
           </ul>
         </>
       )}
+      {editando && (() => {
+        const enEdicion = items.find((x) => x.clave === editando.clave);
+        const original = enEdicion?.archivos[editando.indice];
+        if (!enEdicion || !original) return null;
+        return (
+          <EditorFoto
+            fuente={original}
+            titulo="Recortar o girar la multa"
+            boton="Usar esta foto"
+            alCancelar={() => setEditando(null)}
+            alListo={(archivo) => {
+              setEditando(null);
+              cambiarFoto(enEdicion, editando.indice, archivo);
+            }}
+          />
+        );
+      })()}
     </div>
   );
 }
@@ -314,6 +350,7 @@ function TarjetaMulta({
   alRevisar,
   alQuitar,
   alReintentar,
+  alEditar,
 }: {
   item: Item;
   moviles: Movil[];
@@ -321,6 +358,7 @@ function TarjetaMulta({
   alRevisar: () => void;
   alQuitar: () => void;
   alReintentar: () => void;
+  alEditar: () => void;
 }) {
   const l = item.lectura;
   const movil = l ? buscarMovil(l.dominio, moviles) : null;
@@ -376,10 +414,16 @@ function TarjetaMulta({
           </>
         )}
         {item.aviso && item.estado === "lista" && <p className="mt-0.5 line-clamp-2 text-xs text-amber-800">{item.aviso}</p>}
-        <div className="mt-auto pt-2">
+        <div className="mt-auto flex flex-wrap gap-2 pt-2">
           {item.estado === "lista" && (
             <button type="button" onClick={alRevisar} className={`${clasesBoton("negro")} h-9 px-4 text-sm`}>
               Revisar y guardar
+            </button>
+          )}
+          {(item.estado === "lista" || item.estado === "error") && item.archivos.some((a) => !esPdf(a)) && (
+            <button type="button" onClick={alEditar} className={`${clasesBoton("blanco")} h-9 px-3 text-sm`}>
+              <Crop className="size-4" aria-hidden />
+              Editar foto
             </button>
           )}
           {item.estado === "error" && (

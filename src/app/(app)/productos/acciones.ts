@@ -143,6 +143,34 @@ async function fotoDe(supabase: Cliente, fotoId: string) {
   return data;
 }
 
+/** Reemplaza una foto guardada por la versión editada (recortada o girada); mantiene su lugar. */
+export async function reemplazarFotoProducto(formData: FormData): Promise<{ ok: true } | { error: string }> {
+  await requerirAdmin();
+  if (MODO_DEMO) return { error: "En el modo demo no se guarda nada." };
+  const foto = formData.get("foto");
+  const miniatura = formData.get("miniatura");
+  if (!(foto instanceof File) || !(miniatura instanceof File) || foto.size === 0) return { error: "No llegó la foto." };
+  if (foto.size + miniatura.size > MAX_BYTES) return { error: "La foto es demasiado pesada." };
+  const [bytes, bytesMin] = await Promise.all([foto.arrayBuffer(), miniatura.arrayBuffer()]).then((b) => b.map((x) => new Uint8Array(x)));
+  if (!esJpeg(bytes) || !esJpeg(bytesMin)) return { error: "El archivo no es una foto JPEG." };
+
+  const supabase = await crearClienteServidor();
+  const anterior = await fotoDe(supabase, String(formData.get("foto_id") ?? ""));
+  if (!anterior) return { error: "La foto ya no existe." };
+  const ruta = `${anterior.producto_id.toLowerCase()}/${Date.now()}.jpg`;
+  const subida = await supabase.storage.from(BUCKET).upload(ruta, bytes, { contentType: "image/jpeg" });
+  if (subida.error) return { error: "No se pudo subir la foto. Probá de nuevo." };
+  await supabase.storage.from(BUCKET).upload(ruta.replace(".jpg", "-min.jpg"), bytesMin, { contentType: "image/jpeg" });
+  const { error } = await supabase.from("producto_fotos").update({ ruta }).eq("id", anterior.id);
+  if (error) {
+    await supabase.storage.from(BUCKET).remove([ruta, ruta.replace(".jpg", "-min.jpg")]);
+    return { error: "No se pudo guardar la foto. Probá de nuevo." };
+  }
+  await supabase.storage.from(BUCKET).remove([anterior.ruta, anterior.ruta.replace(/\.jpg$/, "-min.jpg")]);
+  datosCambiaron();
+  return { ok: true };
+}
+
 export async function borrarFotoProducto(fotoId: string): Promise<{ ok: true } | { error: string }> {
   await requerirAdmin();
   if (MODO_DEMO) return { error: "En el modo demo no se borra nada." };

@@ -2,15 +2,30 @@
 
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import { ImageOff, Maximize2, RotateCw, X, ZoomIn, ZoomOut } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { editarFotoPlanilla } from "@/app/(app)/planillas/acciones";
+import { Crop, ImageOff, Maximize2, RotateCw, X, ZoomIn, ZoomOut } from "lucide-react";
+import { EditorFoto } from "@/components/editor-foto";
+import { achicarFoto } from "@/lib/imagen-cliente";
 
 /**
  * Foto de la planilla al lado del formulario. Tocándola se abre en grande,
  * con zoom y para girarla (las fotos de celular a veces quedan acostadas).
+ * Con `alEditar`, también se puede recortar y girar la foto de verdad.
  */
-export function VisorFoto({ fotos, className = "" }: { fotos: string[]; className?: string }) {
+export function VisorFoto({
+  fotos,
+  className = "",
+  alEditar,
+}: {
+  fotos: string[];
+  className?: string;
+  /** Guarda la foto editada en lugar de la que se ve; devuelve un texto si falló. */
+  alEditar?: (indice: number, archivo: File) => Promise<string | null | void>;
+}) {
   const [actual, setActual] = useState(0);
   const [abierta, setAbierta] = useState(false);
+  const [editando, setEditando] = useState(false);
   const [giro, setGiro] = useState(0);
   const [zoom, setZoom] = useState(1);
   const url = fotos[Math.min(actual, fotos.length - 1)];
@@ -66,7 +81,32 @@ export function VisorFoto({ fotos, className = "" }: { fotos: string[]; classNam
           <RotateCw className="size-3.5" aria-hidden />
           Girar
         </button>
+        {alEditar && (
+          <button
+            type="button"
+            onClick={() => setEditando(true)}
+            className="inline-flex h-8 items-center gap-1.5 rounded-full bg-zinc-900 px-3 text-xs font-semibold text-white"
+          >
+            <Crop className="size-3.5" aria-hidden />
+            Editar foto
+          </button>
+        )}
       </div>
+
+      {editando && alEditar && (
+        <EditorFoto
+          fuente={url}
+          titulo="Editar la foto de la planilla"
+          boton="Guardar"
+          alCancelar={() => setEditando(false)}
+          alListo={async (archivo) => {
+            const problema = await alEditar(Math.min(actual, fotos.length - 1), archivo);
+            if (problema) return problema;
+            setGiro(0);
+            setEditando(false);
+          }}
+        />
+      )}
 
       {abierta &&
         createPortal(
@@ -104,5 +144,40 @@ export function VisorFoto({ fotos, className = "" }: { fotos: string[]; classNam
           document.body,
         )}
     </div>
+  );
+}
+
+/** Fotos de una planilla guardada; los administradores pueden recortarlas o girarlas. */
+export function FotosPlanillaGuardada({
+  id,
+  fotos,
+  editable,
+  className,
+}: {
+  id: string;
+  fotos: { ruta: string; url: string }[];
+  editable: boolean;
+  className?: string;
+}) {
+  const router = useRouter();
+  return (
+    <VisorFoto
+      className={className}
+      fotos={fotos.map((f) => f.url)}
+      alEditar={
+        editable
+          ? async (indice, archivo) => {
+              const jpeg = await achicarFoto(archivo, 2000, 0.85);
+              const datos = new FormData();
+              datos.set("id", id);
+              datos.set("ruta", fotos[indice].ruta);
+              datos.set("archivo", new File([jpeg], "planilla.jpg", { type: "image/jpeg" }));
+              const r = await editarFotoPlanilla(datos);
+              if ("error" in r) return r.error;
+              router.refresh();
+            }
+          : undefined
+      }
+    />
   );
 }

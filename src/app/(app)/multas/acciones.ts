@@ -39,6 +39,19 @@ export async function subirArchivoMulta(formData: FormData): Promise<{ ruta: str
   return { ruta };
 }
 
+/**
+ * Archivo subido que no quedó en ninguna multa (se editó la foto o se
+ * descartó la carga): se borra. Si alguna multa lo usa, no se toca.
+ */
+export async function descartarArchivoMulta(ruta: string): Promise<void> {
+  await requerirAdmin();
+  if (MODO_DEMO || typeof ruta !== "string" || !RE_ARCHIVO_MULTA.test(ruta)) return;
+  const supabase = await crearClienteServidor();
+  const { data, error } = await supabase.from("multas").select("id").contains("archivos", [ruta]).limit(1);
+  if (error || (data && data.length > 0)) return;
+  await supabase.storage.from(BUCKET_MULTAS).remove([ruta]);
+}
+
 /** Quién manejaba: cruza el móvil, la fecha y la hora con las planillas. */
 export async function proponerResponsableMulta(ubicacionId: string, fecha: string, hora: string | null): Promise<Propuesta | null> {
   await requerirAdmin();
@@ -99,6 +112,10 @@ export async function guardarMulta(entrada: EntradaMulta, opciones: z.input<type
     ...(o.data.id ? {} : { lectura_ia: o.data.lectura && JSON.stringify(o.data.lectura).length < 20_000 ? o.data.lectura : null }),
   };
   const supabase = await crearClienteServidor();
+  // Al corregir: los archivos que se reemplazaron (una foto editada) se borran después de guardar.
+  const anteriores = o.data.id
+    ? (((await supabase.from("multas").select("archivos").eq("id", o.data.id).maybeSingle()).data?.archivos ?? []) as string[])
+    : [];
   const escribir = (f: Partial<typeof fila>) =>
     o.data.id ? supabase.from("multas").update(f).eq("id", o.data.id).select("id").maybeSingle() : supabase.from("multas").insert(f).select("id").single();
   let { data, error } = await escribir(fila);
@@ -116,6 +133,8 @@ export async function guardarMulta(entrada: EntradaMulta, opciones: z.input<type
     return { error: "No se pudo guardar la multa. Probá de nuevo." };
   }
   if (!data) return { error: "La multa no existe." };
+  const sobran = anteriores.filter((r) => !o.data.archivos.includes(r) && RE_ARCHIVO_MULTA.test(r));
+  if (sobran.length) await supabase.storage.from(BUCKET_MULTAS).remove(sobran);
   datosCambiaron();
   return { id: data.id as string };
 }

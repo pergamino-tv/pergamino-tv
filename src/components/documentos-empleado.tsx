@@ -1,8 +1,9 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Camera, CircleAlert, CircleCheck, LoaderCircle, RefreshCw, X } from "lucide-react";
+import { Camera, CircleAlert, CircleCheck, Crop, LoaderCircle, RefreshCw, X } from "lucide-react";
 import { descartarFoto, leerFotosDocumento, subirDocumento } from "@/app/(app)/empleados/documentos";
+import { EditorFoto } from "@/components/editor-foto";
 import { Tarjeta } from "@/components/ui";
 import {
   campoFoto,
@@ -61,6 +62,7 @@ export function DocumentosEmpleado({
   // Copia al día para leer el estado dentro de las funciones asíncronas.
   const actuales = useRef(fotos);
   const [lecturas, setLecturas] = useState<Record<TipoDocumento, Lectura>>({ dni: null, licencia: null });
+  const [editando, setEditando] = useState<{ tipo: TipoDocumento; lado: LadoDocumento } | null>(null);
 
   const cambiar = (campo: CampoFoto, parche: Partial<Foto>) => {
     actuales.current = { ...actuales.current, [campo]: { ...actuales.current[campo], ...parche } };
@@ -90,7 +92,8 @@ export function DocumentosEmpleado({
     }
   }
 
-  async function elegir(tipo: TipoDocumento, lado: LadoDocumento, archivo: File) {
+  /** `releer`: que la IA lea de nuevo los datos (al editar una foto, solo si antes no se pudo). */
+  async function elegir(tipo: TipoDocumento, lado: LadoDocumento, archivo: File, releer = true) {
     const campo = campoFoto(tipo, lado);
     const anterior = actuales.current[campo];
     let vistaLocal: string | null = null;
@@ -123,7 +126,7 @@ export function DocumentosEmpleado({
       });
       return;
     }
-    await leer(tipo);
+    if (releer) await leer(tipo);
   }
 
   function quitar(campo: CampoFoto) {
@@ -153,6 +156,7 @@ export function DocumentosEmpleado({
                   foto={fotos[campo]}
                   alElegir={(archivo) => void elegir(tipo, lado, archivo)}
                   alQuitar={() => quitar(campo)}
+                  alEditar={() => setEditando({ tipo, lado })}
                 />
               );
             })}
@@ -161,6 +165,20 @@ export function DocumentosEmpleado({
         </div>
       ))}
       </div>
+      {editando && fotos[campoFoto(editando.tipo, editando.lado)].vista && (
+        <EditorFoto
+          fuente={fotos[campoFoto(editando.tipo, editando.lado)].vista!}
+          titulo={`Recortar o girar ${editando.tipo === "dni" ? "el DNI" : "la licencia"} (${editando.lado})`}
+          boton="Usar esta foto"
+          alCancelar={() => setEditando(null)}
+          alListo={(archivo) => {
+            const { tipo, lado } = editando;
+            setEditando(null);
+            // Se vuelve a leer solo si la lectura anterior no salió bien.
+            void elegir(tipo, lado, archivo, lecturas[tipo]?.estado !== "ok");
+          }}
+        />
+      )}
     </Tarjeta>
   );
 }
@@ -188,12 +206,14 @@ function Ranura({
   foto,
   alElegir,
   alQuitar,
+  alEditar,
 }: {
   campo: CampoFoto;
   titulo: string;
   foto: Foto;
   alElegir: (archivo: File) => void;
   alQuitar: () => void;
+  alEditar: () => void;
 }) {
   const entrada = useRef<HTMLInputElement>(null);
   const abrir = () => entrada.current?.click();
@@ -243,6 +263,17 @@ function Ranura({
 
         {tieneFoto && !foto.subiendo && (
           <div className="absolute right-2 bottom-2 flex gap-1.5">
+            {foto.vista && (
+              <button
+                type="button"
+                onClick={alEditar}
+                aria-label={`Recortar o girar ${titulo}`}
+                title="Recortar o girar"
+                className="grid size-9 place-items-center rounded-full bg-white/95 text-zinc-800 shadow ring-1 ring-zinc-200"
+              >
+                <Crop className="size-4" aria-hidden />
+              </button>
+            )}
             <button
               type="button"
               onClick={abrir}

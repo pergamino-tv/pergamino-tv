@@ -16,8 +16,7 @@ export function EdicionMulta({ multa, moviles, empleados, hoy }: { multa: Detall
       moviles={moviles}
       empleados={empleados}
       hoy={hoy}
-      archivos={multa.archivosUrl.filter((a) => a.url).map((a) => ({ url: a.url!, pdf: a.pdf }))}
-      rutas={multa.archivos}
+      adjuntos={multa.archivosUrl.map((a) => ({ url: a.url, pdf: a.pdf, ruta: a.ruta }))}
       id={multa.id}
       planillaInicial={multa.planilla_id}
       alGuardar={() => router.push("/multas")}

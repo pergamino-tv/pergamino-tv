@@ -2,10 +2,11 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { AlertTriangle, CheckCircle2, ExternalLink, FileText, Sparkles, UserCheck, X } from "lucide-react";
-import { guardarMulta, proponerResponsableMulta, type EntradaMulta } from "@/app/(app)/multas/acciones";
+import { descartarArchivoMulta, guardarMulta, proponerResponsableMulta, subirArchivoMulta, type EntradaMulta } from "@/app/(app)/multas/acciones";
 import { VisorFoto } from "@/components/planillas/visor-foto";
 import { clasesBoton, claseCampo, claseEtiqueta, Tarjeta } from "@/components/ui";
 import type { LecturaMulta } from "@/lib/ia/leer-multa";
+import { achicarFoto } from "@/lib/imagen-cliente";
 import { ESTADOS_MULTA, NOMBRE_ESTADO_MULTA, type EstadoMulta, type Propuesta } from "@/lib/multas";
 import { buscarMovil } from "@/lib/planillas";
 import type { Multa } from "@/lib/tipos";
@@ -85,6 +86,8 @@ function leerMonto(v: string): number | null | undefined {
 }
 
 /** Datos de la multa y quién manejaba, con el archivo al lado. */
+export type Adjunto = { url: string | null; pdf: boolean; ruta: string; nueva?: boolean };
+
 export function FormularioMulta({
   inicial,
   dudosos: dudososIniciales = [],
@@ -93,8 +96,7 @@ export function FormularioMulta({
   moviles,
   empleados,
   hoy,
-  archivos,
-  rutas,
+  adjuntos: adjuntosIniciales,
   id,
   planillaInicial,
   alGuardar,
@@ -107,14 +109,15 @@ export function FormularioMulta({
   moviles: Movil[];
   empleados: Empleado[];
   hoy: string;
-  archivos: { url: string; pdf: boolean }[];
-  rutas: string[];
+  /** Fotos y PDF de la multa: cómo verlos (`url`) y dónde están guardados (`ruta`). */
+  adjuntos: Adjunto[];
   id?: string;
   planillaInicial?: string | null;
   alGuardar: (id: string) => void;
   alDescartar?: () => void;
 }) {
   const [f, setF] = useState(inicial);
+  const [adjuntos, setAdjuntos] = useState(adjuntosIniciales);
   const [tocados, setTocados] = useState<Set<string>>(() => new Set());
   const [resultado, setResultado] = useState<{ clave: string; propuesta: Propuesta | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -184,14 +187,29 @@ export function FormularioMulta({
       notas: texto(f.notas),
     };
     iniciar(async () => {
-      const r = await guardarMulta(entrada, { id, archivos: rutas, lectura: id ? undefined : (lectura ?? undefined) });
+      const r = await guardarMulta(entrada, { id, archivos: adjuntos.map((a) => a.ruta), lectura: id ? undefined : (lectura ?? undefined) });
       if ("id" in r) alGuardar(r.id);
       else setError(r.error);
     });
   }
 
-  const fotos = archivos.filter((a) => !a.pdf).map((a) => a.url);
-  const pdfs = archivos.filter((a) => a.pdf);
+  const conFoto = adjuntos.filter((a): a is Adjunto & { url: string } => !a.pdf && Boolean(a.url));
+  const fotos = conFoto.map((a) => a.url);
+  const pdfs = adjuntos.filter((a): a is Adjunto & { url: string } => a.pdf && Boolean(a.url));
+
+  /** La foto editada reemplaza a la anterior (queda guardada al guardar la multa). */
+  async function editarFoto(indice: number, archivo: File): Promise<string | void> {
+    const vieja = conFoto[indice];
+    if (!vieja) return "No se encontró la foto.";
+    const jpeg = await achicarFoto(archivo, 2000, 0.85);
+    const datos = new FormData();
+    datos.set("archivo", new File([jpeg], "multa.jpg", { type: "image/jpeg" }));
+    const r = await subirArchivoMulta(datos);
+    if ("error" in r) return r.error;
+    setAdjuntos((lista) => lista.map((a) => (a.ruta === vieja.ruta ? { url: URL.createObjectURL(jpeg), pdf: false, ruta: r.ruta, nueva: true } : a)));
+    // Una foto que todavía no estaba guardada en la multa se borra ya; la guardada, al guardar.
+    if (!id || vieja.nueva) void descartarArchivoMulta(vieja.ruta);
+  }
   const elegidos = f.responsables.map((idE) => empleados.find((e) => e.id === idE) ?? { id: idE, nombre: "Empleado", activo: false });
   const paraAgregar = empleados.filter((e) => e.activo && !f.responsables.includes(e.id));
 
@@ -217,7 +235,7 @@ export function FormularioMulta({
             </a>
           </div>
         ))}
-        {(fotos.length > 0 || pdfs.length === 0) && <VisorFoto fotos={fotos} />}
+        {(fotos.length > 0 || pdfs.length === 0) && <VisorFoto fotos={fotos} alEditar={editarFoto} />}
       </div>
 
       <div className="space-y-4">
