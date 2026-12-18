@@ -34,7 +34,7 @@ export function TablaEmpleados({ filas }: { filas: FilaEmpleado[] }) {
   const sel = useSeleccion(filas.map((f) => f.id));
   const todosVisibles = visibles.length > 0 && visibles.every((f) => sel.esta(f.id));
   const elegirVisibles = (v: boolean) => visibles.forEach((f) => sel.cambiar(f.id, v));
-  const fichas = filas.filter((f) => sel.esta(f.id)).map((f) => ({ nombre: f.nombre, dni: f.dni, nacimiento: f.nacimiento }));
+  const fichas = filas.filter((f) => sel.esta(f.id)).map((f) => ({ id: f.id, nombre: f.nombre, dni: f.dni, nacimiento: f.nacimiento }));
 
   return (
     <div>

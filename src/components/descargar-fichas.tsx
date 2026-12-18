@@ -3,9 +3,15 @@
 import { useState } from "react";
 import { FileImage, FileText, Loader2, X } from "lucide-react";
 import { clasesBoton } from "@/components/ui";
-import { entregarArchivo, jpgFichas, nombreArchivoFichas, pdfFichas, type FichaEmpleado } from "@/lib/fichas-empleados";
+import { datosFichas } from "@/app/(app)/empleados/acciones";
+import { entregarArchivos, jpgFichas, nombreArchivoFichas, pdfFichas, type FichaEmpleado } from "@/lib/fichas-empleados";
 
-/** "PDF" y "JPG": arma la ficha breve y la descarga (o la comparte desde el celular). */
+/**
+ * "PDF" y "JPG": arma la ficha de cada empleado (todos sus datos y las fotos
+ * del DNI y la licencia, una hoja por empleado) y la descarga o, desde el
+ * celular, la comparte. El PDF junta todas las hojas; en JPG va una imagen
+ * por empleado.
+ */
 export function BotonesFicha({ fichas, oscuro = false }: { fichas: FichaEmpleado[]; oscuro?: boolean }) {
   const [armando, setArmando] = useState<"pdf" | "jpg" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -14,8 +20,15 @@ export function BotonesFicha({ fichas, oscuro = false }: { fichas: FichaEmpleado
     setError(null);
     setArmando(formato);
     try {
-      const blob = formato === "pdf" ? await pdfFichas(fichas) : await jpgFichas(fichas);
-      await entregarArchivo(blob, nombreArchivoFichas(fichas, formato));
+      const r = await datosFichas(fichas.map((f) => f.id));
+      if ("error" in r) throw new Error(r.error);
+      if (r.fichas.length === 0) throw new Error("No se encontraron esos empleados.");
+      if (formato === "pdf") {
+        await entregarArchivos([{ blob: await pdfFichas(r.fichas), nombre: nombreArchivoFichas(r.fichas.map((f) => f.nombre), "pdf") }]);
+      } else {
+        const imagenes = await jpgFichas(r.fichas);
+        await entregarArchivos(imagenes.map((blob, i) => ({ blob, nombre: nombreArchivoFichas([r.fichas[i].nombre], "jpg") })));
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo armar el archivo.");
     } finally {

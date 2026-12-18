@@ -7,6 +7,8 @@ import { esTablaFaltante } from "@/lib/datos";
 import { MODO_DEMO } from "@/lib/demo/modo";
 import { BUCKET_EMPLEADOS, CAMPOS_FOTO, type FotosEmpleado } from "@/lib/documentos";
 import { validarEmpleado } from "@/lib/empleados";
+import type { DatosFicha } from "@/lib/fichas-empleados";
+import { formatearDni, formatearFechaSola } from "@/lib/formato";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import type { NombreEmpleado } from "@/lib/tipos";
 
@@ -117,4 +119,78 @@ export async function eliminarEmpleado(_previo: EstadoEmpleado, formData: FormDa
   await borrarFotosViejas(supabase, antes, null);
   datosCambiaron();
   redirect("/empleados?borrado=1");
+}
+
+type FilaFicha = Partial<FotosEmpleado> & {
+  id: string;
+  nombre: string;
+  email: string | null;
+  telefono: string | null;
+  dni: string | null;
+  nacionalidad: string | null;
+  fecha_nacimiento: string | null;
+  licencia_numero: string | null;
+  licencia_categoria: string | null;
+  licencia_vencimiento: string | null;
+};
+
+const TITULOS_FOTO: Record<(typeof CAMPOS_FOTO)[number], string> = {
+  dni_frente: "DNI · frente",
+  dni_dorso: "DNI · dorso",
+  licencia_frente: "Licencia de conducir · frente",
+  licencia_dorso: "Licencia de conducir · dorso",
+};
+
+/**
+ * Todo lo que va en la ficha de cada empleado (para el PDF o el JPG que se
+ * arma en el navegador), con enlaces a las fotos que vencen en 10 minutos.
+ */
+export async function datosFichas(ids: string[]): Promise<{ fichas: DatosFicha[] } | { error: string }> {
+  await requerirAdmin();
+  if (!Array.isArray(ids) || ids.length === 0 || ids.length > 100 || !ids.every((id) => typeof id === "string" && RE_UUID.test(id))) {
+    return { error: "Elegí entre 1 y 100 empleados." };
+  }
+  if (MODO_DEMO) return { error: "En el modo demo no hay fichas." };
+
+  const supabase = await crearClienteServidor();
+  const columnas = "id, nombre, email, telefono, dni, nacionalidad, fecha_nacimiento, licencia_numero, licencia_categoria, licencia_vencimiento";
+  const consulta = (c: string) => supabase.from("empleados").select(c).in("id", ids);
+  let { data, error } = await consulta(`${columnas}, ${CAMPOS_FOTO.join(", ")}`);
+  // Sin la migración de fotos todavía: la ficha sale sin fotos.
+  if (faltanColumnasFotos(error)) ({ data, error } = await consulta(columnas));
+  if (error || !data) return { error: "No se pudieron traer los datos. Probá de nuevo." };
+  const filas = data as unknown as FilaFicha[];
+
+  const rutas = filas.flatMap((f) => CAMPOS_FOTO.flatMap((c) => f[c] ?? []));
+  const enlaces = new Map<string, string>();
+  if (rutas.length) {
+    const { data: firmadas } = await supabase.storage.from(BUCKET_EMPLEADOS).createSignedUrls(rutas, 600);
+    for (const d of firmadas ?? []) if (d.path && d.signedUrl) enlaces.set(d.path, d.signedUrl);
+  }
+
+  const porId = new Map(filas.map((f) => [f.id, f]));
+  const fichas = ids.flatMap((id): DatosFicha[] => {
+    const f = porId.get(id);
+    if (!f) return [];
+    return [
+      {
+        nombre: f.nombre,
+        campos: [
+          { etiqueta: "DNI", valor: formatearDni(f.dni) },
+          { etiqueta: "Fecha de nacimiento", valor: formatearFechaSola(f.fecha_nacimiento) },
+          { etiqueta: "Nacionalidad", valor: f.nacionalidad ?? "" },
+          { etiqueta: "Teléfono", valor: f.telefono ?? "" },
+          { etiqueta: "Email", valor: f.email ?? "", ancho: 2 },
+          { etiqueta: "Licencia de conducir", valor: f.licencia_numero ?? "" },
+          { etiqueta: "Categoría", valor: f.licencia_categoria ?? "" },
+          { etiqueta: "Vencimiento de la licencia", valor: formatearFechaSola(f.licencia_vencimiento) },
+        ],
+        fotos: CAMPOS_FOTO.flatMap((c) => {
+          const url = f[c] ? enlaces.get(f[c]!) : undefined;
+          return url ? [{ titulo: TITULOS_FOTO[c], url }] : [];
+        }),
+      },
+    ];
+  });
+  return { fichas };
 }

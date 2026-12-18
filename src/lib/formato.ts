@@ -81,8 +81,7 @@ export function formatearFechaSola(fecha: string | null | undefined): string {
   return m ? `${m[3]}/${m[2]}/${m[1]}` : "";
 }
 
-/** 86400 → "$86.400"; null → "—". */
-/** "$527.886", "$1.234,50" (con centavos, siempre los dos dígitos). */
+/** 86400 → "$86.400"; 1234.5 → "$1.234,50" (con centavos, siempre los dos dígitos); null → "—". */
 export function formatearPesos(n: number | null | undefined): string {
   if (n == null) return "—";
   const centavos = Math.round(n * 100) % 100 !== 0;

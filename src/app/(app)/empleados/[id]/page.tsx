@@ -33,7 +33,7 @@ export default async function PaginaEmpleado({ params }: PageProps<"/empleados/[
         acciones={
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="text-sm font-semibold text-zinc-500">Descargar datos:</span>
-            <BotonesFicha fichas={[{ nombre: empleado.nombre, dni: formatearDni(empleado.dni), nacimiento: formatearFechaSola(empleado.fecha_nacimiento) }]} />
+            <BotonesFicha fichas={[{ id: empleado.id, nombre: empleado.nombre, dni: formatearDni(empleado.dni), nacimiento: formatearFechaSola(empleado.fecha_nacimiento) }]} />
           </div>
         }
         junto={

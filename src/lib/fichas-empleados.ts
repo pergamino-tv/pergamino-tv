@@ -1,26 +1,36 @@
 /**
- * Ficha breve de empleados para mandar a los canales (acreditaciones):
- * nombre completo, DNI y fecha de nacimiento, en PDF o en JPG.
- * Se arma en el navegador (no sale de la app ningún dato).
+ * Ficha de empleados para mandar a los canales (acreditaciones): todos los
+ * datos y las fotos del DNI y la licencia, una hoja A4 por empleado, en PDF o
+ * en JPG. Se arma en el navegador: los datos no pasan por ningún otro lado.
  */
 
-export type FichaEmpleado = { nombre: string; dni: string; nacimiento: string };
+/** Lo que tiene la lista para elegir empleados y avisar qué les falta. */
+export type FichaEmpleado = { id: string; nombre: string; dni: string; nacimiento: string };
+
+/** Todo lo que va en la hoja (lo trae el servidor al descargar, ya con formato). */
+export type DatosFicha = {
+  nombre: string;
+  /** De a tres por fila; `ancho` 2 ocupa dos columnas. */
+  campos: { etiqueta: string; valor: string; ancho?: 1 | 2 }[];
+  /** Enlaces temporales a las fotos de los documentos que tenga cargadas. */
+  fotos: { titulo: string; url: string }[];
+};
 
 const LOGO = "/logos/pergamino-tv-logo-1024.png";
-const ROJO = "#d4121c";
 
 /** Nombre de archivo: "datos-ana-perez" o "datos-personal-3-empleados". */
-export function nombreArchivoFichas(fichas: FichaEmpleado[], extension: "pdf" | "jpg"): string {
-  const base =
-    fichas.length === 1
-      ? `datos-${fichas[0].nombre
-          .normalize("NFD")
-          .replace(/[̀-ͯ]/g, "")
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, "-")
-          .replace(/^-|-$/g, "")}`
-      : `datos-personal-${fichas.length}-empleados`;
+export function nombreArchivoFichas(nombres: string[], extension: "pdf" | "jpg"): string {
+  const base = nombres.length === 1 ? `datos-${aSlug(nombres[0])}` : `datos-personal-${nombres.length}-empleados`;
   return `${base}.${extension}`;
+}
+
+function aSlug(texto: string): string {
+  return texto
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
 }
 
 function hoyTexto(): string {
@@ -28,18 +38,154 @@ function hoyTexto(): string {
 }
 
 // ---------------------------------------------------------------------------
-// PDF (A4, texto seleccionable)
+// Diseño de la hoja (en puntos de A4, origen arriba a la izquierda). El PDF y
+// el JPG dibujan lo mismo.
 // ---------------------------------------------------------------------------
-export async function pdfFichas(fichas: FichaEmpleado[]): Promise<Blob> {
+export const HOJA = { ancho: 595.28, alto: 841.89 };
+const M = 40;
+const UTIL = HOJA.ancho - 2 * M;
+const COLOR = { negro: "#18181b", gris: "#71717a", linea: "#e4e4e7", fondo: "#f8f7f5", rojo: "#d4121c", suave: "#a1a1aa" };
+
+type Color = keyof typeof COLOR;
+type Medida = { w: number; h: number };
+type Medir = (texto: string, tam: number, negrita: boolean) => number;
+export type Trazo =
+  | { t: "texto"; x: number; y: number; texto: string; tam: number; negrita?: boolean; color: Color; derecha?: boolean }
+  | { t: "caja"; x: number; y: number; w: number; h: number; relleno?: Color; borde?: Color; radio: number }
+  | { t: "imagen"; x: number; y: number; w: number; h: number; cual: "logo" | number };
+
+/** Achica el texto hasta que entre en `ancho` (agrega "…"). */
+function recortar(texto: string, ancho: number, tam: number, negrita: boolean, medir: Medir): string {
+  if (medir(texto, tam, negrita) <= ancho) return texto;
+  let t = texto;
+  while (t.length > 1 && medir(`${t}…`, tam, negrita) > ancho) t = t.slice(0, -1);
+  return `${t.trimEnd()}…`;
+}
+
+/** Lo que se dibuja en la hoja de un empleado. `fotos`: tamaño de cada foto (null si no se pudo bajar). */
+export function armarHoja(f: DatosFicha, fotos: (Medida | null)[], logo: Medida | null, medir: Medir, pie: string): Trazo[] {
+  const trazos: Trazo[] = [];
+  const texto = (x: number, y: number, t: string, tam: number, color: Color, negrita = false, derecha = false) =>
+    trazos.push({ t: "texto", x, y, texto: t, tam, color, negrita, derecha });
+
+  // Encabezado
+  if (logo) {
+    const h = 34;
+    trazos.push({ t: "imagen", cual: "logo", x: M, y: M, w: (logo.w / logo.h) * h, h });
+  } else {
+    texto(M, M + 26, "PERGAMINO TV", 20, "rojo", true);
+  }
+  texto(HOJA.ancho - M, M + 16, "Ficha del empleado", 15, "negro", true, true);
+  texto(HOJA.ancho - M, M + 30, `Al ${hoyTexto()}`, 9, "gris", false, true);
+  trazos.push({ t: "caja", x: M, y: M + 46, w: UTIL, h: 2, relleno: "rojo", radio: 0 });
+  let y = M + 72;
+
+  // Nombre
+  texto(M, y, "NOMBRE COMPLETO", 8, "gris", true);
+  let tam = 22;
+  while (medir(f.nombre, tam, true) > UTIL && tam > 13) tam -= 0.5;
+  texto(M, y + 26, recortar(f.nombre, UTIL, tam, true, medir), tam, "negro", true);
+  y += 44;
+
+  // Datos, de a tres por fila
+  const filas: DatosFicha["campos"][] = [];
+  let fila: DatosFicha["campos"] = [];
+  let usadas = 0;
+  for (const c of f.campos) {
+    const ancho = c.ancho ?? 1;
+    if (usadas + ancho > 3) {
+      filas.push(fila);
+      fila = [];
+      usadas = 0;
+    }
+    fila.push(c);
+    usadas += ancho;
+  }
+  if (fila.length) filas.push(fila);
+  const PAD = 16;
+  const ALTO_FILA = 42;
+  const col = (UTIL - 2 * PAD) / 3;
+  const altoCaja = PAD * 2 + filas.length * ALTO_FILA - 8;
+  trazos.push({ t: "caja", x: M, y, w: UTIL, h: altoCaja, relleno: "fondo", borde: "linea", radio: 10 });
+  filas.forEach((cs, i) => {
+    let x = M + PAD;
+    const arriba = y + PAD + i * ALTO_FILA;
+    for (const c of cs) {
+      const ancho = col * (c.ancho ?? 1) - 10;
+      texto(x, arriba + 9, c.etiqueta.toUpperCase(), 7.5, "gris", true);
+      texto(x, arriba + 27, recortar(c.valor || "—", ancho, 12.5, false, medir), 12.5, "negro");
+      x += col * (c.ancho ?? 1);
+    }
+  });
+  y += altoCaja + 26;
+
+  // Fotos de los documentos, de a dos por fila, del tamaño que entre en la hoja
+  const conFoto = f.fotos.map((foto, i) => ({ ...foto, i, medida: fotos[i] })).filter((x) => x.medida);
+  if (conFoto.length) {
+    texto(M, y, "DOCUMENTOS", 8, "gris", true);
+    y += 14;
+    const SEP = 16;
+    const TITULO = 16;
+    const anchoFoto = (UTIL - SEP) / 2;
+    const filasFotos = Math.ceil(conFoto.length / 2);
+    const disponible = HOJA.alto - M - 18 - y;
+    const altoFoto = Math.min(210, (disponible - filasFotos * TITULO - (filasFotos - 1) * SEP) / filasFotos);
+    conFoto.forEach((foto, n) => {
+      const x = M + (n % 2) * (anchoFoto + SEP);
+      const arriba = y + Math.floor(n / 2) * (TITULO + altoFoto + SEP);
+      texto(x, arriba + 9, foto.titulo, 9.5, "negro", true);
+      const m = foto.medida!;
+      const escala = Math.min(anchoFoto / m.w, altoFoto / m.h);
+      const w = m.w * escala;
+      const h = m.h * escala;
+      trazos.push({ t: "imagen", cual: foto.i, x, y: arriba + TITULO, w, h });
+      trazos.push({ t: "caja", x, y: arriba + TITULO, w, h, borde: "linea", radio: 6 });
+    });
+  }
+
+  texto(M, HOJA.alto - M + 16, pie, 8, "suave");
+  return trazos;
+}
+
+// ---------------------------------------------------------------------------
+// Fotos
+// ---------------------------------------------------------------------------
+type FotoBajada = { bytes: Uint8Array; tipo: string; medida: Medida } | null;
+
+/** Baja las fotos de un empleado (si alguna falla, la hoja sale sin ella). */
+async function bajarFotos(f: DatosFicha): Promise<FotoBajada[]> {
+  return Promise.all(
+    f.fotos.map(async ({ url }) => {
+      try {
+        const r = await fetch(url);
+        if (!r.ok) return null;
+        const blob = await r.blob();
+        const bitmap = await createImageBitmap(blob);
+        const medida = { w: bitmap.width, h: bitmap.height };
+        bitmap.close();
+        return { bytes: new Uint8Array(await blob.arrayBuffer()), tipo: blob.type, medida };
+      } catch {
+        return null;
+      }
+    }),
+  );
+}
+
+async function bajarLogo(): Promise<Uint8Array | null> {
+  try {
+    const r = await fetch(LOGO);
+    return r.ok ? new Uint8Array(await r.arrayBuffer()) : null;
+  } catch {
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// PDF (A4, una hoja por empleado, texto seleccionable)
+// ---------------------------------------------------------------------------
+export async function pdfFichas(fichas: DatosFicha[]): Promise<Blob> {
   const [{ PDFDocument, StandardFonts, rgb }, { textoPdf }] = await Promise.all([import("pdf-lib"), import("@/lib/pdf/ficha")]);
-  const ANCHO = 595.28;
-  const ALTO = 841.89;
-  const M = 48;
-  const NEGRO = rgb(0.09, 0.09, 0.11);
-  const GRIS = rgb(0.45, 0.45, 0.49);
-  const LINEA = rgb(0.88, 0.88, 0.9);
-  const FONDO = rgb(0.975, 0.97, 0.965);
-  const ROJO_PDF = rgb(0.83, 0.07, 0.11);
+  const aRgb = (hex: string) => rgb(parseInt(hex.slice(1, 3), 16) / 255, parseInt(hex.slice(3, 5), 16) / 255, parseInt(hex.slice(5, 7), 16) / 255);
 
   const pdf = await PDFDocument.create();
   pdf.setTitle(fichas.length === 1 ? textoPdf(`Datos de ${fichas[0].nombre}`) : "Datos del personal");
@@ -47,190 +193,149 @@ export async function pdfFichas(fichas: FichaEmpleado[]): Promise<Blob> {
   pdf.setCreator("Pergamino TV");
   const normal = await pdf.embedFont(StandardFonts.Helvetica);
   const negrita = await pdf.embedFont(StandardFonts.HelveticaBold);
-  const logo = await fetch(LOGO)
-    .then((r) => (r.ok ? r.arrayBuffer() : null))
-    .then((b) => (b ? pdf.embedPng(b) : null))
-    .catch(() => null);
+  const bytesLogo = await bajarLogo();
+  const logo = bytesLogo ? await pdf.embedPng(bytesLogo).catch(() => null) : null;
+  const medir: Medir = (t, tam, n) => (n ? negrita : normal).widthOfTextAtSize(textoPdf(t), tam);
 
-  const ALTO_TARJETA = 92;
-  const SEPARACION = 12;
-  let pagina = pdf.addPage([ANCHO, ALTO]);
-  let y = 0;
-
-  const encabezado = () => {
-    y = ALTO - M;
-    if (logo) {
-      const h = 40;
-      const w = (logo.width / logo.height) * h;
-      pagina.drawImage(logo, { x: M, y: y - h, width: w, height: h });
-    } else {
-      pagina.drawText("PERGAMINO TV", { x: M, y: y - 28, size: 22, font: negrita, color: ROJO_PDF });
+  for (const [n, f] of fichas.entries()) {
+    const bajadas = await bajarFotos(f);
+    const imagenes = await Promise.all(
+      bajadas.map((b) => (b ? (b.tipo.includes("png") ? pdf.embedPng(b.bytes) : pdf.embedJpg(b.bytes)).catch(() => null) : null)),
+    );
+    const medidas = imagenes.map((img, i) => (img ? bajadas[i]!.medida : null));
+    const pie = fichas.length > 1 ? `Pergamino TV · hoja ${n + 1} de ${fichas.length}` : "Pergamino TV";
+    const pagina = pdf.addPage([HOJA.ancho, HOJA.alto]);
+    for (const t of armarHoja(f, medidas, logo ? { w: logo.width, h: logo.height } : null, medir, pie)) {
+      if (t.t === "texto") {
+        const fuente = t.negrita ? negrita : normal;
+        const txt = textoPdf(t.texto);
+        const x = t.derecha ? t.x - fuente.widthOfTextAtSize(txt, t.tam) : t.x;
+        pagina.drawText(txt, { x, y: HOJA.alto - t.y, size: t.tam, font: fuente, color: aRgb(COLOR[t.color]) });
+      } else if (t.t === "caja") {
+        pagina.drawRectangle({
+          x: t.x,
+          y: HOJA.alto - t.y - t.h,
+          width: t.w,
+          height: t.h,
+          color: t.relleno ? aRgb(COLOR[t.relleno]) : undefined,
+          borderColor: t.borde ? aRgb(COLOR[t.borde]) : undefined,
+          borderWidth: t.borde ? 0.8 : 0,
+        });
+      } else {
+        const img = t.cual === "logo" ? logo : imagenes[t.cual];
+        if (img) pagina.drawImage(img, { x: t.x, y: HOJA.alto - t.y - t.h, width: t.w, height: t.h });
+      }
     }
-    const titulo = fichas.length === 1 ? "Datos del empleado" : "Datos del personal";
-    pagina.drawText(titulo, { x: ANCHO - M - negrita.widthOfTextAtSize(titulo, 16), y: y - 18, size: 16, font: negrita, color: NEGRO });
-    const fecha = `Al ${hoyTexto()}`;
-    pagina.drawText(fecha, { x: ANCHO - M - normal.widthOfTextAtSize(fecha, 10), y: y - 34, size: 10, font: normal, color: GRIS });
-    y -= 60;
-    pagina.drawRectangle({ x: M, y, width: ANCHO - 2 * M, height: 2, color: ROJO_PDF });
-    y -= 24;
-  };
-  encabezado();
-
-  for (const f of fichas) {
-    if (y - ALTO_TARJETA < M + 20) {
-      pagina = pdf.addPage([ANCHO, ALTO]);
-      encabezado();
-    }
-    const arriba = y;
-    pagina.drawRectangle({ x: M, y: arriba - ALTO_TARJETA, width: ANCHO - 2 * M, height: ALTO_TARJETA, color: FONDO, borderColor: LINEA, borderWidth: 1 });
-    const x = M + 18;
-    pagina.drawText("NOMBRE COMPLETO", { x, y: arriba - 22, size: 8, font: negrita, color: GRIS });
-    let nombre = textoPdf(f.nombre);
-    let tam = 17;
-    while (negrita.widthOfTextAtSize(nombre, tam) > ANCHO - 2 * M - 36 && tam > 10) tam -= 0.5;
-    if (negrita.widthOfTextAtSize(nombre, tam) > ANCHO - 2 * M - 36) nombre = `${nombre.slice(0, 60)}…`;
-    pagina.drawText(nombre, { x, y: arriba - 42, size: tam, font: negrita, color: NEGRO });
-    const col = (ANCHO - 2 * M - 36) / 2;
-    pagina.drawText("DNI", { x, y: arriba - 64, size: 8, font: negrita, color: GRIS });
-    pagina.drawText(textoPdf(f.dni || "—"), { x, y: arriba - 80, size: 13, font: normal, color: NEGRO });
-    pagina.drawText("FECHA DE NACIMIENTO", { x: x + col, y: arriba - 64, size: 8, font: negrita, color: GRIS });
-    pagina.drawText(textoPdf(f.nacimiento || "—"), { x: x + col, y: arriba - 80, size: 13, font: normal, color: NEGRO });
-    y = arriba - ALTO_TARJETA - SEPARACION;
   }
-
-  const paginas = pdf.getPages();
-  paginas.forEach((p, i) => {
-    const pie = paginas.length > 1 ? `Pergamino TV · página ${i + 1} de ${paginas.length}` : "Pergamino TV";
-    p.drawText(pie, { x: M, y: M - 18, size: 8, font: normal, color: GRIS });
-  });
   const bytes = await pdf.save();
   return new Blob([bytes as BlobPart], { type: "application/pdf" });
 }
 
 // ---------------------------------------------------------------------------
-// JPG (para mandar por WhatsApp)
+// JPG (una imagen A4 por empleado, para mandar por WhatsApp)
 // ---------------------------------------------------------------------------
-function cargarImagen(src: string): Promise<HTMLImageElement | null> {
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
-    img.src = src;
-  });
-}
+const FUENTE = `-apple-system, "Segoe UI", Helvetica, Arial, sans-serif`;
 
 function rectRedondeado(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  const radio = Math.min(r, w / 2, h / 2);
   c.beginPath();
-  c.moveTo(x + r, y);
-  c.arcTo(x + w, y, x + w, y + h, r);
-  c.arcTo(x + w, y + h, x, y + h, r);
-  c.arcTo(x, y + h, x, y, r);
-  c.arcTo(x, y, x + w, y, r);
+  c.moveTo(x + radio, y);
+  c.arcTo(x + w, y, x + w, y + h, radio);
+  c.arcTo(x + w, y + h, x, y + h, radio);
+  c.arcTo(x, y + h, x, y, radio);
+  c.arcTo(x, y, x + w, y, radio);
   c.closePath();
 }
 
-export async function jpgFichas(fichas: FichaEmpleado[]): Promise<Blob> {
-  const ANCHO = 1080;
-  const M = 64;
-  const ALTO_TARJETA = 210;
-  const SEPARACION = 24;
-  const ENCABEZADO = 200;
-  const PIE = 80;
-  const alto = ENCABEZADO + fichas.length * ALTO_TARJETA + (fichas.length - 1) * SEPARACION + PIE;
-  const escala = 2;
+/** Una imagen por empleado, del tamaño de una hoja A4 a 150 ppp (1240 × 1754). */
+export async function jpgFichas(fichas: DatosFicha[]): Promise<Blob[]> {
+  const k = 1240 / HOJA.ancho;
+  const bytesLogo = await bajarLogo();
+  const logo = bytesLogo ? await createImageBitmap(new Blob([bytesLogo as BlobPart], { type: "image/png" })).catch(() => null) : null;
+  const salida: Blob[] = [];
 
-  const lienzo = document.createElement("canvas");
-  lienzo.width = ANCHO * escala;
-  lienzo.height = alto * escala;
-  const c = lienzo.getContext("2d");
-  if (!c) throw new Error("El navegador no puede armar la imagen.");
-  c.scale(escala, escala);
-  const fuente = (peso: number, tam: number) => `${peso} ${tam}px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif`;
-
-  c.fillStyle = "#ffffff";
-  c.fillRect(0, 0, ANCHO, alto);
-
-  const logo = await cargarImagen(LOGO);
-  if (logo) {
-    const h = 72;
-    c.drawImage(logo, M, 56, (logo.width / logo.height) * h, h);
-  } else {
-    c.fillStyle = ROJO;
-    c.font = fuente(800, 44);
-    c.fillText("PERGAMINO TV", M, 110);
-  }
-  c.textAlign = "right";
-  c.fillStyle = "#18181b";
-  c.font = fuente(700, 34);
-  c.fillText(fichas.length === 1 ? "Datos del empleado" : "Datos del personal", ANCHO - M, 92);
-  c.fillStyle = "#71717a";
-  c.font = fuente(400, 22);
-  c.fillText(`Al ${hoyTexto()}`, ANCHO - M, 126);
-  c.textAlign = "left";
-  c.fillStyle = ROJO;
-  c.fillRect(M, 160, ANCHO - 2 * M, 4);
-
-  let y = ENCABEZADO;
-  const ancho = ANCHO - 2 * M;
   for (const f of fichas) {
-    c.fillStyle = "#f8f7f5";
-    rectRedondeado(c, M, y, ancho, ALTO_TARJETA, 24);
-    c.fill();
-    c.strokeStyle = "#e4e4e7";
-    c.lineWidth = 2;
-    c.stroke();
+    const lienzo = document.createElement("canvas");
+    lienzo.width = Math.round(HOJA.ancho * k);
+    lienzo.height = Math.round(HOJA.alto * k);
+    const c = lienzo.getContext("2d");
+    if (!c) throw new Error("El navegador no puede armar la imagen.");
+    c.scale(k, k);
+    c.fillStyle = "#ffffff";
+    c.fillRect(0, 0, HOJA.ancho, HOJA.alto);
+    const medir: Medir = (t, tam, n) => {
+      c.font = `${n ? 700 : 400} ${tam}px ${FUENTE}`;
+      return c.measureText(t).width;
+    };
 
-    const x = M + 36;
-    c.fillStyle = "#71717a";
-    c.font = fuente(700, 18);
-    c.fillText("NOMBRE COMPLETO", x, y + 46);
-    let tam = 40;
-    c.font = fuente(700, tam);
-    while (c.measureText(f.nombre).width > ancho - 72 && tam > 22) {
-      tam -= 1;
-      c.font = fuente(700, tam);
+    const bajadas = await bajarFotos(f);
+    const imagenes = await Promise.all(
+      bajadas.map((b) => (b ? createImageBitmap(new Blob([b.bytes as BlobPart], { type: b.tipo || "image/jpeg" })).catch(() => null) : null)),
+    );
+    const medidas = imagenes.map((img) => (img ? { w: img.width, h: img.height } : null));
+    for (const t of armarHoja(f, medidas, logo ? { w: logo.width, h: logo.height } : null, medir, "Pergamino TV")) {
+      if (t.t === "texto") {
+        c.font = `${t.negrita ? 700 : 400} ${t.tam}px ${FUENTE}`;
+        c.fillStyle = COLOR[t.color];
+        c.textAlign = t.derecha ? "right" : "left";
+        c.fillText(t.texto, t.x, t.y);
+      } else if (t.t === "caja") {
+        rectRedondeado(c, t.x, t.y, t.w, t.h, t.radio);
+        if (t.relleno) {
+          c.fillStyle = COLOR[t.relleno];
+          c.fill();
+        }
+        if (t.borde) {
+          c.strokeStyle = COLOR[t.borde];
+          c.lineWidth = 1;
+          c.stroke();
+        }
+      } else {
+        const img = t.cual === "logo" ? logo : imagenes[t.cual];
+        if (!img) continue;
+        c.save();
+        rectRedondeado(c, t.x, t.y, t.w, t.h, t.cual === "logo" ? 0 : 6);
+        c.clip();
+        c.drawImage(img, t.x, t.y, t.w, t.h);
+        c.restore();
+      }
     }
-    c.fillStyle = "#18181b";
-    c.fillText(f.nombre, x, y + 96);
-
-    const col = (ancho - 72) / 2;
-    c.fillStyle = "#71717a";
-    c.font = fuente(700, 18);
-    c.fillText("DNI", x, y + 142);
-    c.fillText("FECHA DE NACIMIENTO", x + col, y + 142);
-    c.fillStyle = "#18181b";
-    c.font = fuente(500, 32);
-    c.fillText(f.dni || "—", x, y + 184);
-    c.fillText(f.nacimiento || "—", x + col, y + 184);
-    y += ALTO_TARJETA + SEPARACION;
+    imagenes.forEach((img) => img?.close());
+    salida.push(
+      await new Promise<Blob>((resolve, reject) =>
+        lienzo.toBlob((b) => (b ? resolve(b) : reject(new Error("No se pudo armar la imagen."))), "image/jpeg", 0.9),
+      ),
+    );
   }
-
-  c.fillStyle = "#a1a1aa";
-  c.font = fuente(400, 18);
-  c.fillText("Pergamino TV", M, alto - 36);
-
-  return new Promise((resolve, reject) => lienzo.toBlob((b) => (b ? resolve(b) : reject(new Error("No se pudo armar la imagen."))), "image/jpeg", 0.92));
+  logo?.close();
+  return salida;
 }
 
-/** En el celular abre "Compartir" (WhatsApp, mail…); en la compu lo descarga. */
-export async function entregarArchivo(blob: Blob, nombre: string): Promise<void> {
-  const archivo = new File([blob], nombre, { type: blob.type });
+/**
+ * En el celular abre "Compartir" (WhatsApp, mail…) con todos los archivos; en
+ * la compu los descarga.
+ */
+export async function entregarArchivos(archivos: { blob: Blob; nombre: string }[]): Promise<void> {
+  const files = archivos.map((a) => new File([a.blob], a.nombre, { type: a.blob.type }));
   const celular = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
-  if (celular && typeof navigator.canShare === "function" && navigator.canShare({ files: [archivo] })) {
+  if (celular && typeof navigator.canShare === "function" && navigator.canShare({ files })) {
     try {
-      await navigator.share({ files: [archivo], title: nombre });
+      await navigator.share({ files, title: archivos.length === 1 ? archivos[0].nombre : "Datos del personal" });
       return;
     } catch (e) {
       if (e instanceof DOMException && e.name === "AbortError") return;
-      // Si no se pudo compartir, se descarga.
+      // Si no se pudo compartir, se descargan.
     }
   }
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = nombre;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  for (const [i, a] of archivos.entries()) {
+    if (i > 0) await new Promise((r) => setTimeout(r, 400));
+    const url = URL.createObjectURL(a.blob);
+    const enlace = document.createElement("a");
+    enlace.href = url;
+    enlace.download = a.nombre;
+    document.body.appendChild(enlace);
+    enlace.click();
+    enlace.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  }
 }
