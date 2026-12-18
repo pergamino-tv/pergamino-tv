@@ -226,12 +226,8 @@ function aporte(p: Planilla, camarografo: string | null) {
   if (!camarografo) return { bloques, km: p.km_total, exceso: p.km_exceso };
   const propios = bloques.filter((b) => b.camarografo && normalizarNombre(b.camarografo).includes(camarografo));
   const km = propios.reduce((s, b) => s + (b.km_total ?? 0), 0);
-  const exceso =
-    p.modo === "por_turno"
-      ? propios.reduce((s, b) => s + (b.km_exceso ?? 0), 0)
-      : p.km_total > 0
-        ? (p.km_exceso * km) / p.km_total
-        : 0;
+  // Cada turno tiene su parte del exceso (Cámara 1 y 2 comparten los km cubiertos; LAPEGUE no suma).
+  const exceso = propios.reduce((s, b) => s + (b.km_exceso ?? 0), 0);
   return { bloques: propios, km, exceso };
 }
 
@@ -293,7 +289,7 @@ export function armarReporte(planillas: Planilla[], filtroCamarografo?: string |
         km_inicio: b.km_inicio,
         km_fin: b.km_fin,
         km_total: b.km_total,
-        km_exceso: p.modo === "por_turno" ? b.km_exceso : null,
+        km_exceso: b.km_exceso,
         camarografo: b.camarografo?.trim() || null,
         destinos: b.destinos,
       });

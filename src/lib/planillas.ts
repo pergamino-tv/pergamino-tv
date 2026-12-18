@@ -19,10 +19,10 @@ export const NOMBRE_MODO: Record<ModoPlanilla, string> = {
   por_turno: "Por turno",
   todo_junto: "Todo junto",
 };
-export const AYUDA_MODO: Record<ModoPlanilla, string> = {
-  por_turno: "Cada turno es una salida con sus propios km cubiertos.",
-  todo_junto: "Se suman los turnos y los km cubiertos se descuentan una sola vez.",
-};
+/** La regla de los km adicionales, para mostrarla en pantalla. */
+export function textoReglaKm(cubiertos: number): string {
+  return `Cámara 1 y Cámara 2 comparten los ${cubiertos} km cubiertos; LAPEGUE no suma km adicionales.`;
+}
 
 export const KM_CUBIERTOS_POR_DEFECTO = 60;
 /** Fotos de planillas en Storage: <carpeta al azar>/<ms>.jpg (igual que en la base). */
@@ -59,26 +59,28 @@ export type PlanillaEntrada = {
 export type KmBloque = { tipo: TipoBloque; total: number | null; exceso: number | null };
 export type KmPlanilla = { bloques: KmBloque[]; total: number; exceso: number };
 
-/** Km recorridos y excedidos, igual que en la base. */
-export function calcularKm(
-  bloques: Pick<BloqueEntrada, "tipo" | "km_inicio" | "km_fin">[],
-  modo: ModoPlanilla,
-  cubiertos: number,
-): KmPlanilla {
+/**
+ * Km recorridos y excedidos, igual que en la base (calcular_exceso_planilla):
+ * Cámara 1 y Cámara 2 suman sus km y comparten los km cubiertos (primero se
+ * descuentan de Cámara 1 y lo que sobra pasa a Cámara 2); LAPEGUE no suma km
+ * adicionales, aunque sus km cuentan como recorridos. (El "modo" de la
+ * planilla ya no se usa.)
+ */
+export function calcularKm(bloques: Pick<BloqueEntrada, "tipo" | "km_inicio" | "km_fin">[], cubiertos: number): KmPlanilla {
+  const kmDe = (b: Pick<BloqueEntrada, "km_inicio" | "km_fin">) =>
+    b.km_inicio != null && b.km_fin != null && b.km_fin >= b.km_inicio ? b.km_fin - b.km_inicio : null;
+  const camara1 = bloques.find((b) => b.tipo === "camara1");
+  const libresCamara2 = Math.max(0, cubiertos - (camara1 ? (kmDe(camara1) ?? 0) : 0));
   let total = 0;
-  let excesoTurnos = 0;
+  let exceso = 0;
   const filas = bloques.map((b) => {
-    const t = b.km_inicio != null && b.km_fin != null && b.km_fin >= b.km_inicio ? b.km_fin - b.km_inicio : null;
-    const exceso = modo === "por_turno" && t != null ? Math.max(0, t - cubiertos) : null;
+    const t = kmDe(b);
+    const e = t == null ? null : b.tipo === "lapegue" ? 0 : Math.max(0, t - (b.tipo === "camara1" ? cubiertos : libresCamara2));
     total += t ?? 0;
-    excesoTurnos += exceso ?? 0;
-    return { tipo: b.tipo, total: t, exceso };
+    exceso += e ?? 0;
+    return { tipo: b.tipo, total: t, exceso: e };
   });
-  return {
-    bloques: filas,
-    total,
-    exceso: modo === "por_turno" ? excesoTurnos : Math.max(0, total - cubiertos),
-  };
+  return { bloques: filas, total, exceso };
 }
 
 /** Valor del km adicional desde una fecha (protegido: solo llega con la contraseña). */
@@ -405,7 +407,7 @@ export function revisarPlanilla(p: PlanillaEntrada, ctx: ContextoRevision): Avis
   if (p.bloques.length === 0) error("La planilla no tiene ningún turno. Marcá al menos uno.");
   if (p.tarifa_km != null && (!Number.isFinite(p.tarifa_km) || p.tarifa_km < 0)) error("La tarifa no es válida.", "tarifa_km");
 
-  const km = calcularKm(p.bloques, p.modo, ctx.cubiertos);
+  const km = calcularKm(p.bloques, ctx.cubiertos);
   const ordenados = [...p.bloques].sort((a, b) => TIPOS_BLOQUE.indexOf(a.tipo) - TIPOS_BLOQUE.indexOf(b.tipo));
 
   for (const b of ordenados) {
@@ -431,8 +433,9 @@ export function revisarPlanilla(p: PlanillaEntrada, ctx: ContextoRevision): Avis
     if (escrito?.total != null && calculado?.total != null && escrito.total !== calculado.total) {
       aviso(`${n}: en la planilla dice KM TOT ${miles(escrito.total)}, pero ${miles(b.km_fin!)} − ${miles(b.km_inicio!)} da ${miles(calculado.total)}.`, `${b.tipo}.km_fin`);
     }
-    if (p.modo === "por_turno" && escrito?.exceso != null && calculado?.exceso != null && escrito.exceso !== calculado.exceso) {
-      aviso(`${n}: en la planilla dice KM EXC ${miles(escrito.exceso)}; calculado da ${miles(calculado.exceso)}.`);
+    if (b.tipo !== "lapegue" && escrito?.exceso != null && calculado?.exceso != null && escrito.exceso !== calculado.exceso) {
+      const porque = b.tipo === "camara2" ? ` (Cámara 1 y Cámara 2 comparten los ${ctx.cubiertos} km cubiertos)` : "";
+      aviso(`${n}: en la planilla dice KM EXC ${miles(escrito.exceso)}; calculado da ${miles(calculado.exceso)}${porque}.`);
     }
   }
 

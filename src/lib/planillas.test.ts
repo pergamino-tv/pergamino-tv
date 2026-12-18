@@ -29,19 +29,29 @@ const bloque = (tipo: BloqueEntrada["tipo"], km_inicio: number | null, km_fin: n
 });
 
 test("calcularKm: el ejemplo de la planilla (123 km → excede 63)", () => {
-  const r = calcularKm([bloque("camara1", 139497, 139620)], "por_turno", 60);
+  const r = calcularKm([bloque("camara1", 139497, 139620)], 60);
   assert.deepEqual(r, { bloques: [{ tipo: "camara1", total: 123, exceso: 63 }], total: 123, exceso: 63 });
 });
 
-test("calcularKm: por turno cada salida tiene sus 60; todo junto se descuenta una vez", () => {
-  const b = [bloque("lapegue", 1000, 1040), bloque("camara1", 1040, 1130), bloque("camara2", 1130, 1180)];
-  const porTurno = calcularKm(b, "por_turno", 60);
-  assert.equal(porTurno.total, 180);
-  assert.equal(porTurno.exceso, 30); // 40→0, 90→30, 50→0
-  const junto = calcularKm(b, "todo_junto", 60);
-  assert.equal(junto.exceso, 120);
-  assert.ok(junto.bloques.every((x) => x.exceso === null));
-  assert.equal(calcularKm([bloque("camara1", null, 50)], "por_turno", 60).total, 0);
+test("calcularKm: Cámara 1 y Cámara 2 comparten los 60 km; LAPEGUE no suma km adicionales", () => {
+  // LAPEGUE 140, Cámara 1 90, Cámara 2 50 → recorridos 280; adicionales 90 + 50 − 60 = 80 (30 + 50)
+  const b = [bloque("lapegue", 1000, 1140), bloque("camara1", 1140, 1230), bloque("camara2", 1230, 1280)];
+  assert.deepEqual(calcularKm(b, 60), {
+    bloques: [
+      { tipo: "lapegue", total: 140, exceso: 0 },
+      { tipo: "camara1", total: 90, exceso: 30 },
+      { tipo: "camara2", total: 50, exceso: 50 },
+    ],
+    total: 280,
+    exceso: 80,
+  });
+  // Cámara 1 36 + Cámara 2 13 = 49 → nada; Cámara 1 50 + Cámara 2 50 = 100 → 40, todo en Cámara 2
+  assert.equal(calcularKm([bloque("camara1", 0, 36), bloque("camara2", 36, 49)], 60).exceso, 0);
+  assert.deepEqual(calcularKm([bloque("camara1", 0, 50), bloque("camara2", 50, 100)], 60).bloques.map((x) => x.exceso), [0, 40]);
+  // Solo Cámara 2, o Cámara 1 sin km: Cámara 2 tiene los 60 enteros
+  assert.equal(calcularKm([bloque("camara2", 0, 70)], 60).exceso, 10);
+  assert.equal(calcularKm([bloque("camara1", null, 50), bloque("camara2", 0, 75)], 60).exceso, 15);
+  assert.equal(calcularKm([bloque("camara1", null, 50)], 60).total, 0);
 });
 
 test("fechaDePlanilla: sin año toma el de hoy, salvo que quede en el futuro", () => {

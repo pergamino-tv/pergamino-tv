@@ -9,14 +9,12 @@ import { VisorFoto } from "@/components/planillas/visor-foto";
 import { clasesBoton, claseCampo, claseEtiqueta, Tarjeta } from "@/components/ui";
 import type { LecturaPlanilla } from "@/lib/ia/leer-planilla";
 import {
-  AYUDA_MODO,
   buscarEmpleado,
   buscarMovilSeguro,
   calcularKm,
   horasPorPersona,
   minutosEntre,
   NOMBRE_BLOQUE,
-  NOMBRE_MODO,
   normalizarHora,
   normalizarKm,
   normalizarMochila,
@@ -24,6 +22,7 @@ import {
   textoDuracion,
   textoExtra,
   textoHoras,
+  textoReglaKm,
   TIPOS_BLOQUE,
   type ContextoRevision,
   type ModoPlanilla,
@@ -304,7 +303,7 @@ export function FormularioPlanilla({
   const errores = avisos.filter((a) => a.nivel === "error");
   const camposError = new Set(errores.map((a) => a.campo).filter(Boolean));
   const camposAviso = new Set(avisos.filter((a) => a.nivel === "aviso").map((a) => a.campo).filter(Boolean));
-  const km = calcularKm(entrada.bloques, f.modo, cubiertos);
+  const km = calcularKm(entrada.bloques, cubiertos);
   const horas = horasPorPersona(entrada.bloques, (id) => empleados.find((e) => e.id === id)?.nombre);
   const extraTotal = horas.reduce((s, h) => s + h.extra, 0);
   const hayDuplicado = tieneContexto && Boolean(contexto.existente);
@@ -472,25 +471,9 @@ export function FormularioPlanilla({
             </div>
           </div>
 
-          <fieldset className="mt-4">
-            <legend className={claseEtiqueta}>Cómo se calculan los km excedidos</legend>
-            <div className="grid grid-cols-2 gap-1 rounded-2xl bg-zinc-100 p-1">
-              {(["por_turno", "todo_junto"] as const).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => cambiar("modo", m)}
-                  aria-pressed={f.modo === m}
-                  className={`h-10 rounded-xl text-sm font-semibold transition ${f.modo === m ? "bg-white text-zinc-900 shadow-sm" : "text-zinc-500 hover:text-zinc-800"}`}
-                >
-                  {NOMBRE_MODO[m]}
-                </button>
-              ))}
-            </div>
-            <p className="mt-1.5 text-xs text-zinc-500">
-              {AYUDA_MODO[f.modo]} Cubiertos: {cubiertos} km{f.modo === "por_turno" ? " por turno" : ""}.
-            </p>
-          </fieldset>
+          <p className="mt-4 rounded-2xl bg-zinc-50 px-4 py-3 text-xs text-zinc-600">
+            <b className="font-semibold text-zinc-800">Km adicionales:</b> {textoReglaKm(cubiertos)}
+          </p>
         </Tarjeta>
 
         {/* Turnos */}
@@ -547,9 +530,11 @@ export function FormularioPlanilla({
                       <span className="text-zinc-500">KM TOT </span>
                       <b className="tabular-nums">{calc?.total != null ? miles(calc.total) : "—"}</b>
                     </span>
-                    {f.modo === "por_turno" && (
+                    {tipo === "lapegue" ? (
+                      <span className="text-zinc-500">No suma km adicionales</span>
+                    ) : (
                       <span>
-                        <span className="text-zinc-500">KM EXC {cubiertos} </span>
+                        <span className="text-zinc-500">KM EXC </span>
                         <b className={`tabular-nums ${calc?.exceso ? "text-marca-700" : ""}`}>{calc?.exceso != null ? miles(calc.exceso) : "—"}</b>
                       </span>
                     )}

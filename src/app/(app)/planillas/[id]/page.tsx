@@ -13,7 +13,7 @@ import { detallePlanilla, listarVehiculos, nombresEmpleados } from "@/lib/datos"
 import { RE_UUID } from "@/lib/documentos";
 import { fechaYHora, formatearFechaSola, formatearPesos } from "@/lib/formato";
 import { importesVisibles } from "@/lib/importes";
-import { diferencias, horasPorPersona, importeExceso, minutosEntre, NOMBRE_BLOQUE, NOMBRE_MODO, tarifaEn, textoDuracion, textoExtra, textoHoras } from "@/lib/planillas";
+import { diferencias, horasPorPersona, importeExceso, minutosEntre, NOMBRE_BLOQUE, tarifaEn, textoDuracion, textoExtra, textoHoras, textoReglaKm } from "@/lib/planillas";
 
 export const metadata: Metadata = { title: "Planilla" };
 
@@ -45,7 +45,7 @@ export default async function PaginaPlanilla({ params }: PageProps<"/planillas/[
     ["Chofer", p.chofer],
     ["Mochila", p.movil_planilla && `N° ${p.movil_planilla}`],
     ["En la planilla", p.patente_planilla && `patente ${p.patente_planilla}`],
-    ["Cálculo", `${NOMBRE_MODO[p.modo]} · ${p.km_cubiertos} km cubiertos${p.modo === "por_turno" ? " por turno" : ""}`],
+    ["Km adicionales", textoReglaKm(p.km_cubiertos)],
     [
       "Km adicional",
       p.km_exceso > 0 ? (
@@ -163,7 +163,7 @@ export default async function PaginaPlanilla({ params }: PageProps<"/planillas/[
                     ["KM inicio", miles(b.km_inicio)],
                     ["KM fin", miles(b.km_fin)],
                     ["KM TOT", miles(b.km_total)],
-                    [`KM EXC ${p.km_cubiertos}`, p.modo === "todo_junto" ? "—" : miles(b.km_exceso)],
+                    ["KM EXC", b.tipo === "lapegue" ? "No suma" : miles(b.km_exceso)],
                   ].map(([k, v]) => (
                     <div key={k} className="rounded-2xl bg-zinc-50 px-3 py-2">
                       <p className="text-xs text-zinc-500">{k}</p>

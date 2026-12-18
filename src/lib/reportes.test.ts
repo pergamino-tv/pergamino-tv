@@ -170,7 +170,7 @@ test("reporte: totales, por móvil, por día, camarógrafos, clientes y viajes o
   assert.match(texto, /2026-12-02 \| Auto 01 \| LAPEGUE \| 06:00 a 08:00 \| 940 \| 1000 \| 60 \| 0 \| Juan/);
 });
 
-test("con filtro de camarógrafo cuentan solo sus turnos (y su parte del exceso si es todo junto)", () => {
+test("con filtro de camarógrafo cuentan solo sus turnos y el exceso de esos turnos", () => {
   const planillas: Planilla[] = [
     planilla({
       id: "p1",
@@ -185,10 +185,10 @@ test("con filtro de camarógrafo cuentan solo sus turnos (y su parte del exceso 
     planilla({
       id: "p2",
       fecha: "2026-12-01",
-      modo: "todo_junto",
       km_total: 200,
       km_exceso: 140,
-      bloques: [bloque({ tipo: "camara1", km_total: 150, camarografo: "ana perez" }), bloque({ tipo: "camara2", km_total: 50, camarografo: "Luis" })],
+      // Cámara 1 y 2 comparten los 60: Cámara 1 excede 90 y Cámara 2 los 50 enteros.
+      bloques: [bloque({ tipo: "camara1", km_total: 150, km_exceso: 90, camarografo: "ana perez" }), bloque({ tipo: "camara2", km_total: 50, km_exceso: 50, camarografo: "Luis" })],
     }),
     planilla({ id: "p3", fecha: "2026-12-03", km_total: 40, bloques: [bloque({ tipo: "camara1", km_total: 40, camarografo: "Luis" })] }),
   ];
@@ -196,7 +196,7 @@ test("con filtro de camarógrafo cuentan solo sus turnos (y su parte del exceso 
   assert.equal(r.soloCamarografo, "Ana Perez");
   assert.equal(r.planillas, 2);
   assert.equal(r.km, 240);
-  assert.equal(r.exceso, 135); // 30 + 140 × 150/200
+  assert.equal(r.exceso, 120); // 30 + 90
   assert.equal(r.dias, 2);
   assert.deepEqual(
     r.viajes.map((v) => v.camarografo),

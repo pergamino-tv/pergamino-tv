@@ -85,7 +85,7 @@ function generar(): Planilla[] {
       });
 
       const modo = azar() < 0.1 ? "todo_junto" : "por_turno";
-      const calculo = calcularKm(bloques, modo, 60);
+      const calculo = calcularKm(bloques, 60);
       for (const b of bloques) {
         const c = calculo.bloques.find((x) => x.tipo === b.tipo)!;
         b.km_total = c.total;

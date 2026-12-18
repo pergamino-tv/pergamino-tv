@@ -288,7 +288,7 @@ function TarjetaFoto({
 }) {
   const l = item.lectura;
   const bloques = l ? TIPOS_BLOQUE.map((t) => (l.bloques[t] ? { tipo: t, ...l.bloques[t]! } : null)).filter((b) => b !== null) : [];
-  const km = l ? calcularKm(bloques, "por_turno", cubiertos) : null;
+  const km = l ? calcularKm(bloques, cubiertos) : null;
   const movil = l ? buscarMovil(l.patente, moviles) : null;
   const ocupado = item.estado === "preparando" || item.estado === "subiendo" || item.estado === "leyendo";
 
