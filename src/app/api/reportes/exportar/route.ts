@@ -2,7 +2,7 @@ import * as XLSX from "xlsx";
 import { requerirAdmin } from "@/lib/auth";
 import { buscarPlanillas, kmCubiertos, listarVehiculos } from "@/lib/datos";
 import { fechaYHora, hoyISO } from "@/lib/formato";
-import { tarifasDesbloqueadas } from "@/lib/importes";
+import { importesVisibles } from "@/lib/importes";
 import { armarReportePdf } from "@/lib/pdf/reporte";
 import { aplicarTarifas, NOMBRE_BLOQUE } from "@/lib/planillas";
 import { armarReporte, describirFiltros, leerConsultaReporte, tituloPeriodo, type Reporte } from "@/lib/reportes";
@@ -42,15 +42,15 @@ async function exportar(sp: URLSearchParams, resumen: string | null): Promise<Re
   await requerirAdmin();
   const formato: Formato = sp.get("formato") === "pdf" ? "pdf" : sp.get("formato") === "csv" ? "csv" : "xlsx";
   const c = leerConsultaReporte(sp, hoyISO(Date.now()));
-  const [{ planillas, faltaTabla }, cubiertos, { vehiculos }, tarifas] = await Promise.all([
+  const [{ planillas, faltaTabla }, cubiertos, { vehiculos }, { tarifas }] = await Promise.all([
     buscarPlanillas(c.filtros),
     kmCubiertos(),
     listarVehiculos(),
-    tarifasDesbloqueadas(),
+    importesVisibles(),
   ]);
   if (faltaTabla) return new Response("Falta correr la migración de planillas en Supabase.", { status: 409 });
 
-  // Los importes del km adicional van solo si se desbloquearon con la contraseña.
+  // Los importes del km adicional (el reporte es solo para administradores, que los ven siempre).
   const r = armarReporte(aplicarTarifas(planillas, tarifas), c.filtros.camarografo);
   const titulo = tituloPeriodo(c.periodo, c.rango);
   const filtros = describirFiltros(c.filtros, vehiculos.find((v) => v.id === c.filtros.ubicacion)?.codigo);

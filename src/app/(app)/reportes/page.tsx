@@ -11,7 +11,7 @@ import { clasesBoton, EnlaceBoton, Tarjeta, TarjetaDato, TituloSeccion } from "@
 import { requerirAdmin } from "@/lib/auth";
 import { buscarPlanillas, kmCubiertos, listarVehiculos, nombresEmpleados, numerosDeMochila } from "@/lib/datos";
 import { formatearPesos, hoyISO } from "@/lib/formato";
-import { tarifasDesbloqueadas } from "@/lib/importes";
+import { importesVisibles } from "@/lib/importes";
 import { aplicarTarifas, NOMBRE_BLOQUE, textoDuracion, textoExtra } from "@/lib/planillas";
 import {
   armarReporte,
@@ -45,9 +45,9 @@ export default async function PaginaReportes({ searchParams }: PageProps<"/repor
   const hoy = hoyISO(ms);
   const c = leerConsultaReporte(sp, hoy);
   if (c.filtros.ubicacion && !vehiculos.some((v) => v.id === c.filtros.ubicacion)) delete c.filtros.ubicacion;
-  const [{ planillas, faltaTabla }, tarifas] = await Promise.all([buscarPlanillas(c.filtros), tarifasDesbloqueadas()]);
+  const [{ planillas, faltaTabla }, { tarifas, boton }] = await Promise.all([buscarPlanillas(c.filtros), importesVisibles()]);
 
-  // Los importes del km adicional, solo con la contraseña.
+  // Los importes del km adicional (los administradores los ven siempre).
   const r = armarReporte(aplicarTarifas(planillas, tarifas), c.filtros.camarografo);
   const consulta = parametrosDeConsulta(c).toString();
   const titulo = tituloPeriodo(c.periodo, c.rango);
@@ -162,7 +162,7 @@ export default async function PaginaReportes({ searchParams }: PageProps<"/repor
                 <TarjetaDato valor={r.dias} etiqueta={r.dias === 1 ? "día trabajado" : "días trabajados"} />
                 <TarjetaDato valor={miles(r.promedioDiario)} etiqueta="km por día trabajado" />
               </div>
-              {r.exceso > 0 && (
+              {r.exceso > 0 && boton && (
                 <div className="mt-3 flex justify-end">
                   <BotonImportes desbloqueado={Boolean(tarifas)} />
                 </div>

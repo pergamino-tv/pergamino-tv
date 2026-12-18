@@ -12,7 +12,7 @@ import { obtenerUsuario } from "@/lib/auth";
 import { detallePlanilla, listarVehiculos, nombresEmpleados } from "@/lib/datos";
 import { RE_UUID } from "@/lib/documentos";
 import { fechaYHora, formatearFechaSola, formatearPesos } from "@/lib/formato";
-import { tarifasDesbloqueadas } from "@/lib/importes";
+import { importesVisibles } from "@/lib/importes";
 import { diferencias, horasPorPersona, importeExceso, minutosEntre, NOMBRE_BLOQUE, NOMBRE_MODO, tarifaEn, textoDuracion, textoExtra, textoHoras } from "@/lib/planillas";
 
 export const metadata: Metadata = { title: "Planilla" };
@@ -25,7 +25,7 @@ export default async function PaginaPlanilla({ params }: PageProps<"/planillas/[
   if (!RE_UUID.test(id)) notFound();
   const usuario = await obtenerUsuario();
   const esAdmin = usuario.rol === "admin";
-  const [p, { vehiculos }, empleados, tarifas] = await Promise.all([detallePlanilla(id, esAdmin), listarVehiculos(), nombresEmpleados(), tarifasDesbloqueadas()]);
+  const [p, { vehiculos }, empleados, { tarifas, boton }] = await Promise.all([detallePlanilla(id, esAdmin), listarVehiculos(), nombresEmpleados(), importesVisibles()]);
   if (!p) notFound();
 
   const nombres = {
@@ -37,7 +37,7 @@ export default async function PaginaPlanilla({ params }: PageProps<"/planillas/[
   const horas = horasPorPersona(p.bloques, (id) => nombres.empleados[id]);
   const extraTotal = horas.reduce((s, h) => s + h.extra, 0);
   const horasDe = (b: (typeof p.bloques)[number]) => horas.find((h) => h.turnos.includes(b.tipo));
-  // El valor del km adicional llega solo con la contraseña (tarifasDesbloqueadas).
+  // El valor del km adicional: siempre para los administradores; los demás, con la contraseña.
   const tarifa = tarifas ? tarifaEn(p.fecha, tarifas) : null;
   const importe = importeExceso(p.km_exceso, tarifa);
   const datos: [string, React.ReactNode][] = [
@@ -67,7 +67,7 @@ export default async function PaginaPlanilla({ params }: PageProps<"/planillas/[
           ) : (
             <span className="text-zinc-500">{miles(p.km_exceso)} km</span>
           )}
-          <BotonImportes desbloqueado={Boolean(tarifas)} />
+          {boton && <BotonImportes desbloqueado={Boolean(tarifas)} />}
         </span>
       ) : null,
     ],

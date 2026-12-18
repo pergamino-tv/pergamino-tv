@@ -7,8 +7,8 @@ import { desbloquearImportes, ocultarImportes } from "@/app/(app)/importes/accio
 import { DialogoClave } from "@/components/borrar-con-clave";
 
 /**
- * "Ver importes" (pide la contraseña) u "Ocultar importes". Los importes del
- * km adicional solo llegan del servidor después de poner la contraseña.
+ * "Ver importes" (pide la contraseña) u "Ocultar importes", para los usuarios
+ * que no son administradores (ellos ven los importes siempre).
  */
 export function BotonImportes({ desbloqueado }: { desbloqueado: boolean }) {
   const router = useRouter();
@@ -43,7 +43,7 @@ export function BotonImportes({ desbloqueado }: { desbloqueado: boolean }) {
       <DialogoClave
         abierto={abierto}
         titulo="Ver importes"
-        detalle="El valor del km adicional y lo que suma cada planilla se ven solo con la contraseña de administrador (por 12 horas en este dispositivo)."
+        detalle="El valor del km adicional y lo que suma cada planilla se ven con la contraseña de administrador (por 12 horas en este dispositivo). Los administradores los ven siempre."
         confirmar={desbloquearImportes}
         alCerrar={() => setAbierto(false)}
         alListo={() => {
