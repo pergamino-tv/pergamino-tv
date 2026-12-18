@@ -18,6 +18,7 @@ const LATERAL: Item[] = [
   { href: "/planillas", texto: "Planillas", icono: "planillas" },
   { href: "/multas", texto: "Multas", icono: "multas", soloAdmin: true },
   { href: "/reportes", texto: "Reportes", icono: "reportes", soloAdmin: true },
+  { href: "/facturacion", texto: "Facturación", icono: "facturacion", soloAdmin: true },
 ];
 const AJUSTES: Item = { href: "/mas", texto: "Ajustes", icono: "ajustes" };
 

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarClock, ChartColumn, ChevronRight, IdCard, LogOut, Tags, TrafficCone, Users, Wrench } from "lucide-react";
+import { CalendarClock, ChartColumn, ChevronRight, Clock, IdCard, LogOut, Tags, TrafficCone, Users, Wrench } from "lucide-react";
 import { Encabezado } from "@/components/encabezado";
 import { clasesBoton, IconoEnCaja, Insignia, Tarjeta } from "@/components/ui";
 import { obtenerUsuario } from "@/lib/auth";
@@ -22,6 +22,7 @@ export default async function PaginaAjustes() {
         { href: "/mas/categorias", texto: "Categorías", detalle: "Nombres y prefijos de los SKU", icono: Tags },
         { href: "/multas", texto: "Multas", detalle: "Fotos de multas y quién manejaba", icono: TrafficCone },
         { href: "/reportes", texto: "Reportes", detalle: "Kilómetros y resúmenes", icono: ChartColumn },
+        { href: "/facturacion", texto: "Facturación", detalle: "Horas de cada empleado y horas extra, para la nómina", icono: Clock },
       ]
     : [services];
 
