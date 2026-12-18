@@ -153,6 +153,8 @@ export type ViajeReporte = {
   fecha: string;
   movil: string;
   patente: string | null;
+  /** Número de mochila de la planilla (el del redondel, al lado de la patente). */
+  mochila: string | null;
   cliente: string | null;
   tipo: TipoBloque;
   hora_entrada: string | null;
@@ -162,6 +164,8 @@ export type ViajeReporte = {
   km_total: number | null;
   /** Solo por turno; en "todo junto" el exceso es de la planilla entera. */
   km_exceso: number | null;
+  /** Minutos del turno por encima de la jornada de 8 h (null sin horario). */
+  extra: number | null;
   camarografo: string | null;
   destinos: string[];
 };
@@ -212,6 +216,12 @@ export type Reporte = {
 
 const redondear = (n: number) => Math.round(n * 10) / 10;
 const compararMovil = (a: string, b: string) => a.localeCompare(b, "es", { numeric: true });
+
+/** Horas adicionales de un turno: lo que pasa de la jornada de 8 h. */
+function extraTurno(entrada: string | null, salida: string | null): number | null {
+  const minutos = minutosEntre(entrada, salida);
+  return minutos == null ? null : Math.max(0, minutos - JORNADA_MINUTOS);
+}
 
 const bloqueVacio = (b: Planilla["bloques"][number]) =>
   b.km_inicio == null && b.km_fin == null && b.km_total == null && !b.hora_entrada && !b.hora_salida && !b.camarografo?.trim() && b.destinos.length === 0;
@@ -282,6 +292,7 @@ export function armarReporte(planillas: Planilla[], filtroCamarografo?: string |
         fecha: p.fecha,
         movil: p.ubicacion.codigo,
         patente: p.ubicacion.patente,
+        mochila: normalizarMochila(p.movil_planilla),
         cliente: p.cliente,
         tipo: b.tipo,
         hora_entrada: b.hora_entrada,
@@ -290,6 +301,7 @@ export function armarReporte(planillas: Planilla[], filtroCamarografo?: string |
         km_fin: b.km_fin,
         km_total: b.km_total,
         km_exceso: b.km_exceso,
+        extra: extraTurno(b.hora_entrada, b.hora_salida),
         camarografo: b.camarografo?.trim() || null,
         destinos: b.destinos,
       });
@@ -310,7 +322,15 @@ export function armarReporte(planillas: Planilla[], filtroCamarografo?: string |
   }
 
   const orden = (t: TipoBloque) => TIPOS_BLOQUE.indexOf(t);
-  viajes.sort((a, b) => a.fecha.localeCompare(b.fecha) || compararMovil(a.movil, b.movil) || orden(a.tipo) - orden(b.tipo));
+  // Cada día, por número de mochila (de la 1 a la más alta); las planillas sin mochila, al final.
+  const numeroMochila = (v: ViajeReporte) => (v.mochila == null ? Number.POSITIVE_INFINITY : Number(v.mochila));
+  viajes.sort(
+    (a, b) =>
+      a.fecha.localeCompare(b.fecha) ||
+      numeroMochila(a) - numeroMochila(b) ||
+      compararMovil(a.movil, b.movil) ||
+      orden(a.tipo) - orden(b.tipo),
+  );
   const diasTrabajados = dias.size;
 
   // Horas extra: por persona y por día, lo que pasa de la jornada de 8 h.
