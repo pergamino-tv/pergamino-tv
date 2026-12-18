@@ -13,7 +13,7 @@ import {
   buscarEmpleado,
   buscarMovilSeguro,
   calcularKm,
-  importeExceso,
+  horasPorPersona,
   minutosEntre,
   NOMBRE_BLOQUE,
   NOMBRE_MODO,
@@ -22,6 +22,8 @@ import {
   normalizarMochila,
   revisarPlanilla,
   textoDuracion,
+  textoExtra,
+  textoHoras,
   TIPOS_BLOQUE,
   type ContextoRevision,
   type ModoPlanilla,
@@ -173,7 +175,6 @@ export function formDesdePlanilla(p: Planilla): FormPlanilla {
 const texto = (v: string) => (v.trim() ? v.trim() : null);
 
 function aEntrada(f: FormPlanilla): PlanillaEntrada {
-  const tarifa = f.tarifa_km.trim() ? Number(f.tarifa_km.replace(",", ".")) : null;
   return {
     ubicacion_id: f.ubicacion_id || null,
     fecha: f.fecha || null,
@@ -182,7 +183,8 @@ function aEntrada(f: FormPlanilla): PlanillaEntrada {
     movil_planilla: normalizarMochila(f.mochila),
     chofer_id: f.chofer_id || null,
     modo: f.modo,
-    tarifa_km: tarifa != null && Number.isFinite(tarifa) ? tarifa : tarifa == null ? null : -1,
+    // El valor del km adicional ya no se carga por planilla (está protegido en Supabase).
+    tarifa_km: null,
     observaciones: texto(f.observaciones),
     bloques: TIPOS_BLOQUE.filter((t) => f.bloques[t].usado).map((tipo) => {
       const b = f.bloques[tipo];
@@ -300,7 +302,8 @@ export function FormularioPlanilla({
   const camposError = new Set(errores.map((a) => a.campo).filter(Boolean));
   const camposAviso = new Set(avisos.filter((a) => a.nivel === "aviso").map((a) => a.campo).filter(Boolean));
   const km = calcularKm(entrada.bloques, f.modo, cubiertos);
-  const importe = importeExceso(km.exceso, entrada.tarifa_km);
+  const horas = horasPorPersona(entrada.bloques, (id) => empleados.find((e) => e.id === id)?.nombre);
+  const extraTotal = horas.reduce((s, h) => s + h.extra, 0);
   const hayDuplicado = tieneContexto && Boolean(contexto.existente);
 
   function cambiar(campo: keyof Omit<FormPlanilla, "bloques">, valor: string) {
@@ -605,12 +608,16 @@ export function FormularioPlanilla({
               <p className="text-xs opacity-70">Km excedidos</p>
               <p className="text-2xl font-bold tabular-nums">{miles(km.exceso)}</p>
             </div>
-            <div className="col-span-2 sm:col-span-1">
-              <label htmlFor="pl-tarifa" className="mb-1 block text-xs text-zinc-500">
-                Tarifa por km excedido <span className="text-zinc-400">(opcional)</span>
-              </label>
-              <input id="pl-tarifa" inputMode="decimal" value={f.tarifa_km} onChange={(e) => cambiar("tarifa_km", e.target.value)} className={clase("tarifa_km", "h-11")} placeholder="$" />
-              {importe != null && <p className="mt-1 text-xs text-zinc-500">Total: ${importe.toLocaleString("es-AR")}</p>}
+            <div className={`col-span-2 rounded-2xl px-4 py-3 sm:col-span-1 ${extraTotal ? "bg-amber-100 text-amber-950" : "bg-zinc-50"}`}>
+              <p className="text-xs opacity-70">Horas extra (más de 8 h)</p>
+              <p className="text-2xl font-bold tabular-nums">{extraTotal ? textoExtra(extraTotal) : "0"}</p>
+              {horas
+                .filter((h) => h.extra)
+                .map((h) => (
+                  <p key={h.clave} className="truncate text-xs">
+                    {h.nombre}: {textoHoras(h.minutos)}
+                  </p>
+                ))}
             </div>
           </div>
         </Tarjeta>

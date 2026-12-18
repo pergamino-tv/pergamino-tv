@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Camera } from "lucide-react";
+import { BotonImportes } from "@/components/boton-importes";
 import { Encabezado } from "@/components/encabezado";
 import { FaltaTabla } from "@/components/falta-tabla";
 import { CalendarioPlanillas, diasDelMes } from "@/components/planillas/calendario-planillas";
@@ -9,8 +10,9 @@ import { TablaPlanillas } from "@/components/planillas/tabla-planillas";
 import { EnlaceBoton, Tarjeta, TarjetaDato, Vacio } from "@/components/ui";
 import { obtenerUsuario } from "@/lib/auth";
 import { buscarPlanillas, listarVehiculos, nombresEmpleados, numerosDeMochila } from "@/lib/datos";
-import { hoyISO } from "@/lib/formato";
-import { normalizarMochila } from "@/lib/planillas";
+import { formatearPesos, hoyISO } from "@/lib/formato";
+import { tarifasDesbloqueadas } from "@/lib/importes";
+import { aplicarTarifas, horasPorPersona, importeExceso, normalizarMochila, textoExtra } from "@/lib/planillas";
 import { ahora } from "@/lib/reloj";
 import { diaValido } from "@/lib/traslados";
 import type { FiltrosPlanillas as Filtros } from "@/lib/tipos";
@@ -48,7 +50,10 @@ export default async function PaginaPlanillas({ searchParams }: PageProps<"/plan
     filtros.hasta = diaValido(uno(sp.hasta));
   }
 
-  const { planillas, faltaTabla } = await buscarPlanillas(filtros, calendario ? undefined : LIMITE);
+  const [{ planillas: leidas, faltaTabla }, tarifas] = await Promise.all([buscarPlanillas(filtros, calendario ? undefined : LIMITE), tarifasDesbloqueadas()]);
+  // Con la contraseña, cada planilla trae el valor del km adicional de su fecha.
+  const planillas = aplicarTarifas(leidas, tarifas);
+  const importeTotal = tarifas ? planillas.reduce((s, p) => s + (importeExceso(p.km_exceso, p.tarifa_km) ?? 0), 0) : null;
   const filtrando = Boolean(filtros.ubicacion || filtros.patente || filtros.camarografo || filtros.cliente || filtros.mochila || (!calendario && (filtros.desde || filtros.hasta)));
 
   const valores = {
@@ -67,6 +72,7 @@ export default async function PaginaPlanillas({ searchParams }: PageProps<"/plan
   };
   const totalKm = planillas.reduce((s, p) => s + p.km_total, 0);
   const totalExc = planillas.reduce((s, p) => s + p.km_exceso, 0);
+  const extraTotal = planillas.reduce((s, p) => s + horasPorPersona(p.bloques).reduce((t, h) => t + h.extra, 0), 0);
   const movil = vehiculos.find((v) => v.id === filtros.ubicacion);
 
   return (
@@ -123,10 +129,14 @@ export default async function PaginaPlanillas({ searchParams }: PageProps<"/plan
             <Vacio>{filtrando ? "No hay planillas con estos filtros." : "Todavía no se cargó ninguna planilla."}</Vacio>
           ) : (
             <>
-              <div className="mb-4 grid grid-cols-3 gap-3 lg:gap-4">
+              <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
                 <TarjetaDato valor={miles(planillas.length)} etiqueta={planillas.length >= LIMITE ? `planillas (las ${LIMITE} más nuevas)` : "planillas"} />
                 <TarjetaDato valor={miles(totalKm)} etiqueta="km recorridos" />
-                <TarjetaDato valor={miles(totalExc)} etiqueta="km excedidos" destacada={totalExc > 0} />
+                <TarjetaDato valor={miles(totalExc)} etiqueta={importeTotal != null ? `km excedidos · ${formatearPesos(importeTotal)}` : "km excedidos"} destacada={totalExc > 0} />
+                <TarjetaDato valor={extraTotal ? textoExtra(extraTotal) : "0"} etiqueta="horas extra (más de 8 h por persona)" />
+              </div>
+              <div className="mb-3 flex justify-end">
+                <BotonImportes desbloqueado={Boolean(tarifas)} />
               </div>
               <Tarjeta className="px-4 py-2 lg:p-6">
                 <TablaPlanillas planillas={planillas} />

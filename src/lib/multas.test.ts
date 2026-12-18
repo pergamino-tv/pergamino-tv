@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { proponerResponsable } from "./multas";
+import { mensajeErrorBorrar } from "./borrar";
+import { filtrarPorResponsable, nombresResponsables, proponerResponsable, responsablesConMultas, SIN_RESPONSABLE } from "./multas";
 import type { BloquePlanilla, Planilla } from "./tipos";
 
 const bloque = (tipo: BloquePlanilla["tipo"], entrada: string, salida: string, camarografo: string, empleado_id: string | null = null): BloquePlanilla => ({
@@ -38,4 +39,35 @@ test("proponerResponsable: fuera de horario, sin hora, sin planilla y pasada la 
   const madrugada = proponerResponsable({ fecha: "2026-12-02", hora: "01:15" }, noche, empleados);
   assert.equal(madrugada.enHorario, true);
   assert.equal(madrugada.planilla?.id, "p0");
+});
+
+test("nombresResponsables: uno, dos o más", () => {
+  assert.equal(nombresResponsables([]), "");
+  assert.equal(nombresResponsables([{ nombre: "Ana" }]), "Ana");
+  assert.equal(nombresResponsables([{ nombre: "Ana" }, { nombre: "Beto" }]), "Ana y Beto");
+  assert.equal(nombresResponsables([{ nombre: "Ana" }, { nombre: "Beto" }, { nombre: "Caro" }]), "Ana, Beto y Caro");
+});
+
+test("filtrar multas por responsable: una con dos responsables aparece en los dos; sin asignar", () => {
+  const ana = { id: "a", nombre: "Ana" }, beto = { id: "b", nombre: "Beto" };
+  const multas = [
+    { id: "1", responsables: [ana, beto] },
+    { id: "2", responsables: [beto] },
+    { id: "3", responsables: [] },
+  ];
+  assert.deepEqual(filtrarPorResponsable(multas, "a").map((m) => m.id), ["1"]);
+  assert.deepEqual(filtrarPorResponsable(multas, "b").map((m) => m.id), ["1", "2"]);
+  assert.deepEqual(filtrarPorResponsable(multas, SIN_RESPONSABLE).map((m) => m.id), ["3"]);
+  assert.equal(filtrarPorResponsable(multas, undefined).length, 3);
+  assert.deepEqual(responsablesConMultas(multas), [
+    { id: "b", nombre: "Beto", cantidad: 2 },
+    { id: "a", nombre: "Ana", cantidad: 1 },
+  ]);
+});
+
+test("borrar: los errores de la base en palabras", () => {
+  assert.equal(mensajeErrorBorrar({ code: "PTV03" }, "multas"), "La contraseña no es correcta.");
+  assert.match(mensajeErrorBorrar({ code: "PTV02" }, "multas"), /no se fijó la contraseña/);
+  assert.match(mensajeErrorBorrar({ code: "PGRST202" }, "planillas"), /migración/);
+  assert.equal(mensajeErrorBorrar({ code: "42501" }, "multas"), "No tenés permiso para borrar multas.");
 });

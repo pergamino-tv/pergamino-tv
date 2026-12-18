@@ -3,7 +3,7 @@
  * móvil, día, camarógrafo y cliente, y la lista de viajes.
  */
 import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFPage } from "pdf-lib";
-import { NOMBRE_BLOQUE } from "@/lib/planillas";
+import { NOMBRE_BLOQUE, textoDuracion, textoExtra } from "@/lib/planillas";
 import { fechaConDia, horario, miles, type Reporte } from "@/lib/reportes";
 import { partir, textoPdf } from "./ficha";
 
@@ -214,12 +214,13 @@ export async function armarReportePdf(d: DatosReportePdf): Promise<Uint8Array> {
     tabla(
       "Por camarógrafo",
       [
-        { titulo: "Camarógrafo", ancho: 200 },
-        { titulo: "Turnos", ancho: 70, derecha: true },
-        { titulo: "Km", ancho: 90, derecha: true },
-        { titulo: "", ancho: 0 },
+        { titulo: "Camarógrafo", ancho: 170 },
+        { titulo: "Turnos", ancho: 55, derecha: true },
+        { titulo: "Km", ancho: 75, derecha: true },
+        { titulo: "Horas", ancho: 80, derecha: true },
+        { titulo: "Extra (+8 h)", ancho: 95, derecha: true },
       ],
-      r.porCamarografo.map((c) => [c.nombre, String(c.turnos), km(c.km), ""]),
+      r.porCamarografo.map((c) => [c.nombre, String(c.turnos), km(c.km), c.minutos ? textoDuracion(c.minutos) : "—", c.extra ? textoExtra(c.extra) : "—"]),
     );
   }
 

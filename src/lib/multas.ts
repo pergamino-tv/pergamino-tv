@@ -24,6 +24,34 @@ export function multaParaVencimientos(m: Multa): MultaConVencimiento {
   return { id: m.id, estado: m.estado, vencimiento: m.vencimiento, quien: m.monto == null ? movil : `${movil} · ${formatearPesos(m.monto)}` };
 }
 
+/** "Ana", "Ana y Beto", "Ana, Beto y Caro". */
+export function nombresResponsables(responsables: { nombre: string }[]): string {
+  const n = responsables.map((r) => r.nombre);
+  return n.length <= 1 ? (n[0] ?? "") : `${n.slice(0, -1).join(", ")} y ${n.at(-1)}`;
+}
+
+/** Filtro de responsable de la lista: un empleado o las que no tienen a nadie. */
+export const SIN_RESPONSABLE = "ninguno";
+
+export function filtrarPorResponsable<M extends Pick<Multa, "responsables">>(multas: M[], filtro: string | null | undefined): M[] {
+  if (!filtro) return multas;
+  if (filtro === SIN_RESPONSABLE) return multas.filter((m) => m.responsables.length === 0);
+  return multas.filter((m) => m.responsables.some((r) => r.id === filtro));
+}
+
+/** Los empleados que tienen multas, con cuántas: los de más multas primero. */
+export function responsablesConMultas(multas: Pick<Multa, "responsables">[]): { id: string; nombre: string; cantidad: number }[] {
+  const porId = new Map<string, { id: string; nombre: string; cantidad: number }>();
+  for (const m of multas) {
+    for (const r of m.responsables) {
+      const e = porId.get(r.id) ?? { ...r, cantidad: 0 };
+      e.cantidad++;
+      porId.set(r.id, e);
+    }
+  }
+  return [...porId.values()].sort((a, b) => b.cantidad - a.cantidad || a.nombre.localeCompare(b.nombre, "es"));
+}
+
 /** Archivos de multas en Storage: <carpeta al azar>/<ms>.jpg o .pdf */
 export const RE_ARCHIVO_MULTA = /^[0-9a-f-]{36}\/\d{13}\.(jpg|pdf)$/;
 

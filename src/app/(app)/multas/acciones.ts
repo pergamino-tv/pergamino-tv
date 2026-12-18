@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { requerirAdmin } from "@/lib/auth";
+import { MAX_CLAVE, mensajeErrorBorrar, type ResultadoBorrar } from "@/lib/borrar";
 import { datosCambiaron } from "@/lib/cache";
 import { BUCKET_MULTAS, buscarPlanillas, listarEmpleados, listarVehiculos } from "@/lib/datos";
 import { MODO_DEMO } from "@/lib/demo/modo";
@@ -66,7 +67,8 @@ const Entrada = z.object({
   monto: z.number().min(0).max(1_000_000_000).nullable(),
   vencimiento: z.string().regex(RE_FECHA).nullable(),
   planilla_id: Uuid.nullable(),
-  empleado_id: Uuid.nullable(),
+  /** Uno o más responsables (el primero queda también como empleado_id). */
+  responsables: z.array(Uuid).max(20),
   estado: z.enum(ESTADOS_MULTA),
   notas: Texto(2000),
 });
@@ -87,16 +89,26 @@ export async function guardarMulta(entrada: EntradaMulta, opciones: z.input<type
   if (e.data.fecha > hoyISO(Date.now())) return { error: "La fecha de la multa no puede ser posterior a hoy." };
   if (MODO_DEMO) return { error: "En el modo demo no se guardan multas." };
 
+  const responsables = [...new Set(e.data.responsables)];
   const fila = {
     ...e.data,
+    responsables,
+    empleado_id: responsables[0] ?? null,
     archivos: o.data.archivos,
     updated_by: usuario.id,
     ...(o.data.id ? {} : { lectura_ia: o.data.lectura && JSON.stringify(o.data.lectura).length < 20_000 ? o.data.lectura : null }),
   };
   const supabase = await crearClienteServidor();
-  const { data, error } = o.data.id
-    ? await supabase.from("multas").update(fila).eq("id", o.data.id).select("id").maybeSingle()
-    : await supabase.from("multas").insert(fila).select("id").single();
+  const escribir = (f: Partial<typeof fila>) =>
+    o.data.id ? supabase.from("multas").update(f).eq("id", o.data.id).select("id").maybeSingle() : supabase.from("multas").insert(f).select("id").single();
+  let { data, error } = await escribir(fila);
+  // Sin la migración de varios responsables: alcanza si hay uno solo.
+  if (error?.code === "42703" || (error?.code === "PGRST204" && /responsables/.test(error.message))) {
+    if (responsables.length > 1) return { error: "Para poner más de un responsable falta preparar Supabase (la migración multas_responsables_y_borrar)." };
+    const { responsables: _sinUso, ...sinLista } = fila;
+    void _sinUso;
+    ({ data, error } = await escribir(sinLista));
+  }
   if (error) {
     if (error.code === "23505") return { error: "Ya hay una multa cargada con ese número de acta." };
     if (error.code === "42P01" || error.code === "PGRST205") return { error: "Falta preparar las multas en Supabase (la migración de multas)." };
@@ -106,4 +118,34 @@ export async function guardarMulta(entrada: EntradaMulta, opciones: z.input<type
   if (!data) return { error: "La multa no existe." };
   datosCambiaron();
   return { id: data.id as string };
+}
+
+const Ids = z.array(Uuid).min(1).max(500);
+
+/** Borra las multas elegidas (y sus archivos) con la contraseña de administrador. */
+export async function borrarMultas(ids: string[], clave: string): Promise<ResultadoBorrar> {
+  await requerirAdmin();
+  const lista = Ids.safeParse(ids);
+  if (!lista.success || typeof clave !== "string" || clave.length > MAX_CLAVE) return { error: "No hay multas elegidas." };
+  if (MODO_DEMO) return { error: "En el modo demo no se borra nada." };
+  const supabase = await crearClienteServidor();
+  const { data, error } = await supabase.rpc("borrar_multas", { p_ids: lista.data, p_clave: clave });
+  if (error) {
+    if (error.code === "PTV03") await new Promise((r) => setTimeout(r, 800));
+    else console.error("borrarMultas:", error);
+    return { error: mensajeErrorBorrar(error, "multas") };
+  }
+  const archivos = ((data as string[] | null) ?? []).filter((r) => RE_ARCHIVO_MULTA.test(r));
+  if (archivos.length) {
+    // Solo los que no usa otra multa.
+    const { data: usados } = await supabase.from("multas").select("archivos").overlaps("archivos", archivos);
+    const enUso = new Set((usados ?? []).flatMap((m) => (m.archivos as string[]) ?? []));
+    const sobran = archivos.filter((r) => !enUso.has(r));
+    if (sobran.length) {
+      const { error: e } = await supabase.storage.from(BUCKET_MULTAS).remove(sobran);
+      if (e) console.error("borrarMultas (archivos):", e);
+    }
+  }
+  datosCambiaron();
+  return { borradas: lista.data.length };
 }

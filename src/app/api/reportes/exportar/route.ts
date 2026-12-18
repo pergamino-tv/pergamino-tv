@@ -2,8 +2,9 @@ import * as XLSX from "xlsx";
 import { requerirAdmin } from "@/lib/auth";
 import { buscarPlanillas, kmCubiertos, listarVehiculos } from "@/lib/datos";
 import { fechaYHora, hoyISO } from "@/lib/formato";
+import { tarifasDesbloqueadas } from "@/lib/importes";
 import { armarReportePdf } from "@/lib/pdf/reporte";
-import { NOMBRE_BLOQUE } from "@/lib/planillas";
+import { aplicarTarifas, NOMBRE_BLOQUE } from "@/lib/planillas";
 import { armarReporte, describirFiltros, leerConsultaReporte, tituloPeriodo, type Reporte } from "@/lib/reportes";
 
 export const maxDuration = 60;
@@ -41,10 +42,16 @@ async function exportar(sp: URLSearchParams, resumen: string | null): Promise<Re
   await requerirAdmin();
   const formato: Formato = sp.get("formato") === "pdf" ? "pdf" : sp.get("formato") === "csv" ? "csv" : "xlsx";
   const c = leerConsultaReporte(sp, hoyISO(Date.now()));
-  const [{ planillas, faltaTabla }, cubiertos, { vehiculos }] = await Promise.all([buscarPlanillas(c.filtros), kmCubiertos(), listarVehiculos()]);
+  const [{ planillas, faltaTabla }, cubiertos, { vehiculos }, tarifas] = await Promise.all([
+    buscarPlanillas(c.filtros),
+    kmCubiertos(),
+    listarVehiculos(),
+    tarifasDesbloqueadas(),
+  ]);
   if (faltaTabla) return new Response("Falta correr la migración de planillas en Supabase.", { status: 409 });
 
-  const r = armarReporte(planillas, c.filtros.camarografo);
+  // Los importes del km adicional van solo si se desbloquearon con la contraseña.
+  const r = armarReporte(aplicarTarifas(planillas, tarifas), c.filtros.camarografo);
   const titulo = tituloPeriodo(c.periodo, c.rango);
   const filtros = describirFiltros(c.filtros, vehiculos.find((v) => v.id === c.filtros.ubicacion)?.codigo);
   const generado = fechaYHora(Date.now());
@@ -94,8 +101,9 @@ function hojaResumen(r: Reporte, titulo: string, filtros: string, generado: stri
   const conImporte = r.importe != null;
   filas.push([], ["POR MÓVIL"], ["Móvil", "Patente", "Planillas", "Días", "Km", "Km excedidos", ...(conImporte ? ["Importe exceso"] : [])]);
   for (const m of r.porMovil) filas.push([m.codigo, m.patente, m.planillas, m.dias, m.km, m.exceso, ...(conImporte ? [m.importe] : [])]);
-  filas.push([], ["POR CAMARÓGRAFO"], ["Camarógrafo", "Turnos", "Km"]);
-  for (const x of r.porCamarografo) filas.push([x.nombre, x.turnos, x.km]);
+  filas.push([], ["POR CAMARÓGRAFO"], ["Camarógrafo", "Turnos", "Km", "Horas", "Horas extra (más de 8 h por día)"]);
+  const enHoras = (minutos: number) => Math.round((minutos / 60) * 100) / 100;
+  for (const x of r.porCamarografo) filas.push([x.nombre, x.turnos, x.km, enHoras(x.minutos), enHoras(x.extra)]);
   filas.push([], ["POR CLIENTE"], ["Cliente", "Planillas", "Km", "Km excedidos"]);
   for (const x of r.porCliente) filas.push([x.cliente, x.planillas, x.km, x.exceso]);
   const hoja = XLSX.utils.aoa_to_sheet(filas);

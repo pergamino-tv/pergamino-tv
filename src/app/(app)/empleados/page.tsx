@@ -57,6 +57,7 @@ export default async function PaginaEmpleados({ searchParams }: PageProps<"/empl
               email: e.email,
               telefono: e.telefono,
               dni: formatearDni(e.dni),
+              nacimiento: formatearFechaSola(e.fecha_nacimiento),
               licencia: [
                 e.licencia_categoria,
                 e.licencia_vencimiento && `vence ${formatearFechaSola(e.licencia_vencimiento)}`,

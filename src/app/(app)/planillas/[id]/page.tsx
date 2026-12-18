@@ -2,14 +2,18 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { History, Pencil } from "lucide-react";
+import { borrarPlanillas } from "@/app/(app)/planillas/acciones";
+import { BotonBorrarUno } from "@/components/borrar-con-clave";
+import { BotonImportes } from "@/components/boton-importes";
 import { Encabezado } from "@/components/encabezado";
 import { VisorFoto } from "@/components/planillas/visor-foto";
 import { EnlaceBoton, Insignia, Tarjeta } from "@/components/ui";
 import { obtenerUsuario } from "@/lib/auth";
 import { detallePlanilla, listarVehiculos, nombresEmpleados } from "@/lib/datos";
 import { RE_UUID } from "@/lib/documentos";
-import { fechaYHora, formatearFechaSola } from "@/lib/formato";
-import { diferencias, importeExceso, minutosEntre, NOMBRE_BLOQUE, NOMBRE_MODO, textoDuracion } from "@/lib/planillas";
+import { fechaYHora, formatearFechaSola, formatearPesos } from "@/lib/formato";
+import { tarifasDesbloqueadas } from "@/lib/importes";
+import { diferencias, horasPorPersona, importeExceso, minutosEntre, NOMBRE_BLOQUE, NOMBRE_MODO, tarifaEn, textoDuracion, textoExtra, textoHoras } from "@/lib/planillas";
 
 export const metadata: Metadata = { title: "Planilla" };
 
@@ -21,7 +25,7 @@ export default async function PaginaPlanilla({ params }: PageProps<"/planillas/[
   if (!RE_UUID.test(id)) notFound();
   const usuario = await obtenerUsuario();
   const esAdmin = usuario.rol === "admin";
-  const [p, { vehiculos }, empleados] = await Promise.all([detallePlanilla(id, esAdmin), listarVehiculos(), nombresEmpleados()]);
+  const [p, { vehiculos }, empleados, tarifas] = await Promise.all([detallePlanilla(id, esAdmin), listarVehiculos(), nombresEmpleados(), tarifasDesbloqueadas()]);
   if (!p) notFound();
 
   const nombres = {
@@ -29,14 +33,44 @@ export default async function PaginaPlanilla({ params }: PageProps<"/planillas/[
     empleados: Object.fromEntries(empleados.map((e) => [e.id, e.nombre])),
   };
   const dia = DIAS[new Date(`${p.fecha}T12:00:00Z`).getUTCDay()];
-  const importe = importeExceso(p.km_exceso, p.tarifa_km);
+  // Jornada de 8 horas: lo que pasa es hora extra (por persona, sumando sus turnos).
+  const horas = horasPorPersona(p.bloques, (id) => nombres.empleados[id]);
+  const extraTotal = horas.reduce((s, h) => s + h.extra, 0);
+  const horasDe = (b: (typeof p.bloques)[number]) => horas.find((h) => h.turnos.includes(b.tipo));
+  // El valor del km adicional llega solo con la contraseña (tarifasDesbloqueadas).
+  const tarifa = tarifas ? tarifaEn(p.fecha, tarifas) : null;
+  const importe = importeExceso(p.km_exceso, tarifa);
   const datos: [string, React.ReactNode][] = [
     ["Servicio para", p.cliente],
     ["Chofer", p.chofer],
     ["Mochila", p.movil_planilla && `N° ${p.movil_planilla}`],
     ["En la planilla", p.patente_planilla && `patente ${p.patente_planilla}`],
     ["Cálculo", `${NOMBRE_MODO[p.modo]} · ${p.km_cubiertos} km cubiertos${p.modo === "por_turno" ? " por turno" : ""}`],
-    ["Tarifa", p.tarifa_km != null ? `$${p.tarifa_km.toLocaleString("es-AR")} por km${importe != null ? ` → $${importe.toLocaleString("es-AR")}` : ""}` : null],
+    [
+      "Km adicional",
+      p.km_exceso > 0 ? (
+        <span key="importe" className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          {tarifas ? (
+            <span>
+              {tarifa != null ? (
+                <>
+                  <b className="tabular-nums">{formatearPesos(importe)}</b>
+                  <span className="text-zinc-500">
+                    {" "}
+                    ({miles(p.km_exceso)} km × {formatearPesos(tarifa)})
+                  </span>
+                </>
+              ) : (
+                "No hay valor del km para esa fecha."
+              )}
+            </span>
+          ) : (
+            <span className="text-zinc-500">{miles(p.km_exceso)} km</span>
+          )}
+          <BotonImportes desbloqueado={Boolean(tarifas)} />
+        </span>
+      ) : null,
+    ],
     ["Observaciones", p.observaciones],
     ["Cargada", `${fechaYHora(p.created_at)}${p.cargada_por ? ` por ${p.cargada_por}` : ""}`],
   ];
@@ -50,11 +84,14 @@ export default async function PaginaPlanilla({ params }: PageProps<"/planillas/[
         volver={{ href: "/planillas", texto: "Planillas" }}
         junto={p.cambios.length > 0 ? <Insignia tono="ambar">Corregida</Insignia> : undefined}
         acciones={
-          esAdmin ? (
-            <EnlaceBoton href={`/planillas/${p.id}/editar`} variante="blanco" icono={Pencil}>
-              Corregir
-            </EnlaceBoton>
-          ) : undefined
+          <div className="flex flex-wrap gap-2.5">
+            {esAdmin && (
+              <EnlaceBoton href={`/planillas/${p.id}/editar`} variante="blanco" icono={Pencil}>
+                Corregir
+              </EnlaceBoton>
+            )}
+            <BotonBorrarUno id={p.id} singular="planilla" borrar={borrarPlanillas} volverA="/planillas" />
+          </div>
         }
       />
 
@@ -64,7 +101,7 @@ export default async function PaginaPlanilla({ params }: PageProps<"/planillas/[
         </div>
 
         <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <div className="rounded-3xl bg-white p-4 lg:p-5">
               <p className="text-sm text-zinc-500">Km del día</p>
               <p className="text-3xl font-bold tabular-nums">{miles(p.km_total)}</p>
@@ -72,6 +109,11 @@ export default async function PaginaPlanilla({ params }: PageProps<"/planillas/[
             <div className={`rounded-3xl p-4 lg:p-5 ${p.km_exceso ? "bg-linear-to-br from-marca-500 to-marca-700 text-white" : "bg-white"}`}>
               <p className={`text-sm ${p.km_exceso ? "text-white/85" : "text-zinc-500"}`}>Km excedidos</p>
               <p className="text-3xl font-bold tabular-nums">{miles(p.km_exceso)}</p>
+            </div>
+            <div className={`col-span-2 rounded-3xl p-4 sm:col-span-1 lg:p-5 ${extraTotal ? "bg-amber-100 text-amber-950" : "bg-white"}`}>
+              <p className={`text-sm ${extraTotal ? "text-amber-900/80" : "text-zinc-500"}`}>Horas extra</p>
+              <p className="text-3xl font-bold tabular-nums">{extraTotal ? textoExtra(extraTotal) : "0"}</p>
+              {horas.length > 1 && extraTotal > 0 && <p className="text-xs text-amber-900/80">entre {horas.filter((h) => h.extra).length} personas</p>}
             </div>
           </div>
 
@@ -105,6 +147,17 @@ export default async function PaginaPlanilla({ params }: PageProps<"/planillas/[
                     {b.camarografo}
                   </p>
                 )}
+                {(() => {
+                  const h = horasDe(b);
+                  if (!h) return null;
+                  const varios = h.turnos.length > 1;
+                  return (
+                    <p className={`mt-2 inline-flex flex-wrap items-center gap-x-1.5 rounded-xl px-3 py-1.5 text-sm ${h.extra ? "bg-amber-100 font-semibold text-amber-950" : "bg-zinc-50 text-zinc-600"}`}>
+                      {varios ? `${h.nombre} trabajó ${textoDuracion(h.minutos)} en ${h.turnos.length} turnos: ` : "Horas: "}
+                      <span>{textoHoras(h.minutos)}</span>
+                    </p>
+                  );
+                })()}
                 <div className="mt-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
                   {[
                     ["KM inicio", miles(b.km_inicio)],

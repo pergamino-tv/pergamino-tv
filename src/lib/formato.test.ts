@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fechaDeHoy, formatearCuando, formatearDia, formatearDni, formatearFechaSola, hoyISO, nombreEquipo, saludo } from "./formato";
+import { fechaDeHoy, formatearCuando, formatearDia, formatearDni, formatearFechaSola, formatearPesos, hoyISO, nombreEquipo, saludo } from "./formato";
 
 test("el saludo sigue la hora de Argentina", () => {
   assert.equal(saludo(new Date("2026-12-14T11:00:00Z")), "Buenos días"); // 08:00 en Argentina
@@ -30,4 +30,12 @@ test("los días se cuentan en el calendario de Argentina", () => {
   assert.equal(formatearCuando("2026-12-14T21:40:00Z", ahora, " · "), "Hoy · 18:40");
   assert.equal(hoyISO(ahora), "2026-12-14");
   assert.equal(fechaDeHoy(ahora), "Lunes 14 de diciembre");
+});
+
+test("formatearPesos: miles con punto y, si hay centavos, siempre dos dígitos", () => {
+  assert.equal(formatearPesos(527886), "$527.886");
+  assert.equal(formatearPesos(1234.5), "$1.234,50");
+  assert.equal(formatearPesos(966711.2), "$966.711,20");
+  assert.equal(formatearPesos(0), "$0");
+  assert.equal(formatearPesos(null), "—");
 });

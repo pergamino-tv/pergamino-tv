@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { obtenerUsuario } from "@/lib/auth";
+import { MAX_CLAVE, mensajeErrorBorrar, type ResultadoBorrar } from "@/lib/borrar";
 import { datosCambiaron } from "@/lib/cache";
 import { BUCKET_PLANILLAS, contextoKmPlanilla, kmCubiertos } from "@/lib/datos";
 import { MODO_DEMO } from "@/lib/demo/modo";
@@ -111,7 +112,8 @@ export async function guardarPlanilla(entrada: PlanillaEntrada, opciones: z.inpu
   const lectura = o.data.lectura && JSON.stringify(o.data.lectura).length < 50_000 ? o.data.lectura : null;
   const supabase = await crearClienteServidor();
   const { data, error } = await supabase.rpc("guardar_planilla", {
-    p_datos: { ...datos, fotos: o.data.fotos, lectura_ia: o.data.id ? undefined : lectura },
+    // tarifa_km: ya no se guarda por planilla (el valor está protegido en tarifas_km).
+    p_datos: { ...datos, tarifa_km: null, fotos: o.data.fotos, lectura_ia: o.data.id ? undefined : lectura },
     p_id: o.data.id ?? null,
     p_duplicado: o.data.duplicado ?? false,
     p_motivo: o.data.motivo ?? null,
@@ -130,3 +132,37 @@ export async function guardarPlanilla(entrada: PlanillaEntrada, opciones: z.inpu
 }
 
 const esFaltante = (code?: string) => code === "42883" || code === "42P01" || code === "PGRST205";
+
+const IdsPlanillas = z.array(z.string().regex(RE_UUID)).min(1).max(200);
+
+/**
+ * Borra las planillas elegidas con la contraseña de administrador (la puede
+ * usar cualquiera que la sepa). La base guarda una copia de cada una y
+ * reacomoda el km de los móviles y las mochilas; acá se borran las fotos.
+ */
+export async function borrarPlanillas(ids: string[], clave: string): Promise<ResultadoBorrar> {
+  await obtenerUsuario();
+  const lista = IdsPlanillas.safeParse(ids);
+  if (!lista.success || typeof clave !== "string" || clave.length > MAX_CLAVE) return { error: "No hay planillas elegidas." };
+  if (MODO_DEMO) return { error: "En el modo demo no se borra nada." };
+  const supabase = await crearClienteServidor();
+  const { data, error } = await supabase.rpc("borrar_planillas", { p_ids: lista.data, p_clave: clave });
+  if (error) {
+    if (error.code === "PTV03") await new Promise((r) => setTimeout(r, 800));
+    else console.error("borrarPlanillas:", error);
+    return { error: mensajeErrorBorrar(error, "planillas") };
+  }
+  const fotos = ((data as string[] | null) ?? []).filter((r) => RE_FOTO_PLANILLA.test(r));
+  if (fotos.length) {
+    // Solo las que no usa otra planilla.
+    const { data: usadas } = await supabase.from("planillas").select("fotos").overlaps("fotos", fotos);
+    const enUso = new Set((usadas ?? []).flatMap((p) => (p.fotos as string[]) ?? []));
+    const sobran = fotos.filter((r) => !enUso.has(r));
+    if (sobran.length) {
+      const { error: e } = await supabase.storage.from(BUCKET_PLANILLAS).remove(sobran);
+      if (e) console.error("borrarPlanillas (fotos):", e);
+    }
+  }
+  datosCambiaron();
+  return { borradas: lista.data.length };
+}

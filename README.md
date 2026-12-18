@@ -62,6 +62,8 @@ Esto aplica las migraciones de `supabase/migrations/`: tablas, reglas de permiso
 | `20261217090000_mochilas_siguen_planillas.sql` | La mochila de cada planilla se traslada sola al móvil de la planilla más nueva |
 | `20261217100000_mantenimiento.sql` | Services, cubiertas y reparaciones de cada móvil, y su próximo service |
 | `20261218090000_km_moviles.sql` | Km actual de cada móvil: se actualiza solo con la última planilla, o se carga a mano |
+| `20261218100000_multas_responsables_y_borrar.sql` | Varios responsables por multa; borrar multas y planillas con la contraseña de administrador (después de correrla: `select public.fijar_clave_borrar('…');` una vez en el SQL Editor, sin guardarla en el repo) |
+| `20261218110000_tarifa_km.sql` | Valor del km adicional, que solo se ve con la contraseña (después de correrla: `select public.fijar_tarifa_km(…);` en el SQL Editor; para un valor nuevo desde una fecha, pasar también la fecha) |
 
 Todas menos la primera se pueden correr más de una vez sin romper nada.
 

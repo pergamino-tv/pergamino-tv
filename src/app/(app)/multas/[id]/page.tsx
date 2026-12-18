@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { borrarMultas } from "@/app/(app)/multas/acciones";
+import { BotonBorrarUno } from "@/components/borrar-con-clave";
 import { Encabezado } from "@/components/encabezado";
 import { EdicionMulta } from "@/components/multas/edicion-multa";
 import { Insignia } from "@/components/ui";
@@ -24,6 +26,7 @@ export default async function PaginaMulta({ params }: PageProps<"/multas/[id]">)
         titulo={`Multa · ${m.ubicacion?.codigo ?? m.dominio ?? "sin móvil"}`}
         subtitulo={`${formatearFechaSola(m.fecha)}${m.hora ? ` ${m.hora}` : ""}${m.numero_acta ? ` · acta ${m.numero_acta}` : ""} · cargada el ${fechaYHora(m.created_at)}`}
         volver={{ href: "/multas", texto: "Multas" }}
+        acciones={<BotonBorrarUno id={m.id} singular="multa" borrar={borrarMultas} volverA="/multas" />}
         junto={
           <Insignia tono={m.estado === "pendiente" ? "rojo" : "gris"} grande>
             {NOMBRE_ESTADO_MULTA[m.estado]}

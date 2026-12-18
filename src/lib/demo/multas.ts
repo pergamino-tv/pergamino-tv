@@ -27,7 +27,8 @@ export function demoMultas(): Multa[] {
     const fecha = dia(hoy, e.dias);
     const planillas = demoBuscarPlanillas({ ubicacion: v.id, desde: diaAnterior(fecha), hasta: fecha });
     const p = proponerResponsable({ fecha, hora: e.hora }, planillas, empleados);
-    const responsable = p.candidatos.find((c) => c.empleado_id);
+    const candidatos = p.candidatos.filter((c) => c.empleado_id).map((c) => ({ id: c.empleado_id!, nombre: c.nombre }));
+    const responsables = e.estado === "pendiente" && i === 1 ? [] : candidatos;
     return {
       id: `00000000-0000-4000-a000-${String(i + 1).padStart(12, "0")}`,
       ubicacion: { id: v.id, codigo: v.codigo, patente: v.patente },
@@ -41,8 +42,8 @@ export function demoMultas(): Multa[] {
       monto: e.monto,
       vencimiento: e.vence == null ? null : dia(hoy, e.vence),
       planilla_id: p.planilla?.id ?? null,
-      empleado_id: e.estado === "pendiente" && i === 1 ? null : (responsable?.empleado_id ?? null),
-      empleado: e.estado === "pendiente" && i === 1 ? null : (responsable?.nombre ?? null),
+      empleado_id: responsables[0]?.id ?? null,
+      responsables,
       estado: e.estado,
       notas: e.estado === "en_descargo" ? "Se presentó descargo: el móvil estaba en otra cobertura." : null,
       archivos: [],

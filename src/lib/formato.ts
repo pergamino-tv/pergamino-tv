@@ -82,8 +82,11 @@ export function formatearFechaSola(fecha: string | null | undefined): string {
 }
 
 /** 86400 → "$86.400"; null → "—". */
+/** "$527.886", "$1.234,50" (con centavos, siempre los dos dígitos). */
 export function formatearPesos(n: number | null | undefined): string {
-  return n == null ? "—" : `$${n.toLocaleString("es-AR", { maximumFractionDigits: 2 })}`;
+  if (n == null) return "—";
+  const centavos = Math.round(n * 100) % 100 !== 0;
+  return `$${n.toLocaleString("es-AR", centavos ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 })}`;
 }
 
 /** "30123456" → "30.123.456" */

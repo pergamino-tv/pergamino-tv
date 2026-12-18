@@ -267,8 +267,10 @@ export type Multa = {
   monto: number | null;
   vencimiento: string | null;
   planilla_id: string | null;
+  /** El primero de los responsables (lo que había antes de poder poner varios). */
   empleado_id: string | null;
-  empleado: string | null;
+  /** Quiénes son responsables de la multa (puede haber más de uno). */
+  responsables: { id: string; nombre: string }[];
   estado: EstadoMultaTipo;
   notas: string | null;
   archivos: string[];

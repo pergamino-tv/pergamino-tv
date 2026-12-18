@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { AlertTriangle, CheckCircle2, ExternalLink, FileText, Sparkles, UserCheck } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ExternalLink, FileText, Sparkles, UserCheck, X } from "lucide-react";
 import { guardarMulta, proponerResponsableMulta, type EntradaMulta } from "@/app/(app)/multas/acciones";
 import { VisorFoto } from "@/components/planillas/visor-foto";
 import { clasesBoton, claseCampo, claseEtiqueta, Tarjeta } from "@/components/ui";
@@ -21,7 +21,8 @@ export type FormMulta = {
   infraccion: string;
   monto: string;
   vencimiento: string;
-  empleado_id: string;
+  /** Ids de los empleados responsables (puede haber más de uno). */
+  responsables: string[];
   estado: EstadoMulta;
   notas: string;
 };
@@ -47,7 +48,7 @@ export function formDesdeLecturaMulta(l: LecturaMulta | null, moviles: Movil[]):
       infraccion: l?.infraccion ?? "",
       monto: l?.monto != null ? String(l.monto).replace(".", ",") : "",
       vencimiento: l?.vencimiento ?? "",
-      empleado_id: "",
+      responsables: [],
       estado: "pendiente",
       notas: "",
     },
@@ -67,7 +68,7 @@ export function formDesdeMulta(m: Multa): FormMulta {
     infraccion: m.infraccion ?? "",
     monto: m.monto != null ? String(m.monto).replace(".", ",") : "",
     vencimiento: m.vencimiento ?? "",
-    empleado_id: m.empleado_id ?? "",
+    responsables: m.responsables.map((r) => r.id),
     estado: m.estado,
     notas: m.notas ?? "",
   };
@@ -130,18 +131,28 @@ export function FormularioMulta({
     proponerResponsableMulta(f.ubicacion_id, f.fecha, hora).then((p) => {
       if (!vigente) return;
       setResultado({ clave: `${f.ubicacion_id}|${f.fecha}|${hora ?? ""}`, propuesta: p });
-      // Si todavía no se eligió a nadie, se propone el primero que es empleado.
-      const primero = p?.candidatos.find((c) => c.empleado_id);
-      if (primero?.empleado_id) setF((v) => (v.empleado_id || id ? v : { ...v, empleado_id: primero.empleado_id! }));
+      // Si todavía no se eligió a nadie: los empleados del turno (chofer y camarógrafo
+      // son responsables los dos); sin turno, solo si hay uno solo para elegir.
+      const empleadosPropuestos = (p?.candidatos ?? []).flatMap((c) => (c.empleado_id ? [c.empleado_id] : []));
+      const propuestos = p?.bloque || empleadosPropuestos.length === 1 ? empleadosPropuestos : [];
+      if (propuestos.length) setF((v) => (v.responsables.length || id ? v : { ...v, responsables: propuestos }));
     });
     return () => {
       vigente = false;
     };
   }, [f.ubicacion_id, f.fecha, hora, id]);
 
-  function cambiar(campo: keyof FormMulta, valor: string) {
+  function cambiar(campo: Exclude<keyof FormMulta, "responsables">, valor: string) {
     setF((v) => ({ ...v, [campo]: valor }));
     setTocados((t) => new Set(t).add(campo));
+  }
+
+  function responsable(idEmpleado: string, poner: boolean) {
+    setF((v) => ({
+      ...v,
+      responsables: poner ? (v.responsables.includes(idEmpleado) ? v.responsables : [...v.responsables, idEmpleado]) : v.responsables.filter((x) => x !== idEmpleado),
+    }));
+    setTocados((t) => new Set(t).add("responsables"));
   }
 
   function clase(campo: string, extra = "") {
@@ -168,7 +179,7 @@ export function FormularioMulta({
       monto,
       vencimiento: f.vencimiento || null,
       planilla_id: propuesta?.planilla?.id ?? planillaInicial ?? null,
-      empleado_id: f.empleado_id || null,
+      responsables: f.responsables,
       estado: f.estado,
       notas: texto(f.notas),
     };
@@ -181,9 +192,10 @@ export function FormularioMulta({
 
   const fotos = archivos.filter((a) => !a.pdf).map((a) => a.url);
   const pdfs = archivos.filter((a) => a.pdf);
-  const responsable = empleados.find((e) => e.id === f.empleado_id);
+  const elegidos = f.responsables.map((idE) => empleados.find((e) => e.id === idE) ?? { id: idE, nombre: "Empleado", activo: false });
+  const paraAgregar = empleados.filter((e) => e.activo && !f.responsables.includes(e.id));
 
-  const campo = (nombre: keyof FormMulta, etiqueta: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
+  const campo = (nombre: Exclude<keyof FormMulta, "responsables">, etiqueta: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
     <div>
       <label htmlFor={`mu-${nombre}`} className={claseEtiqueta}>
         {etiqueta}
@@ -284,13 +296,14 @@ export function FormularioMulta({
               {propuesta.candidatos.length > 0 && (
                 <ul className="mt-3 space-y-2">
                   {propuesta.candidatos.map((c) => {
-                    const elegido = c.empleado_id != null && c.empleado_id === f.empleado_id;
+                    const elegido = c.empleado_id != null && f.responsables.includes(c.empleado_id);
                     return (
                       <li key={c.empleado_id ?? c.nombre}>
                         <button
                           type="button"
                           disabled={!c.empleado_id}
-                          onClick={() => c.empleado_id && cambiar("empleado_id", c.empleado_id)}
+                          aria-pressed={elegido}
+                          onClick={() => c.empleado_id && responsable(c.empleado_id, !elegido)}
                           className={`flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left ring-1 transition ${
                             elegido ? "bg-zinc-900 text-white ring-zinc-900" : "bg-white ring-zinc-200 hover:bg-zinc-50 disabled:opacity-70 disabled:hover:bg-white"
                           }`}
@@ -313,21 +326,44 @@ export function FormularioMulta({
           ) : null}
 
           <div className="mt-4">
-            <label htmlFor="mu-empleado" className={claseEtiqueta}>
-              Responsable
-            </label>
-            <select id="mu-empleado" value={f.empleado_id} onChange={(e) => cambiar("empleado_id", e.target.value)} className={clase("empleado_id")}>
-              <option value="">Sin asignar</option>
-              {empleados
-                .filter((e) => e.activo || e.id === f.empleado_id)
-                .map((e) => (
-                  <option key={e.id} value={e.id}>
+            <p className={claseEtiqueta}>{elegidos.length > 1 ? "Responsables" : "Responsable"}</p>
+            {elegidos.length > 0 ? (
+              <ul className="mb-2.5 flex flex-wrap gap-2">
+                {elegidos.map((e) => (
+                  <li key={e.id} className="flex items-center gap-1 rounded-full bg-zinc-900 py-1 pr-1 pl-3.5 text-sm font-semibold text-white">
                     {e.nombre}
-                    {e.activo ? "" : " (inactivo)"}
-                  </option>
+                    {!e.activo && <span className="font-normal text-white/60"> (inactivo)</span>}
+                    <button
+                      type="button"
+                      onClick={() => responsable(e.id, false)}
+                      className="grid size-7 place-items-center rounded-full text-white/70 hover:bg-white/15 hover:text-white"
+                      aria-label={`Sacar a ${e.nombre}`}
+                    >
+                      <X className="size-4" aria-hidden />
+                    </button>
+                  </li>
                 ))}
+              </ul>
+            ) : (
+              <p className="mb-2.5 text-sm font-semibold text-amber-800">Sin asignar</p>
+            )}
+            <label htmlFor="mu-agregar" className="sr-only">
+              Agregar responsable
+            </label>
+            <select
+              id="mu-agregar"
+              value=""
+              onChange={(e) => e.target.value && responsable(e.target.value, true)}
+              className={clase("responsables")}
+            >
+              <option value="">{elegidos.length ? "Agregar otro responsable…" : "Elegir responsable…"}</option>
+              {paraAgregar.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.nombre}
+                </option>
+              ))}
             </select>
-            {responsable && <p className="mt-1.5 text-xs text-zinc-500">Se asigna a {responsable.nombre}.</p>}
+            {elegidos.length > 1 && <p className="mt-1.5 text-xs text-zinc-500">La multa queda a nombre de los {elegidos.length}.</p>}
           </div>
         </Tarjeta>
 

@@ -225,3 +225,18 @@ test("gráfico: por día en rangos cortos, por semana en los largos; tope redond
 
   assert.deepEqual([0, 7, 10, 120, 199, 201, 380, 4100].map(techoEje), [100, 10, 10, 200, 200, 250, 500, 5000]);
 });
+
+test("horas extra por camarógrafo: más de 8 h por día, sumando las planillas de ese día", () => {
+  const r = armarReporte([
+    planilla({ id: "p1", fecha: "2026-12-01", bloques: [bloque({ tipo: "camara1", hora_entrada: "06:00", hora_salida: "11:00", camarografo: "Ana" })] }),
+    planilla({ id: "p2", fecha: "2026-12-01", bloques: [bloque({ tipo: "camara1", hora_entrada: "14:00", hora_salida: "19:00", camarografo: "ana" })] }),
+    planilla({ id: "p3", fecha: "2026-12-02", bloques: [bloque({ tipo: "camara1", hora_entrada: "08:00", hora_salida: "21:00", camarografo: "Ana" })] }),
+    planilla({ id: "p4", fecha: "2026-12-02", bloques: [bloque({ tipo: "camara2", hora_entrada: "08:00", hora_salida: "15:00", camarografo: "Beto" })] }),
+  ]);
+  const ana = r.porCamarografo.find((c) => c.nombre === "Ana")!;
+  const beto = r.porCamarografo.find((c) => c.nombre === "Beto")!;
+  // Día 1: 5 h + 5 h = 10 h → 2 h extra. Día 2: 13 h → 5 h extra.
+  assert.deepEqual([ana.minutos, ana.extra], [23 * 60, 7 * 60]);
+  assert.deepEqual([beto.minutos, beto.extra], [7 * 60, 0]);
+  assert.equal(r.horasExtra, 7 * 60);
+});

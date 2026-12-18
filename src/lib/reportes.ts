@@ -2,7 +2,7 @@
  * Reportes de kilómetros: períodos, filtros y cuentas sobre las planillas.
  * Lo usan la página, las exportaciones y el resumen con IA (navegador y servidor).
  */
-import { importeExceso, NOMBRE_BLOQUE, normalizarMochila, normalizarNombre, TIPOS_BLOQUE, type TipoBloque } from "@/lib/planillas";
+import { importeExceso, JORNADA_MINUTOS, minutosEntre, NOMBRE_BLOQUE, normalizarMochila, normalizarNombre, TIPOS_BLOQUE, type TipoBloque } from "@/lib/planillas";
 import type { FiltrosPlanillas, Planilla } from "@/lib/tipos";
 
 export type Periodo = "semana" | "semana_anterior" | "mes" | "mes_anterior" | "rango";
@@ -178,7 +178,15 @@ export type FilaMovil = {
 };
 
 export type FilaDia = { fecha: string; planillas: number; moviles: number; km: number; exceso: number };
-export type FilaCamarografo = { nombre: string; turnos: number; km: number };
+export type FilaCamarografo = {
+  nombre: string;
+  turnos: number;
+  km: number;
+  /** Minutos trabajados (turnos con horario). */
+  minutos: number;
+  /** Minutos por encima de 8 h en cada día (sumando sus turnos de ese día). */
+  extra: number;
+};
 export type FilaCliente = { cliente: string; planillas: number; km: number; exceso: number };
 
 export type Reporte = {
@@ -194,6 +202,8 @@ export type Reporte = {
   porMovil: FilaMovil[];
   porDia: FilaDia[];
   porCamarografo: FilaCamarografo[];
+  /** Minutos de horas extra de todos (jornada de 8 h por persona y por día). */
+  horasExtra: number;
   porCliente: FilaCliente[];
   viajes: ViajeReporte[];
   /** Con filtro de camarógrafo se cuentan solo sus turnos. */
@@ -229,7 +239,7 @@ export function armarReporte(planillas: Planilla[], filtroCamarografo?: string |
   const camarografo = filtroCamarografo ? normalizarNombre(filtroCamarografo) : null;
   const moviles = new Map<string, FilaMovil & { fechas: Set<string> }>();
   const dias = new Map<string, FilaDia & { ids: Set<string> }>();
-  const camarografos = new Map<string, FilaCamarografo>();
+  const camarografos = new Map<string, FilaCamarografo & { porDia: Map<string, number> }>();
   const clientes = new Map<string, FilaCliente>();
   const viajes: ViajeReporte[] = [];
   let km = 0;
@@ -290,9 +300,14 @@ export function armarReporte(planillas: Planilla[], filtroCamarografo?: string |
       const nombre = b.camarografo?.trim();
       if (nombre) {
         const clave = normalizarNombre(nombre);
-        const f = camarografos.get(clave) ?? { nombre, turnos: 0, km: 0 };
+        const f = camarografos.get(clave) ?? { nombre, turnos: 0, km: 0, minutos: 0, extra: 0, porDia: new Map<string, number>() };
         f.turnos++;
         f.km += b.km_total ?? 0;
+        const minutos = minutosEntre(b.hora_entrada, b.hora_salida);
+        if (minutos != null) {
+          f.minutos += minutos;
+          f.porDia.set(p.fecha, (f.porDia.get(p.fecha) ?? 0) + minutos);
+        }
         camarografos.set(clave, f);
       }
     }
@@ -301,6 +316,15 @@ export function armarReporte(planillas: Planilla[], filtroCamarografo?: string |
   const orden = (t: TipoBloque) => TIPOS_BLOQUE.indexOf(t);
   viajes.sort((a, b) => a.fecha.localeCompare(b.fecha) || compararMovil(a.movil, b.movil) || orden(a.tipo) - orden(b.tipo));
   const diasTrabajados = dias.size;
+
+  // Horas extra: por persona y por día, lo que pasa de la jornada de 8 h.
+  const filasCamarografo: FilaCamarografo[] = [...camarografos.values()]
+    .map(({ porDia, ...f }) => ({
+      ...f,
+      km: redondear(f.km),
+      extra: [...porDia.values()].reduce((s, m) => s + Math.max(0, m - JORNADA_MINUTOS), 0),
+    }))
+    .sort((a, b) => b.turnos - a.turnos || b.km - a.km || a.nombre.localeCompare(b.nombre));
 
   return {
     planillas: cuenta,
@@ -315,9 +339,8 @@ export function armarReporte(planillas: Planilla[], filtroCamarografo?: string |
     porDia: [...dias.values()]
       .map(({ ids, ...f }) => ({ ...f, moviles: ids.size, km: redondear(f.km), exceso: redondear(f.exceso) }))
       .sort((a, b) => a.fecha.localeCompare(b.fecha)),
-    porCamarografo: [...camarografos.values()]
-      .map((f) => ({ ...f, km: redondear(f.km) }))
-      .sort((a, b) => b.turnos - a.turnos || b.km - a.km || a.nombre.localeCompare(b.nombre)),
+    porCamarografo: filasCamarografo,
+    horasExtra: filasCamarografo.reduce((s, f) => s + f.extra, 0),
     porCliente: [...clientes.values()]
       .map((f) => ({ ...f, km: redondear(f.km), exceso: redondear(f.exceso) }))
       .sort((a, b) => b.km - a.km || a.cliente.localeCompare(b.cliente)),
@@ -429,8 +452,8 @@ export function textoParaIA(r: Reporte, titulo: string, filtros: string, kmCubie
   l.push("POR DÍA (fecha | móviles | planillas | km | km exceso)");
   for (const d of r.porDia) l.push(`${d.fecha} | ${d.moviles} | ${d.planillas} | ${d.km} | ${d.exceso}`);
   l.push("");
-  l.push("POR CAMARÓGRAFO (nombre | turnos | km)");
-  for (const c of r.porCamarografo) l.push(`${c.nombre} | ${c.turnos} | ${c.km}`);
+  l.push("POR CAMARÓGRAFO (nombre | turnos | km | horas | horas extra: lo que pasa de 8 h por día)");
+  for (const c of r.porCamarografo) l.push(`${c.nombre} | ${c.turnos} | ${c.km} | ${Math.round(c.minutos / 6) / 10} | ${Math.round(c.extra / 6) / 10}`);
   l.push("");
   l.push("POR CLIENTE (cliente | planillas | km | km exceso)");
   for (const c of r.porCliente) l.push(`${c.cliente} | ${c.planillas} | ${c.km} | ${c.exceso}`);

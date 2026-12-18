@@ -81,6 +81,24 @@ export function calcularKm(
   };
 }
 
+/** Valor del km adicional desde una fecha (protegido: solo llega con la contraseña). */
+export type TarifaKm = { desde: string; valor: number };
+
+/** La tarifa que vale en una fecha (la última que empezó antes o ese día). */
+export function tarifaEn(fecha: string, tarifas: TarifaKm[]): number | null {
+  let valor: number | null = null;
+  for (const t of [...tarifas].sort((a, b) => a.desde.localeCompare(b.desde))) if (t.desde <= fecha) valor = t.valor;
+  return valor;
+}
+
+/**
+ * Pone en cada planilla la tarifa de su fecha (con los importes desbloqueados)
+ * o ninguna (sin la contraseña no se muestra ningún importe).
+ */
+export function aplicarTarifas<P extends { fecha: string; tarifa_km: number | null }>(planillas: P[], tarifas: TarifaKm[] | null): P[] {
+  return planillas.map((p) => ({ ...p, tarifa_km: tarifas ? tarifaEn(p.fecha, tarifas) : null }));
+}
+
 /** Importe del exceso si hay tarifa cargada. */
 export function importeExceso(kmExceso: number, tarifa: number | null | undefined): number | null {
   return tarifa != null && tarifa > 0 ? Math.round(kmExceso * tarifa * 100) / 100 : null;
@@ -161,6 +179,57 @@ export function textoDuracion(minutos: number | null): string {
   const h = Math.floor(minutos / 60);
   const m = minutos % 60;
   return m ? `${h} h ${m} min` : `${h} h`;
+}
+
+/** La jornada es de 8 horas: lo que pasa de eso es hora extra. */
+export const JORNADA_MINUTOS = 8 * 60;
+
+export type HorasPersona = {
+  /** empleado_id o el nombre normalizado. */
+  clave: string;
+  nombre: string;
+  empleado_id: string | null;
+  minutos: number;
+  /** Minutos por encima de la jornada de 8 horas. */
+  extra: number;
+  turnos: TipoBloque[];
+};
+
+/**
+ * Horas de cada persona en una planilla: suma sus turnos (si hizo dos, van
+ * juntos) y separa las 8 de la jornada de las extra. Los turnos sin horario
+ * o sin camarógrafo no cuentan.
+ */
+export function horasPorPersona(
+  bloques: Pick<BloqueEntrada, "tipo" | "hora_entrada" | "hora_salida" | "camarografo" | "empleado_id">[],
+  nombreDe: (id: string) => string | undefined = () => undefined,
+): HorasPersona[] {
+  const personas = new Map<string, HorasPersona>();
+  for (const b of bloques) {
+    const minutos = minutosEntre(b.hora_entrada, b.hora_salida);
+    const nombre = (b.empleado_id && nombreDe(b.empleado_id)) || b.camarografo?.trim();
+    if (minutos == null || !nombre) continue;
+    const clave = b.empleado_id ?? normalizarNombre(nombre);
+    const p = personas.get(clave) ?? { clave, nombre, empleado_id: b.empleado_id ?? null, minutos: 0, extra: 0, turnos: [] };
+    p.minutos += minutos;
+    p.turnos.push(b.tipo);
+    personas.set(clave, p);
+  }
+  return [...personas.values()].map((p) => ({ ...p, extra: Math.max(0, p.minutos - JORNADA_MINUTOS) }));
+}
+
+/** "8 h + 5 h extras", "8 h + 30 min extras" o, sin extras, "7 h 30 min". */
+export function textoHoras(minutos: number): string {
+  const extra = Math.max(0, minutos - JORNADA_MINUTOS);
+  if (!extra) return textoDuracion(minutos);
+  const h = Math.floor(extra / 60);
+  const m = extra % 60;
+  return `${textoDuracion(JORNADA_MINUTOS)} + ${h ? textoDuracion(extra) : `${m} min`} ${extra === 60 ? "extra" : "extras"}`;
+}
+
+/** "5 h", "1 h 30 min", "45 min". */
+export function textoExtra(minutos: number): string {
+  return minutos < 60 ? `${minutos} min` : textoDuracion(minutos);
 }
 
 /** Último km conocido de una planilla (el mayor km final de sus turnos). */

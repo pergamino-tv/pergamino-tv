@@ -207,3 +207,45 @@ test("normalizarMochila: solo el número del redondel, sin ceros adelante", () =
   assert.equal(normalizarMochila(null), null);
   assert.equal(normalizarMochila("123456"), null);
 });
+
+test("tarifa del km adicional: la de cada fecha, y sin contraseña ninguna", async () => {
+  const { aplicarTarifas, tarifaEn } = await import("./planillas");
+  const tarifas = [
+    { desde: "2027-03-01", valor: 800 },
+    { desde: "2000-01-01", valor: 512.3 },
+  ];
+  assert.equal(tarifaEn("2026-12-05", tarifas), 512.3);
+  assert.equal(tarifaEn("2027-03-01", tarifas), 800);
+  assert.equal(tarifaEn("1999-12-31", tarifas), null);
+  const planillas = [
+    { fecha: "2026-12-05", tarifa_km: 999 },
+    { fecha: "2027-04-01", tarifa_km: null },
+  ];
+  assert.deepEqual(aplicarTarifas(planillas, tarifas).map((p) => p.tarifa_km), [512.3, 800]);
+  assert.deepEqual(aplicarTarifas(planillas, null).map((p) => p.tarifa_km), [null, null]);
+});
+
+test("horas extra: la jornada es de 8 h; 13 h = 8 h + 5 h extras; dos turnos de la misma persona se suman", async () => {
+  const { horasPorPersona, textoHoras, textoExtra } = await import("./planillas");
+  const b = (tipo: "lapegue" | "camara1" | "camara2", hora_entrada: string | null, hora_salida: string | null, camarografo: string | null, empleado_id: string | null = null) => ({ tipo, hora_entrada, hora_salida, camarografo, empleado_id });
+  const h = horasPorPersona([
+    b("camara1", "06:00", "19:00", "Ana"),
+    b("camara2", "08:00", "12:00", "Beto"),
+    b("lapegue", "14:00", "20:30", "beto"),
+    b("lapegue", null, "10:00", "Caro"),
+  ]);
+  assert.deepEqual(h.map((p) => [p.nombre, p.minutos, p.extra, p.turnos]), [
+    ["Ana", 780, 300, ["camara1"]],
+    ["Beto", 630, 150, ["camara2", "lapegue"]],
+  ]);
+  // Un turno que pasa la medianoche.
+  assert.equal(horasPorPersona([b("camara1", "16:00", "02:00", null, "e1")], (id) => (id === "e1" ? "Dani" : undefined))[0].extra, 120);
+  assert.equal(textoHoras(780), "8 h + 5 h extras");
+  assert.equal(textoHoras(510), "8 h + 30 min extras");
+  assert.equal(textoHoras(540), "8 h + 1 h extra");
+  assert.equal(textoHoras(990), "8 h + 8 h 30 min extras");
+  assert.equal(textoHoras(480), "8 h");
+  assert.equal(textoHoras(450), "7 h 30 min");
+  assert.equal(textoExtra(45), "45 min");
+  assert.equal(textoExtra(150), "2 h 30 min");
+});

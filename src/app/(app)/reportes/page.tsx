@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Camera, ChevronRight, FileDown, FileSpreadsheet, FileText } from "lucide-react";
+import { BotonImportes } from "@/components/boton-importes";
 import { Encabezado } from "@/components/encabezado";
 import { FaltaTabla } from "@/components/falta-tabla";
 import { FiltrosPlanillas } from "@/components/planillas/filtros-planillas";
@@ -10,7 +11,8 @@ import { clasesBoton, EnlaceBoton, Tarjeta, TarjetaDato, TituloSeccion } from "@
 import { requerirAdmin } from "@/lib/auth";
 import { buscarPlanillas, kmCubiertos, listarVehiculos, nombresEmpleados, numerosDeMochila } from "@/lib/datos";
 import { formatearPesos, hoyISO } from "@/lib/formato";
-import { NOMBRE_BLOQUE } from "@/lib/planillas";
+import { tarifasDesbloqueadas } from "@/lib/importes";
+import { aplicarTarifas, NOMBRE_BLOQUE, textoDuracion, textoExtra } from "@/lib/planillas";
 import {
   armarReporte,
   describirFiltros,
@@ -43,9 +45,10 @@ export default async function PaginaReportes({ searchParams }: PageProps<"/repor
   const hoy = hoyISO(ms);
   const c = leerConsultaReporte(sp, hoy);
   if (c.filtros.ubicacion && !vehiculos.some((v) => v.id === c.filtros.ubicacion)) delete c.filtros.ubicacion;
-  const { planillas, faltaTabla } = await buscarPlanillas(c.filtros);
+  const [{ planillas, faltaTabla }, tarifas] = await Promise.all([buscarPlanillas(c.filtros), tarifasDesbloqueadas()]);
 
-  const r = armarReporte(planillas, c.filtros.camarografo);
+  // Los importes del km adicional, solo con la contraseña.
+  const r = armarReporte(aplicarTarifas(planillas, tarifas), c.filtros.camarografo);
   const consulta = parametrosDeConsulta(c).toString();
   const titulo = tituloPeriodo(c.periodo, c.rango);
   const movil = vehiculos.find((v) => v.id === c.filtros.ubicacion);
@@ -159,6 +162,11 @@ export default async function PaginaReportes({ searchParams }: PageProps<"/repor
                 <TarjetaDato valor={r.dias} etiqueta={r.dias === 1 ? "día trabajado" : "días trabajados"} />
                 <TarjetaDato valor={miles(r.promedioDiario)} etiqueta="km por día trabajado" />
               </div>
+              {r.exceso > 0 && (
+                <div className="mt-3 flex justify-end">
+                  <BotonImportes desbloqueado={Boolean(tarifas)} />
+                </div>
+              )}
 
               <Tarjeta className="mt-4 p-4 lg:mt-5 lg:p-6">
                 <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
@@ -203,11 +211,24 @@ export default async function PaginaReportes({ searchParams }: PageProps<"/repor
 
               <div className="mt-4 grid gap-4 lg:mt-5 lg:grid-cols-2 lg:gap-5">
                 <Tarjeta className="p-4 lg:p-6">
-                  <TituloSeccion titulo="Por camarógrafo" ayuda="Turnos en el período" />
+                  <TituloSeccion
+                    titulo="Por camarógrafo"
+                    ayuda={r.horasExtra ? `Turnos y horas · ${textoExtra(r.horasExtra)} extra en total (más de 8 h por día)` : "Turnos y horas en el período"}
+                  />
                   {r.porCamarografo.length === 0 ? (
                     <p className="py-4 text-sm text-zinc-500">Las planillas no tienen camarógrafos cargados.</p>
                   ) : (
-                    <ListaSimple filas={r.porCamarografo.slice(0, 12).map((x) => [x.nombre, `${x.turnos} ${x.turnos === 1 ? "turno" : "turnos"}`, `${miles(x.km)} km`])} />
+                    <ListaSimple
+                      filas={r.porCamarografo.slice(0, 12).map((x) => [
+                        x.nombre,
+                        <>
+                          {x.turnos} {x.turnos === 1 ? "turno" : "turnos"}
+                          {x.minutos > 0 && ` · ${textoDuracion(x.minutos)}`}
+                          {x.extra > 0 && <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-900">+{textoExtra(x.extra)} extra</span>}
+                        </>,
+                        `${miles(x.km)} km`,
+                      ])}
+                    />
                   )}
                 </Tarjeta>
                 <Tarjeta className="p-4 lg:p-6">
@@ -241,7 +262,7 @@ export default async function PaginaReportes({ searchParams }: PageProps<"/repor
   );
 }
 
-function ListaSimple({ filas }: { filas: [string, string, string][] }) {
+function ListaSimple({ filas }: { filas: [string, React.ReactNode, string][] }) {
   return (
     <ul className="divide-y divide-zinc-100">
       {filas.map(([nombre, medio, fin]) => (

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { BotonesFicha } from "@/components/descargar-fichas";
 import { Encabezado } from "@/components/encabezado";
 import { BotonEliminarEmpleado, FormularioEmpleado } from "@/components/formulario-empleado";
 import { Insignia } from "@/components/ui";
@@ -7,7 +8,7 @@ import { requerirAdmin } from "@/lib/auth";
 import { enlacesFotosEmpleado, obtenerEmpleado } from "@/lib/datos";
 import { CAMPOS_FOTO } from "@/lib/documentos";
 import { estadoLicencia } from "@/lib/empleados";
-import { formatearDni, hoyISO } from "@/lib/formato";
+import { formatearDni, formatearFechaSola, hoyISO } from "@/lib/formato";
 import { ahora } from "@/lib/reloj";
 
 export const metadata: Metadata = { title: "Empleado" };
@@ -29,6 +30,12 @@ export default async function PaginaEmpleado({ params }: PageProps<"/empleados/[
         titulo={empleado.nombre}
         volver={{ href: "/empleados", texto: "Empleados" }}
         subtitulo={empleado.dni ? `DNI ${formatearDni(empleado.dni)}` : undefined}
+        acciones={
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="text-sm font-semibold text-zinc-500">Descargar datos:</span>
+            <BotonesFicha fichas={[{ nombre: empleado.nombre, dni: formatearDni(empleado.dni), nacimiento: formatearFechaSola(empleado.fecha_nacimiento) }]} />
+          </div>
+        }
         junto={
           <>
             {!empleado.activo && <Insignia grande>Inactivo</Insignia>}
