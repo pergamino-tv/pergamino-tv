@@ -65,11 +65,12 @@ export async function resumirReporte(datos: string, pregunta: string | null): Pr
 
 /** Resumen armado sin IA, para el modo demo. */
 export function resumenDemo(r: Reporte): string {
-  const top = r.porMovil[0];
-  const ultimo = r.porMovil.at(-1);
+  const porKm = [...r.porMovil].sort((a, b) => b.km - a.km);
+  const top = porKm[0];
+  const ultimo = porKm.at(-1);
   const dia = [...r.porDia].sort((a, b) => b.km - a.km)[0];
   const exceso = [...r.viajes].filter((v) => v.km_exceso).sort((a, b) => (b.km_exceso ?? 0) - (a.km_exceso ?? 0))[0];
-  const cam = r.porCamarografo[0];
+  const cam = [...r.porCamarografo].sort((a, b) => b.turnos - a.turnos || b.km - a.km)[0];
   const renglones = [
     `En el período se hicieron ${miles(r.km)} km en ${r.dias} días trabajados (${miles(r.promedioDiario)} km por día), con ${miles(r.exceso)} km excedidos.`,
   ];

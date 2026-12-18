@@ -340,7 +340,7 @@ export function armarReporte(planillas: Planilla[], filtroCamarografo?: string |
       km: redondear(f.km),
       extra: [...porDia.values()].reduce((s, m) => s + Math.max(0, m - JORNADA_MINUTOS), 0),
     }))
-    .sort((a, b) => b.turnos - a.turnos || b.km - a.km || a.nombre.localeCompare(b.nombre));
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, "es", { sensitivity: "base" }));
 
   return {
     planillas: cuenta,
@@ -351,7 +351,7 @@ export function armarReporte(planillas: Planilla[], filtroCamarografo?: string |
     promedioDiario: diasTrabajados ? redondear(km / diasTrabajados) : 0,
     porMovil: [...moviles.values()]
       .map(({ fechas, ...f }) => ({ ...f, dias: fechas.size, km: redondear(f.km), exceso: redondear(f.exceso) }))
-      .sort((a, b) => b.km - a.km || compararMovil(a.codigo, b.codigo)),
+      .sort((a, b) => compararMovil(a.codigo, b.codigo)),
     porDia: [...dias.values()]
       .map(({ ids, ...f }) => ({ ...f, moviles: ids.size, km: redondear(f.km), exceso: redondear(f.exceso) }))
       .sort((a, b) => a.fecha.localeCompare(b.fecha)),

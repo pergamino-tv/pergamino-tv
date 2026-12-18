@@ -126,8 +126,8 @@ test("reporte: totales, por móvil, por día, camarógrafos, clientes y viajes o
   assert.deepEqual(
     r.porMovil.map((m) => [m.codigo, m.planillas, m.dias, m.km, m.exceso, m.importe]),
     [
-      ["Auto 02", 2, 2, 240, 140, null],
       ["Auto 01", 1, 1, 150, 30, 3000],
+      ["Auto 02", 2, 2, 240, 140, null],
     ],
   );
   assert.deepEqual(
