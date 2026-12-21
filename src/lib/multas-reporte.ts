@@ -191,6 +191,9 @@ export function movilConPatente(f: Pick<FilaReporteMulta, "movil" | "patente">):
  * porque necesita formato (títulos, alto de filas, bordes), que la otra
  * librería no escribe.
  */
+/** La última columna de una hoja de Excel (XFD). */
+const ULTIMA_COLUMNA = 16_384;
+
 export async function armarPlanillaResponsablesExcel(r: ReporteMultas): Promise<Uint8Array> {
   const filas = [...r.filas].sort((a, b) => b.fecha.localeCompare(a.fecha) || (b.hora ?? "").localeCompare(a.hora ?? ""));
 
@@ -201,12 +204,15 @@ export async function armarPlanillaResponsablesExcel(r: ReporteMultas): Promise<
     pageSetup: { paperSize: 9, orientation: "portrait", fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: "1:1" },
   });
   hoja.columns = [{ width: 38 }, { width: 48 }];
+  // Se ocultan todas las columnas vacías de al lado (C en adelante) para que se vean solo las dos.
+  // (Con ancho fijo exceljs las escribe como un solo rango C:XFD y no una por una.)
+  for (let n = 3; n <= ULTIMA_COLUMNA; n++) Object.assign(hoja.getColumn(n), { width: 9, hidden: true });
 
   const borde = { style: "thin" as const, color: { argb: "FFD4D4D8" } };
   const bordes = { top: borde, left: borde, bottom: borde, right: borde };
 
   const titulos = hoja.addRow(["MULTA", "RESPONSABLE"]);
-  titulos.height = 34;
+  titulos.height = 28;
   titulos.eachCell((c) => {
     c.font = { name: "Arial", size: 13, bold: true, color: { argb: "FFFFFFFF" } };
     c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF27272A" } };
@@ -225,7 +231,7 @@ export async function armarPlanillaResponsablesExcel(r: ReporteMultas): Promise<
       },
       "",
     ]);
-    fila.height = 48;
+    fila.height = 36;
     const [multa, responsable] = [fila.getCell(1), fila.getCell(2)];
     multa.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF4F4F5" } };
     multa.alignment = { vertical: "middle", wrapText: true, indent: 1 };
