@@ -3,6 +3,7 @@
  * los totales, el detalle de cada multa y la versión en Excel.
  * El PDF está en lib/pdf/multas.ts.
  */
+import ExcelJS from "exceljs";
 import * as XLSX from "xlsx";
 import { formatearFechaSola } from "@/lib/formato";
 import { filtrarPorBusqueda, filtrarPorResponsable, NOMBRE_ESTADO_MULTA, nombresResponsables, SIN_RESPONSABLE, type EstadoMulta } from "@/lib/multas";
@@ -185,17 +186,54 @@ export function movilConPatente(f: Pick<FilaReporteMulta, "movil" | "patente">):
 
 /**
  * Planilla para completar a mano quién fue el responsable de cada multa:
- * MULTA ("Auto 01 - 419 · 12/08/2026 16:57") y RESPONSABLE (vacía).
- * De la multa más nueva a la más vieja, como la lista.
+ * MULTA (el móvil y, abajo, la fecha y la hora) y RESPONSABLE (vacía).
+ * De la multa más nueva a la más vieja, como la lista. Va con exceljs
+ * porque necesita formato (títulos, alto de filas, bordes), que la otra
+ * librería no escribe.
  */
-export function armarPlanillaResponsablesExcel(r: ReporteMultas): Uint8Array {
-  const filas = [...r.filas]
-    .sort((a, b) => b.fecha.localeCompare(a.fecha) || (b.hora ?? "").localeCompare(a.hora ?? ""))
-    .map((f) => [`${movilConPatente(f)} · ${formatearFechaSola(f.fecha)}${f.hora ? ` ${f.hora}` : ""}`, ""]);
-  const hoja = XLSX.utils.aoa_to_sheet([["MULTA", "RESPONSABLE"], ...filas]);
-  hoja["!cols"] = [{ wch: 36 }, { wch: 40 }];
-  hoja["!autofilter"] = { ref: `A1:B${filas.length + 1}` };
-  const libro = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(libro, hoja, "Multas sin responsable");
-  return new Uint8Array(XLSX.write(libro, { type: "array", bookType: "xlsx" }) as ArrayBuffer);
+export async function armarPlanillaResponsablesExcel(r: ReporteMultas): Promise<Uint8Array> {
+  const filas = [...r.filas].sort((a, b) => b.fecha.localeCompare(a.fecha) || (b.hora ?? "").localeCompare(a.hora ?? ""));
+
+  const libro = new ExcelJS.Workbook();
+  libro.creator = "Pergamino TV";
+  const hoja = libro.addWorksheet("Multas sin responsable", {
+    views: [{ state: "frozen", ySplit: 1 }],
+    pageSetup: { paperSize: 9, orientation: "portrait", fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: "1:1" },
+  });
+  hoja.columns = [{ width: 38 }, { width: 48 }];
+
+  const borde = { style: "thin" as const, color: { argb: "FFD4D4D8" } };
+  const bordes = { top: borde, left: borde, bottom: borde, right: borde };
+
+  const titulos = hoja.addRow(["MULTA", "RESPONSABLE"]);
+  titulos.height = 34;
+  titulos.eachCell((c) => {
+    c.font = { name: "Arial", size: 13, bold: true, color: { argb: "FFFFFFFF" } };
+    c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF27272A" } };
+    c.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
+    c.border = bordes;
+  });
+
+  for (const f of filas) {
+    const cuando = `${formatearFechaSola(f.fecha)}${f.hora ? ` ${f.hora}` : ""}`;
+    const fila = hoja.addRow([
+      {
+        richText: [
+          { text: movilConPatente(f), font: { name: "Arial", size: 13, bold: true, color: { argb: "FF18181B" } } },
+          { text: `\n${cuando}`, font: { name: "Arial", size: 12, color: { argb: "FF71717A" } } },
+        ],
+      },
+      "",
+    ]);
+    fila.height = 48;
+    const [multa, responsable] = [fila.getCell(1), fila.getCell(2)];
+    multa.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF4F4F5" } };
+    multa.alignment = { vertical: "middle", wrapText: true, indent: 1 };
+    responsable.font = { name: "Arial", size: 13 };
+    responsable.alignment = { vertical: "middle", indent: 1 };
+    multa.border = bordes;
+    responsable.border = bordes;
+  }
+
+  return new Uint8Array(await libro.xlsx.writeBuffer());
 }

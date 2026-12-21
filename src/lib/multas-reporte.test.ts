@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { SIN_RESPONSABLE } from "./multas";
-import * as XLSX from "xlsx";
+import ExcelJS from "exceljs";
 import { armarPlanillaResponsablesExcel, armarReporteMultas, armarReporteMultasExcel, movilConPatente, nombreArchivoMultas } from "./multas-reporte";
 import { armarReporteMultasPdf } from "./pdf/multas";
 import type { Multa } from "./tipos";
@@ -54,15 +54,20 @@ test("reporte de multas: arma el PDF y el Excel, y el nombre del archivo", async
   assert.equal(nombreArchivoMultas("José Peña"), "multas-jose-pena");
 });
 
-test("planilla para completar: MULTA con móvil, patente, fecha y hora; RESPONSABLE vacía", () => {
+test("planilla para completar: MULTA con móvil, patente, fecha y hora; RESPONSABLE vacía", async () => {
   assert.equal(movilConPatente({ movil: "Auto 01", patente: "AB419CD" }), "Auto 01 - 419");
   assert.equal(movilConPatente({ movil: "Auto 344", patente: null }), "Auto 344");
   const r = armarReporteMultas([...multas, multa("6", "2026-12-04", "pendiente", 100, [], { hora: null })], { responsable: SIN_RESPONSABLE });
-  const libro = XLSX.read(armarPlanillaResponsablesExcel(r));
-  const filas = XLSX.utils.sheet_to_json<string[]>(libro.Sheets[libro.SheetNames[0]], { header: 1, defval: "" });
+  const libro = new ExcelJS.Workbook();
+  await libro.xlsx.load((await armarPlanillaResponsablesExcel(r)).buffer as ArrayBuffer);
+  const hoja = libro.worksheets[0];
+  const texto = (v: ExcelJS.CellValue) => (v && typeof v === "object" && "richText" in v ? v.richText.map((t) => t.text).join("") : String(v ?? ""));
+  const filas = [1, 2, 3].map((n) => [texto(hoja.getRow(n).getCell(1).value), texto(hoja.getRow(n).getCell(2).value)]);
   assert.deepEqual(filas, [
     ["MULTA", "RESPONSABLE"],
-    ["Auto 02 - 078 · 04/12/2026", ""],
-    ["Auto 02 - 078 · 03/12/2026 10:42", ""],
+    ["Auto 02 - 078\n04/12/2026", ""],
+    ["Auto 02 - 078\n03/12/2026 10:42", ""],
   ]);
+  assert.equal(hoja.rowCount, 3);
+  assert.equal(hoja.getRow(1).getCell(1).font?.bold, true);
 });

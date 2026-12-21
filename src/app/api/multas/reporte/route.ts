@@ -31,7 +31,7 @@ export async function GET(pedido: Request) {
   const nombre = nombreArchivoMultas(r.nombre);
 
   const excel = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-  if (sp.get("formato") === "planilla") return archivo(armarPlanillaResponsablesExcel(r), excel, `${nombre}-para-completar.xlsx`);
+  if (sp.get("formato") === "planilla") return archivo(await armarPlanillaResponsablesExcel(r), excel, `${nombre}-para-completar.xlsx`);
   if (sp.get("formato") === "xlsx") {
     return archivo(armarReporteMultasExcel(r, generado), excel, `${nombre}.xlsx`);
   }
