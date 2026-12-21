@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mensajeErrorBorrar } from "./borrar";
-import { filtrarPorResponsable, nombresResponsables, proponerResponsable, responsablesConMultas, SIN_RESPONSABLE } from "./multas";
+import { filtrarPorBusqueda, filtrarPorResponsable, nombresResponsables, proponerResponsable, responsablesConMultas, SIN_RESPONSABLE } from "./multas";
 import type { BloquePlanilla, Planilla } from "./tipos";
 
 const bloque = (tipo: BloquePlanilla["tipo"], entrada: string, salida: string, camarografo: string, empleado_id: string | null = null): BloquePlanilla => ({
@@ -63,6 +63,22 @@ test("filtrar multas por responsable: una con dos responsables aparece en los do
     { id: "b", nombre: "Beto", cantidad: 2 },
     { id: "a", nombre: "Ana", cantidad: 1 },
   ]);
+});
+
+test("buscar multas por número de acta y por fecha", () => {
+  const multas = [
+    { id: "1", numero_acta: "AB-0012345", fecha: "2026-12-02" },
+    { id: "2", numero_acta: "77.889", fecha: "2026-12-02" },
+    { id: "3", numero_acta: null, fecha: "2026-12-05" },
+  ];
+  const ids = (b: { acta?: string; fecha?: string }) => filtrarPorBusqueda(multas, b).map((m) => m.id);
+  assert.deepEqual(ids({ acta: "12345" }), ["1"]);
+  assert.deepEqual(ids({ acta: "ab 0012" }), ["1"]);
+  assert.deepEqual(ids({ acta: "77889" }), ["2"]);
+  assert.deepEqual(ids({ fecha: "2026-12-02" }), ["1", "2"]);
+  assert.deepEqual(ids({ acta: "889", fecha: "2026-12-05" }), []);
+  assert.deepEqual(ids({ acta: "  " }), ["1", "2", "3"]);
+  assert.deepEqual(ids({}), ["1", "2", "3"]);
 });
 
 test("borrar: los errores de la base en palabras", () => {

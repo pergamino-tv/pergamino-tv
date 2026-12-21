@@ -39,6 +39,20 @@ export function filtrarPorResponsable<M extends Pick<Multa, "responsables">>(mul
   return multas.filter((m) => m.responsables.some((r) => r.id === filtro));
 }
 
+/** Para buscar actas sin importar mayúsculas, espacios, puntos ni guiones: "AB-123.456" → "ab123456". */
+const soloLetrasYNumeros = (t: string) => t.toLowerCase().replace(/[^0-9a-z]/g, "");
+
+/** Buscador de la lista: por número de acta (alcanza con una parte) y/o por fecha exacta ("AAAA-MM-DD"). */
+export function filtrarPorBusqueda<M extends Pick<Multa, "numero_acta" | "fecha">>(
+  multas: M[],
+  { acta, fecha }: { acta?: string | null; fecha?: string | null },
+): M[] {
+  const buscada = soloLetrasYNumeros(acta ?? "");
+  return multas.filter(
+    (m) => (!buscada || soloLetrasYNumeros(m.numero_acta ?? "").includes(buscada)) && (!fecha || m.fecha === fecha),
+  );
+}
+
 /** Los empleados que tienen multas, con cuántas: los de más multas primero. */
 export function responsablesConMultas(multas: Pick<Multa, "responsables">[]): { id: string; nombre: string; cantidad: number }[] {
   const porId = new Map<string, { id: string; nombre: string; cantidad: number }>();
