@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { SIN_RESPONSABLE } from "./multas";
-import { armarReporteMultas, armarReporteMultasExcel, nombreArchivoMultas } from "./multas-reporte";
+import * as XLSX from "xlsx";
+import { armarPlanillaResponsablesExcel, armarReporteMultas, armarReporteMultasExcel, movilConPatente, nombreArchivoMultas } from "./multas-reporte";
 import { armarReporteMultasPdf } from "./pdf/multas";
 import type { Multa } from "./tipos";
 
@@ -51,4 +52,17 @@ test("reporte de multas: arma el PDF y el Excel, y el nombre del archivo", async
   assert.ok(vacio.length > 0);
   assert.ok(armarReporteMultasExcel(r, "21/12/2026 10:00").length > 0);
   assert.equal(nombreArchivoMultas("José Peña"), "multas-jose-pena");
+});
+
+test("planilla para completar: MULTA con móvil, patente, fecha y hora; RESPONSABLE vacía", () => {
+  assert.equal(movilConPatente({ movil: "Auto 01", patente: "AB419CD" }), "Auto 01 - 419");
+  assert.equal(movilConPatente({ movil: "Auto 344", patente: null }), "Auto 344");
+  const r = armarReporteMultas([...multas, multa("6", "2026-12-04", "pendiente", 100, [], { hora: null })], { responsable: SIN_RESPONSABLE });
+  const libro = XLSX.read(armarPlanillaResponsablesExcel(r));
+  const filas = XLSX.utils.sheet_to_json<string[]>(libro.Sheets[libro.SheetNames[0]], { header: 1, defval: "" });
+  assert.deepEqual(filas, [
+    ["MULTA", "RESPONSABLE"],
+    ["Auto 02 - 078 · 04/12/2026", ""],
+    ["Auto 02 - 078 · 03/12/2026 10:42", ""],
+  ]);
 });

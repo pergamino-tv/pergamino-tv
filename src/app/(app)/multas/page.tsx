@@ -60,7 +60,7 @@ export default async function PaginaMultas({ searchParams }: PageProps<"/multas"
     return q.size ? `/multas?${q}` : "/multas";
   };
   // El reporte del responsable elegido, con los mismos filtros que la lista.
-  const reporte = (formato: "pdf" | "xlsx") => {
+  const reporte = (formato: "pdf" | "xlsx" | "planilla") => {
     const q = new URLSearchParams(enlace({}).split("?")[1]);
     q.set("formato", formato);
     return `/api/multas/reporte?${q}`;
@@ -158,7 +158,13 @@ export default async function PaginaMultas({ searchParams }: PageProps<"/multas"
                 {formatearPesos(totalLista)} en total
                 {abiertoLista > 0 && ` · ${formatearPesos(abiertoLista)} sin pagar`}
               </p>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
+                {responsable === SIN_RESPONSABLE && (
+                  <a href={reporte("planilla")} download className={clasesBoton("blanco")}>
+                    <FileSpreadsheet className="size-[18px]" aria-hidden />
+                    Planilla para completar
+                  </a>
+                )}
                 <a href={reporte("xlsx")} download className={clasesBoton("blanco")}>
                   <FileSpreadsheet className="size-[18px]" aria-hidden />
                   Excel

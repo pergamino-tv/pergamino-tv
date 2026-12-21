@@ -2,12 +2,12 @@ import { requerirAdmin } from "@/lib/auth";
 import { listarMultas } from "@/lib/datos";
 import { fechaYHora } from "@/lib/formato";
 import { ESTADOS_MULTA, SIN_RESPONSABLE } from "@/lib/multas";
-import { armarReporteMultas, armarReporteMultasExcel, nombreArchivoMultas } from "@/lib/multas-reporte";
+import { armarPlanillaResponsablesExcel, armarReporteMultas, armarReporteMultasExcel, nombreArchivoMultas } from "@/lib/multas-reporte";
 import { armarReporteMultasPdf } from "@/lib/pdf/multas";
 
 /**
  * Reporte de multas de un responsable, en PDF o Excel:
- * ?responsable=<id o "ninguno">&formato=pdf|xlsx, con los mismos filtros que la lista (estado, acta, fecha).
+ * ?responsable=<id o "ninguno">&formato=pdf|xlsx|planilla (MULTA / RESPONSABLE para completar), con los mismos filtros que la lista (estado, acta, fecha).
  */
 export async function GET(pedido: Request) {
   await requerirAdmin();
@@ -30,8 +30,10 @@ export async function GET(pedido: Request) {
   const generado = fechaYHora(Date.now());
   const nombre = nombreArchivoMultas(r.nombre);
 
+  const excel = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  if (sp.get("formato") === "planilla") return archivo(armarPlanillaResponsablesExcel(r), excel, `${nombre}-para-completar.xlsx`);
   if (sp.get("formato") === "xlsx") {
-    return archivo(armarReporteMultasExcel(r, generado), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", `${nombre}.xlsx`);
+    return archivo(armarReporteMultasExcel(r, generado), excel, `${nombre}.xlsx`);
   }
   return archivo(await armarReporteMultasPdf(r, generado), "application/pdf", `${nombre}.pdf`);
 }

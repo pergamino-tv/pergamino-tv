@@ -21,6 +21,8 @@ export type FilaReporteMulta = {
   fecha: string;
   hora: string | null;
   movil: string;
+  /** La patente del móvil cargado ("078"); null si la multa no tiene móvil. */
+  patente: string | null;
   dominio: string | null;
   acta: string | null;
   organismo: string | null;
@@ -71,6 +73,7 @@ export function armarReporteMultas(multas: Multa[], c: ConsultaReporteMultas): R
         fecha: m.fecha,
         hora: m.hora,
         movil: m.ubicacion?.codigo ?? m.dominio ?? "Sin móvil",
+        patente: m.ubicacion?.patente ?? null,
         dominio: m.dominio ?? m.ubicacion?.patente ?? null,
         acta: m.numero_acta,
         organismo: m.organismo,
@@ -171,5 +174,28 @@ export function armarReporteMultasExcel(r: ReporteMultas, generado: string): Uin
   const libro = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(libro, hojaResumen, "Resumen");
   XLSX.utils.book_append_sheet(libro, hoja, "Multas");
+  return new Uint8Array(XLSX.write(libro, { type: "array", bookType: "xlsx" }) as ArrayBuffer);
+}
+
+/** "Auto 01 - 419": el móvil y los últimos 3 números de la patente (o el móvil solo, si no tiene). */
+export function movilConPatente(f: Pick<FilaReporteMulta, "movil" | "patente">): string {
+  const numeros = (f.patente ?? "").replace(/\D/g, "").slice(-3);
+  return numeros ? `${f.movil} - ${numeros}` : f.movil;
+}
+
+/**
+ * Planilla para completar a mano quién fue el responsable de cada multa:
+ * MULTA ("Auto 01 - 419 · 12/08/2026 16:57") y RESPONSABLE (vacía).
+ * De la multa más nueva a la más vieja, como la lista.
+ */
+export function armarPlanillaResponsablesExcel(r: ReporteMultas): Uint8Array {
+  const filas = [...r.filas]
+    .sort((a, b) => b.fecha.localeCompare(a.fecha) || (b.hora ?? "").localeCompare(a.hora ?? ""))
+    .map((f) => [`${movilConPatente(f)} · ${formatearFechaSola(f.fecha)}${f.hora ? ` ${f.hora}` : ""}`, ""]);
+  const hoja = XLSX.utils.aoa_to_sheet([["MULTA", "RESPONSABLE"], ...filas]);
+  hoja["!cols"] = [{ wch: 36 }, { wch: 40 }];
+  hoja["!autofilter"] = { ref: `A1:B${filas.length + 1}` };
+  const libro = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(libro, hoja, "Multas sin responsable");
   return new Uint8Array(XLSX.write(libro, { type: "array", bookType: "xlsx" }) as ArrayBuffer);
 }
