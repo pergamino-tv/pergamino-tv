@@ -1,0 +1,175 @@
+/**
+ * Reporte de multas de un responsable (o de las que no tienen a nadie):
+ * los totales, el detalle de cada multa y la versión en Excel.
+ * El PDF está en lib/pdf/multas.ts.
+ */
+import * as XLSX from "xlsx";
+import { formatearFechaSola } from "@/lib/formato";
+import { filtrarPorBusqueda, filtrarPorResponsable, NOMBRE_ESTADO_MULTA, nombresResponsables, SIN_RESPONSABLE, type EstadoMulta } from "@/lib/multas";
+import type { Multa } from "@/lib/tipos";
+
+export type ConsultaReporteMultas = {
+  /** Id de un empleado o SIN_RESPONSABLE. */
+  responsable: string;
+  estado?: EstadoMulta;
+  acta?: string;
+  fecha?: string;
+};
+
+export type FilaReporteMulta = {
+  id: string;
+  fecha: string;
+  hora: string | null;
+  movil: string;
+  dominio: string | null;
+  acta: string | null;
+  organismo: string | null;
+  lugar: string | null;
+  infraccion: string | null;
+  monto: number | null;
+  vencimiento: string | null;
+  estado: EstadoMulta;
+  /** Los otros responsables de la misma multa (el monto es el de la multa entera). */
+  compartidaCon: string | null;
+  notas: string | null;
+};
+
+export type ReporteMultas = {
+  nombre: string;
+  /** "Solo pendientes · Acta 123", o "" si no hay filtros. */
+  filtros: string;
+  filas: FilaReporteMulta[];
+  cantidad: number;
+  /** Suma de todas menos las anuladas. */
+  total: number;
+  /** Pendientes y en descargo. */
+  aPagar: number;
+  pagado: number;
+  descontado: number;
+  anuladas: number;
+  compartidas: number;
+};
+
+const abierta = (e: EstadoMulta) => e === "pendiente" || e === "en_descargo";
+const suma = (filas: FilaReporteMulta[], cuales: (f: FilaReporteMulta) => boolean) =>
+  filas.filter(cuales).reduce((s, f) => s + (f.monto ?? 0), 0);
+
+/** Las multas del responsable (con los mismos filtros que la lista), de la más vieja a la más nueva. */
+export function armarReporteMultas(multas: Multa[], c: ConsultaReporteMultas): ReporteMultas {
+  const sinNadie = c.responsable === SIN_RESPONSABLE;
+  const nombre = sinNadie
+    ? "Sin responsable asignado"
+    : (multas.flatMap((m) => m.responsables).find((r) => r.id === c.responsable)?.nombre ?? "Responsable");
+  const elegidas = filtrarPorResponsable(filtrarPorBusqueda(multas, { acta: c.acta, fecha: c.fecha }), c.responsable).filter(
+    (m) => !c.estado || m.estado === c.estado,
+  );
+  const filas: FilaReporteMulta[] = elegidas
+    .map((m) => {
+      const otros = m.responsables.filter((r) => r.id !== c.responsable);
+      return {
+        id: m.id,
+        fecha: m.fecha,
+        hora: m.hora,
+        movil: m.ubicacion?.codigo ?? m.dominio ?? "Sin móvil",
+        dominio: m.dominio ?? m.ubicacion?.patente ?? null,
+        acta: m.numero_acta,
+        organismo: m.organismo,
+        lugar: m.lugar,
+        infraccion: m.infraccion,
+        monto: m.monto,
+        vencimiento: m.vencimiento,
+        estado: m.estado,
+        compartidaCon: !sinNadie && otros.length ? nombresResponsables(otros) : null,
+        notas: m.notas?.trim() || null,
+      };
+    })
+    .sort((a, b) => a.fecha.localeCompare(b.fecha) || (a.hora ?? "").localeCompare(b.hora ?? ""));
+
+  const filtros = [
+    c.estado && `Solo: ${NOMBRE_ESTADO_MULTA[c.estado].toLowerCase()}`,
+    c.acta && `Acta: ${c.acta}`,
+    c.fecha && `Fecha: ${formatearFechaSola(c.fecha)}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  return {
+    nombre,
+    filtros,
+    filas,
+    cantidad: filas.length,
+    total: suma(filas, (f) => f.estado !== "anulada"),
+    aPagar: suma(filas, (f) => abierta(f.estado)),
+    pagado: suma(filas, (f) => f.estado === "pagada"),
+    descontado: suma(filas, (f) => f.estado === "descontada"),
+    anuladas: filas.filter((f) => f.estado === "anulada").length,
+    compartidas: filas.filter((f) => f.compartidaCon).length,
+  };
+}
+
+/** "multas-juan-perez" para el nombre del archivo. */
+export function nombreArchivoMultas(nombre: string): string {
+  const base = nombre
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+  return `multas-${base || "responsable"}`;
+}
+
+/** Excel guarda la fecha como fecha (número de serie, sin pasar por Date para no correrse de día). */
+const fechaExcel = (dia: string | null) => {
+  if (!dia) return null;
+  const [a, m, d] = dia.split("-").map(Number);
+  return (Date.UTC(a, m - 1, d) - Date.UTC(1899, 11, 30)) / 86_400_000;
+};
+
+export function armarReporteMultasExcel(r: ReporteMultas, generado: string): Uint8Array {
+  const resumen: (string | number | null)[][] = [
+    ["Reporte de multas", r.nombre],
+    ...(r.filtros ? [["Filtros", r.filtros]] : []),
+    ["Generado", generado],
+    [],
+    ["Multas", r.cantidad],
+    ["Total (sin anuladas)", r.total],
+    ["A pagar (pendientes y en descargo)", r.aPagar],
+    ["Pagado", r.pagado],
+    ["Descontado al empleado", r.descontado],
+    ...(r.anuladas ? [["Anuladas", r.anuladas]] : []),
+    ...(r.compartidas ? [["Nota", "En las multas compartidas el monto es el de la multa entera."]] : []),
+  ];
+  const hojaResumen = XLSX.utils.aoa_to_sheet(resumen);
+  hojaResumen["!cols"] = [{ wch: 36 }, { wch: 40 }];
+
+  const columnas = ["Fecha", "Hora", "Móvil", "Dominio", "N° de acta", "Infracción", "Lugar", "Organismo", "Monto", "Estado", "Vence", "Compartida con", "Notas"];
+  const filas = r.filas.map((f) => [
+    fechaExcel(f.fecha),
+    f.hora,
+    f.movil,
+    f.dominio,
+    f.acta,
+    f.infraccion,
+    f.lugar,
+    f.organismo,
+    f.monto,
+    NOMBRE_ESTADO_MULTA[f.estado],
+    fechaExcel(f.vencimiento),
+    f.compartidaCon,
+    f.notas,
+  ]);
+  const hoja = XLSX.utils.aoa_to_sheet([columnas, ...filas]);
+  for (let i = 1; i <= filas.length; i++) {
+    for (const [col, z] of [[0, "dd/mm/yyyy"], [10, "dd/mm/yyyy"], [8, '"$"#,##0.00']] as const) {
+      const celda = hoja[XLSX.utils.encode_cell({ r: i, c: col })];
+      if (celda && typeof celda.v === "number") celda.z = z;
+    }
+  }
+  hoja["!cols"] = [12, 7, 10, 11, 16, 40, 34, 26, 12, 20, 12, 22, 40].map((wch) => ({ wch }));
+  hoja["!autofilter"] = { ref: `A1:M${filas.length + 1}` };
+
+  const libro = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(libro, hojaResumen, "Resumen");
+  XLSX.utils.book_append_sheet(libro, hoja, "Multas");
+  return new Uint8Array(XLSX.write(libro, { type: "array", bookType: "xlsx" }) as ArrayBuffer);
+}

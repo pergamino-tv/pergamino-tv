@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { FileUp, Search, X } from "lucide-react";
+import { FileDown, FileSpreadsheet, FileUp, Search, X } from "lucide-react";
 import { CampoFecha } from "@/components/campo-fecha";
 import { Encabezado } from "@/components/encabezado";
 import { FaltaTabla } from "@/components/falta-tabla";
@@ -58,6 +58,12 @@ export default async function PaginaMultas({ searchParams }: PageProps<"/multas"
     if (cambios.buscar !== false && acta) q.set("acta", acta);
     if (cambios.buscar !== false && fecha) q.set("fecha", fecha);
     return q.size ? `/multas?${q}` : "/multas";
+  };
+  // El reporte del responsable elegido, con los mismos filtros que la lista.
+  const reporte = (formato: "pdf" | "xlsx") => {
+    const q = new URLSearchParams(enlace({}).split("?")[1]);
+    q.set("formato", formato);
+    return `/api/multas/reporte?${q}`;
   };
 
   const abiertas = multas.filter((m) => m.estado === "pendiente" || m.estado === "en_descargo");
@@ -125,7 +131,10 @@ export default async function PaginaMultas({ searchParams }: PageProps<"/multas"
             ))}
           </div>
 
-          <p className="mb-2 text-xs font-semibold tracking-wide text-zinc-500 uppercase">Responsable</p>
+          <p className="mb-2 text-xs font-semibold tracking-wide text-zinc-500 uppercase">
+            Responsable
+            {!responsable && conResponsables.length > 0 && <span className="font-normal tracking-normal normal-case"> · elegí uno para descargar su reporte</span>}
+          </p>
           <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 sm:flex-wrap">
             <Chip href={enlace({ responsable: undefined })} activa={!responsable}>
               Todos
@@ -143,11 +152,23 @@ export default async function PaginaMultas({ searchParams }: PageProps<"/multas"
           </div>
 
           {responsable && lista.length > 0 && (
-            <p className="mb-3 text-sm text-zinc-600">
-              <b className="text-zinc-900">{elegido ? elegido.nombre : "Sin responsable"}</b>: {lista.length} {lista.length === 1 ? "multa" : "multas"} ·{" "}
-              {formatearPesos(totalLista)} en total
-              {abiertoLista > 0 && ` · ${formatearPesos(abiertoLista)} sin pagar`}
-            </p>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm text-zinc-600">
+                <b className="text-zinc-900">{elegido ? elegido.nombre : "Sin responsable"}</b>: {lista.length} {lista.length === 1 ? "multa" : "multas"} ·{" "}
+                {formatearPesos(totalLista)} en total
+                {abiertoLista > 0 && ` · ${formatearPesos(abiertoLista)} sin pagar`}
+              </p>
+              <div className="flex gap-2">
+                <a href={reporte("xlsx")} download className={clasesBoton("blanco")}>
+                  <FileSpreadsheet className="size-[18px]" aria-hidden />
+                  Excel
+                </a>
+                <a href={reporte("pdf")} download className={clasesBoton("negro")}>
+                  <FileDown className="size-[18px]" aria-hidden />
+                  Descargar reporte
+                </a>
+              </div>
+            </div>
           )}
 
           {lista.length === 0 ? (
