@@ -95,7 +95,7 @@ export default async function PaginaFacturacion({ searchParams }: PageProps<"/fa
           {(sinHorario.length > 0 || sinCamarografo.length > 0) && <Avisos sinHorario={sinHorario} sinCamarografo={sinCamarografo} />}
 
           {!hayHoras ? (
-            <div className="rounded-3xl bg-white px-6 py-10 text-center">
+            <div className="rounded-3xl vidrio px-6 py-10 text-center">
               <p className="text-sm text-zinc-500">
                 {nombreElegido ? `${nombreElegido} no tiene horas cargadas en este período.` : "No hay horas cargadas en este período."}
               </p>
@@ -139,7 +139,7 @@ function Duracion({ minutos }: { minutos: number }) {
 
 function Periodo({ c, hoy, enlace }: { c: ConsultaFacturacion; hoy: string; enlace: (cambios?: Parameters<typeof parametrosFacturacion>[1]) => string }) {
   const haySiguiente = c.rango.hasta < hoy;
-  const flecha = "grid size-10 shrink-0 place-items-center rounded-xl bg-white ring-1 ring-zinc-200 transition";
+  const flecha = "grid size-10 shrink-0 place-items-center rounded-xl cristal ring-1 ring-zinc-200 transition";
   return (
     <div className="mb-4 space-y-3">
       <nav aria-label="Período" className="flex gap-2">
@@ -149,7 +149,7 @@ function Periodo({ c, hoy, enlace }: { c: ConsultaFacturacion; hoy: string; enla
             href={enlace({ vista: v.valor })}
             aria-current={c.vista === v.valor ? "page" : undefined}
             className={`shrink-0 rounded-2xl px-4 py-3 text-[15px] leading-5 font-semibold transition-colors ${
-              c.vista === v.valor ? "bg-vino text-white" : "bg-white text-zinc-900 hover:bg-zinc-50"
+              c.vista === v.valor ? "bg-vino text-white" : "cristal text-zinc-900 hover:bg-zinc-50"
             }`}
           >
             {v.nombre}
@@ -269,7 +269,7 @@ function TablaEmpleados({
             <th className={`${th} text-right`}>Extra</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-zinc-100">
+        <tbody className="divide-y divide-zinc-900/10">
           {filas.map((e) => (
             <tr key={e.clave} className="hover:bg-zinc-50">
               <td className="py-2.5 pr-3">
@@ -349,7 +349,7 @@ function DetalleEmpleado({
                       <th className={`${th} text-right`}>Extra</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-zinc-100">
+                  <tbody className="divide-y divide-zinc-900/10">
                     {mesesDe(e).map((m) => (
                       <tr key={m.mes} className="hover:bg-zinc-50">
                         <td className="py-2.5">
@@ -371,7 +371,7 @@ function DetalleEmpleado({
           ) : (
             <>
               <TituloSeccion titulo="Día por día" ayuda="Tocá un turno para ver la planilla" />
-              <ul className="divide-y divide-zinc-100">
+              <ul className="divide-y divide-zinc-900/10">
                 {e.dias.map((d) => (
                   <li key={d.fecha} className="flex items-start gap-3 py-3">
                     <div className="w-20 shrink-0 pt-0.5 text-sm font-semibold">{fechaConDia(d.fecha)}</div>

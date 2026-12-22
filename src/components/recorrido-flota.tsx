@@ -9,7 +9,7 @@ export function RecorridoFlota({ cuando, km, exceso, moviles, cubiertos }: { cua
   const carril = "grid grid-cols-[58px_minmax(0,1fr)_64px] items-center gap-3";
   return (
     <section
-      className="entra mb-6 flex flex-wrap gap-x-12 gap-y-7 rounded-[6px_6px_56px_6px] bg-vino px-5 py-6 text-white lg:mb-7 lg:p-10"
+      className="entra mb-6 flex flex-wrap gap-x-12 gap-y-7 vidrio-vino rounded-[32px] px-5 py-6 text-white lg:mb-7 lg:p-10"
       style={{ "--orden": 1 } as React.CSSProperties}
     >
       <div className="flex flex-[1_1_250px] flex-col justify-between gap-6">
@@ -51,8 +51,8 @@ export function RecorridoFlota({ cuando, km, exceso, moviles, cubiertos }: { cua
                 <span className="relative h-full" aria-hidden>
                   <span className="absolute inset-x-0 top-[27px] h-0.5 bg-white/20" />
                   <span className="absolute inset-y-0 border-l-2 border-dashed border-white/45" style={{ left: pct(cubiertos) }} />
-                  <span className="barra absolute top-6 left-0 h-2 bg-champan" style={{ width: pct(cubierto) }} />
-                  <span className="barra absolute top-6 h-2 bg-marca-500" style={{ left: pct(cubierto), width: pct(m.exceso) }} />
+                  <span className="barra absolute top-6 left-0 h-2 rounded-l-full bg-champan" style={{ width: pct(cubierto) }} />
+                  <span className="barra absolute top-6 h-2 rounded-r-full bg-marca-500" style={{ left: pct(cubierto), width: pct(m.exceso) }} />
                   <span className="anda absolute top-1.5 -ml-1.5" style={{ left: pct(m.km) }}>
                     <Furgon className="w-11 text-white" />
                   </span>

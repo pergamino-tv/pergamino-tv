@@ -82,7 +82,7 @@ export function TablaEquipos({
                 placeholder="Buscar por SKU o nombre"
                 autoCapitalize="none"
                 autoCorrect="off"
-                className="h-11 w-full rounded-2xl bg-white pr-4 pl-11 ring-1 ring-zinc-200 outline-none placeholder:text-zinc-400 focus:ring-2 focus:ring-vino"
+                className="h-11 w-full rounded-2xl cristal pr-4 pl-11 ring-1 ring-zinc-200 outline-none placeholder:text-zinc-400 focus:ring-2 focus:ring-vino"
               />
             </label>
           )}
@@ -97,7 +97,7 @@ export function TablaEquipos({
         <>
           <table className="hidden w-full text-sm md:table">
             <thead>
-              <tr className="border-b border-zinc-100 text-left text-xs text-zinc-500">
+              <tr className="border-b border-zinc-900/10 text-left text-xs text-zinc-500">
                 <th className="py-3 pr-4 font-medium">Producto</th>
                 <th className="py-3 pr-4 font-medium">SKU</th>
                 <th className="py-3 pr-4 font-medium">N° de serie</th>
@@ -108,7 +108,7 @@ export function TablaEquipos({
             </thead>
             <tbody>
               {visibles.map((f) => (
-                <tr key={f.id} className="border-b border-zinc-100 last:border-0">
+                <tr key={f.id} className="border-b border-zinc-900/10 last:border-0">
                   <td className="py-3 pr-4">
                     <div className="flex items-center gap-3">
                       <Imagen f={f} />
@@ -134,7 +134,7 @@ export function TablaEquipos({
             </tbody>
           </table>
 
-          <ul className="-mx-1 divide-y divide-zinc-100 md:hidden">
+          <ul className="-mx-1 divide-y divide-zinc-900/10 md:hidden">
             {visibles.map((f) => (
               <li key={f.id}>
                 <Link href={`/productos/${f.id}`} className="flex items-center gap-3 px-1 py-3 active:bg-zinc-50">

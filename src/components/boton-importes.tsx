@@ -14,7 +14,7 @@ export function BotonImportes({ desbloqueado }: { desbloqueado: boolean }) {
   const router = useRouter();
   const [abierto, setAbierto] = useState(false);
   const [ocultando, iniciar] = useTransition();
-  const clase = "inline-flex h-9 items-center gap-1.5 rounded-2xl bg-white/60 px-3.5 text-sm font-semibold text-zinc-700 ring-1 ring-zinc-200 hover:bg-white hover:text-zinc-900 disabled:opacity-60";
+  const clase = "inline-flex h-9 items-center gap-1.5 rounded-2xl cristal px-3.5 text-sm font-semibold text-zinc-700 ring-1 ring-zinc-200 hover:bg-white hover:text-zinc-900 disabled:opacity-60";
 
   if (desbloqueado) {
     return (

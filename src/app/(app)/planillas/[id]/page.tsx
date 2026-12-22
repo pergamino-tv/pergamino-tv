@@ -102,15 +102,15 @@ export default async function PaginaPlanilla({ params }: PageProps<"/planillas/[
 
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <div className="rounded-3xl bg-white p-4 lg:p-5">
+            <div className="rounded-3xl vidrio p-4 lg:p-5">
               <p className="text-sm text-zinc-500">Km del día</p>
               <p className="text-3xl font-bold tabular-nums">{miles(p.km_total)}</p>
             </div>
-            <div className={`rounded-3xl p-4 lg:p-5 ${p.km_exceso ? "bg-vino text-white" : "bg-white"}`}>
+            <div className={`rounded-3xl p-4 lg:p-5 ${p.km_exceso ? "vidrio-vino text-white" : "vidrio"}`}>
               <p className={`text-sm ${p.km_exceso ? "text-white/85" : "text-zinc-500"}`}>Km excedidos</p>
               <p className="text-3xl font-bold tabular-nums">{miles(p.km_exceso)}</p>
             </div>
-            <div className={`col-span-2 rounded-3xl p-4 sm:col-span-1 lg:p-5 ${extraTotal ? "bg-amber-100 text-amber-950" : "bg-white"}`}>
+            <div className={`col-span-2 rounded-3xl p-4 sm:col-span-1 lg:p-5 ${extraTotal ? "bg-amber-100 text-amber-950" : "vidrio"}`}>
               <p className={`text-sm ${extraTotal ? "text-amber-900/80" : "text-zinc-500"}`}>Horas extra</p>
               <p className="text-3xl font-bold tabular-nums">{extraTotal ? textoExtra(extraTotal) : "0"}</p>
               {horas.length > 1 && extraTotal > 0 && <p className="text-xs text-amber-900/80">entre {horas.filter((h) => h.extra).length} personas</p>}
@@ -118,7 +118,7 @@ export default async function PaginaPlanilla({ params }: PageProps<"/planillas/[
           </div>
 
           <Tarjeta className="px-4 py-1 lg:px-5">
-            <dl className="divide-y divide-zinc-100">
+            <dl className="divide-y divide-zinc-900/10">
               {datos
                 .filter(([, v]) => v)
                 .map(([k, v]) => (

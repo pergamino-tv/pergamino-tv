@@ -70,7 +70,7 @@ export function BarraFichas({ fichas, alLimpiar }: { fichas: FichaEmpleado[]; al
   if (fichas.length === 0) return null;
   const faltan = faltantesFichas(fichas);
   return (
-    <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 mt-3 rounded-3xl bg-vino py-2 pr-2 pl-5 text-white shadow-xl md:bottom-4">
+    <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 mt-3 rounded-3xl bg-vino py-2 pr-2 pl-5 text-white shadow-xl md:bottom-4">
       <div className="flex flex-wrap items-center gap-2">
         <p className="min-w-0 flex-1 text-sm font-semibold">
           {fichas.length} {fichas.length === 1 ? "elegido" : "elegidos"} · Descargar datos

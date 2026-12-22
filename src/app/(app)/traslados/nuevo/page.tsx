@@ -23,7 +23,7 @@ export default async function PaginaNuevoTraslado({ searchParams }: PageProps<"/
       <div className="max-w-2xl">
         <Encabezado titulo="Registrar traslado" subtitulo="¿De dónde salen los equipos?" volver={{ href: "/traslados", texto: "Traslados" }} />
         <Tarjeta className="px-4">
-          <ul className="divide-y divide-zinc-100">
+          <ul className="divide-y divide-zinc-900/10">
             {ubicaciones.map((u) => (
               <li key={u.id}>
                 <Link href={`/traslados/nuevo?desde=${u.id}`} prefetch className="flex items-center gap-3 py-3.5">

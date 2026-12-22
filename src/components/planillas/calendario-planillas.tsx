@@ -67,14 +67,14 @@ export function CalendarioPlanillas({
 
   const navegacion = (
     <div className="mb-4 flex items-center gap-2">
-      <Link href={enlaceMes(mesVecino(mes, -1))} className="grid size-10 place-items-center rounded-xl bg-white ring-1 ring-zinc-200 hover:bg-zinc-50" aria-label="Mes anterior">
+      <Link href={enlaceMes(mesVecino(mes, -1))} className="grid size-10 place-items-center rounded-xl cristal ring-1 ring-zinc-200 hover:bg-zinc-50" aria-label="Mes anterior">
         <ChevronLeft className="size-5" />
       </Link>
       <p className="min-w-40 text-center text-lg font-bold tracking-tight capitalize">
         {MESES[numMes - 1]} {anio}
       </p>
       {mes < esteMes ? (
-        <Link href={enlaceMes(mesVecino(mes, 1))} className="grid size-10 place-items-center rounded-xl bg-white ring-1 ring-zinc-200 hover:bg-zinc-50" aria-label="Mes siguiente">
+        <Link href={enlaceMes(mesVecino(mes, 1))} className="grid size-10 place-items-center rounded-xl cristal ring-1 ring-zinc-200 hover:bg-zinc-50" aria-label="Mes siguiente">
           <ChevronRight className="size-5" />
         </Link>
       ) : (
@@ -167,7 +167,7 @@ export function CalendarioPlanillas({
     return (
       <div>
         {navegacion}
-        <p className="rounded-3xl bg-white px-6 py-10 text-center text-sm text-zinc-500">No hay planillas con estos filtros en este mes.</p>
+        <p className="rounded-3xl vidrio px-6 py-10 text-center text-sm text-zinc-500">No hay planillas con estos filtros en este mes.</p>
       </div>
     );
   }

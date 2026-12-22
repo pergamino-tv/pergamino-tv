@@ -52,7 +52,7 @@ export default async function PaginaMoviles({ searchParams }: PageProps<"/movile
       ) : visibles.length === 0 ? (
         <Vacio>{filtro === "vencido" ? "Ningún móvil tiene papeles vencidos." : "A ningún móvil se le vence algo en las próximas semanas."}</Vacio>
       ) : (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:gap-4 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-x-3 gap-y-5 md:grid-cols-3 lg:gap-x-5 lg:gap-y-7 xl:grid-cols-4">
           {visibles.map((u) => (
             <TarjetaUbicacion key={u.id} u={u} ahora={momento} alerta={alertaPorMovil.get(u.id)} km={kmPorMovil.get(u.id)} modelo={modelos.get(u.id)} />
           ))}
@@ -62,7 +62,7 @@ export default async function PaginaMoviles({ searchParams }: PageProps<"/movile
       {depositos.length > 0 && (
         <section className="mt-8">
           <TituloSeccion titulo="Depósito" ayuda="Stock de backup" />
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:gap-4 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-5 md:grid-cols-3 lg:gap-x-5 lg:gap-y-7 xl:grid-cols-4">
             {depositos.map((u) => (
               <TarjetaUbicacion key={u.id} u={u} ahora={momento} />
             ))}

@@ -97,7 +97,7 @@ export default async function FichaProducto({ params }: PageProps<"/productos/[i
       </div>
 
       <Tarjeta className="mt-4 px-5 lg:px-6">
-        <dl className="divide-y divide-zinc-100">
+        <dl className="divide-y divide-zinc-900/10">
           {datos
             .filter(([, valor]) => valor !== null && valor !== undefined && valor !== "")
             .map(([etiqueta, valor, mono]) => (

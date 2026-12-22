@@ -32,7 +32,7 @@ export default function LayoutApp({ children }: { children: React.ReactNode }) {
         <NavegacionSegunRol />
       </Suspense>
       {MODO_DEMO && (
-        <div className="bg-arena py-1 text-center text-xs font-semibold text-amber-950">
+        <div className="pt-2 text-center text-xs font-semibold text-amber-950">
           Modo demo · datos de ejemplo, no se guarda nada
         </div>
       )}

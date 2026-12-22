@@ -3,7 +3,7 @@ import { Database } from "lucide-react";
 /** Aviso cuando todavía no se corrió una migración en Supabase. */
 export function FaltaTabla({ que, archivo }: { que: string; archivo: string }) {
   return (
-    <div className="max-w-2xl rounded-3xl bg-white p-6">
+    <div className="max-w-2xl rounded-3xl vidrio p-6">
       <span className="grid size-12 place-items-center rounded-2xl bg-amber-100 text-amber-800">
         <Database className="size-6" aria-hidden />
       </span>

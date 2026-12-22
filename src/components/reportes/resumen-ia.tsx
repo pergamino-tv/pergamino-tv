@@ -110,7 +110,7 @@ export function ResumenIA({ consulta }: { consulta: string }) {
               <input type="hidden" name="resumen" value={resumen.texto} />
               <button
                 type="submit"
-                className="inline-flex h-10 items-center gap-2 rounded-2xl bg-white px-4 text-sm font-semibold text-zinc-800 ring-1 ring-zinc-200 transition hover:bg-zinc-50"
+                className="inline-flex h-10 items-center gap-2 rounded-2xl cristal px-4 text-sm font-semibold text-zinc-800 ring-1 ring-zinc-200 transition hover:bg-zinc-50"
               >
                 <FileDown className="size-4" aria-hidden />
                 PDF con este resumen

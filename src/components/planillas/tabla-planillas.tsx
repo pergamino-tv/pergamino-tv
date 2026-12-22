@@ -29,11 +29,11 @@ export function TablaPlanillas({ planillas }: { planillas: Planilla[] }) {
   const etiqueta = (p: Planilla) => `Elegir la planilla de ${p.ubicacion.codigo} del ${formatearFechaSola(p.fecha)}`;
   return (
     <>
-      <div className="-ml-3 flex items-center border-b border-zinc-100 text-sm text-zinc-500 md:hidden">
+      <div className="-ml-3 flex items-center border-b border-zinc-900/10 text-sm text-zinc-500 md:hidden">
         <Casilla marcada={sel.todas} alCambiar={sel.elegirTodas} etiqueta="Elegir todas" />
         <span>{sel.elegidas.length > 0 ? `${sel.elegidas.length} de ${planillas.length} elegidas` : "Elegir para borrar"}</span>
       </div>
-      <ul className="divide-y divide-zinc-100 md:hidden">
+      <ul className="divide-y divide-zinc-900/10 md:hidden">
         {planillas.map((p) => (
           <li key={p.id} className={`-ml-3 flex items-center ${sel.esta(p.id) ? "bg-marca-50/50" : ""}`}>
             <Casilla marcada={sel.esta(p.id)} alCambiar={(v) => sel.cambiar(p.id, v)} etiqueta={etiqueta(p)} />
@@ -64,7 +64,7 @@ export function TablaPlanillas({ planillas }: { planillas: Planilla[] }) {
 
       <table className="hidden w-full text-left text-[15px] md:table">
         <thead className="text-xs font-semibold tracking-wide text-zinc-500 uppercase">
-          <tr className="border-b border-zinc-100">
+          <tr className="border-b border-zinc-900/10">
             <th className="w-11 py-0.5 pr-1 font-semibold">
               <Casilla marcada={sel.todas} alCambiar={sel.elegirTodas} etiqueta="Elegir todas" />
             </th>
@@ -79,7 +79,7 @@ export function TablaPlanillas({ planillas }: { planillas: Planilla[] }) {
             <th className="w-6" />
           </tr>
         </thead>
-        <tbody className="divide-y divide-zinc-100">
+        <tbody className="divide-y divide-zinc-900/10">
           {planillas.map((p) => (
             <tr key={p.id} className={`group relative hover:bg-zinc-50 ${sel.esta(p.id) ? "bg-marca-50/50" : ""}`}>
               <td className="relative z-10 py-0.5 pr-1">

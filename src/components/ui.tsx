@@ -1,6 +1,6 @@
 /**
  * Piezas visuales compartidas (estilo del diseño de Pergamino TV):
- * fondo piedra, tarjetas claras con una esquina redondeada, vino para lo
+ * fondo piedra, tarjetas de vidrio esmerilado, vino para lo
  * principal y el rojo de la marca solo como acento. Los colores y las esquinas
  * se definen en app/globals.css.
  */
@@ -13,9 +13,9 @@ import type { LucideIcon } from "lucide-react";
 
 type VarianteBoton = "negro" | "rojo" | "blanco";
 const VARIANTES: Record<VarianteBoton, string> = {
-  negro: "bg-vino text-white hover:bg-vino-claro",
-  rojo: "bg-marca-600 text-white hover:bg-marca-700",
-  blanco: "bg-transparent text-zinc-900 ring-1 ring-zinc-400 ring-inset hover:bg-white",
+  negro: "brillo bg-vino text-white hover:bg-vino-claro",
+  rojo: "brillo bg-marca-600 text-white hover:bg-marca-700",
+  blanco: "cristal text-zinc-900 ring-1 ring-white shadow-[0_8px_18px_-12px_rgb(31_8_12/0.5)] hover:bg-white",
 };
 
 export function clasesBoton(variante: VarianteBoton = "negro", grande = false) {
@@ -52,7 +52,7 @@ export function FiltroEnlace({ href, activo, cantidad, children }: { href: strin
       href={href}
       scroll={false}
       aria-current={activo ? "true" : undefined}
-      className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-2xl px-4 text-[15px] font-semibold transition-colors ${activo ? "bg-vino text-white" : "bg-white text-zinc-900 hover:bg-zinc-50"}`}
+      className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-2xl px-4 text-[15px] font-semibold transition-colors ${activo ? "bg-vino text-white" : "cristal text-zinc-900 hover:bg-zinc-50"}`}
     >
       {children}
       {cantidad != null && <span className="font-medium tabular-nums opacity-75">{cantidad}</span>}
@@ -65,7 +65,7 @@ export function FiltroEnlace({ href, activo, cantidad, children }: { href: strin
 // ---------------------------------------------------------------------------
 
 export const claseCampo =
-  "h-12 w-full rounded-2xl bg-white px-4 ring-1 ring-zinc-300 outline-none transition placeholder:text-zinc-400 focus:ring-2 focus:ring-vino";
+  "h-12 w-full rounded-2xl cristal px-4 ring-1 ring-zinc-300 outline-none transition placeholder:text-zinc-400 focus:ring-2 focus:ring-vino";
 export const claseEtiqueta = "mb-1.5 block text-sm font-semibold text-zinc-500";
 
 // ---------------------------------------------------------------------------
@@ -108,7 +108,7 @@ export function Insignia({
 
 export function Tarjeta({ className = "", id, children }: { className?: string; id?: string; children: React.ReactNode }) {
   return (
-    <section id={id} className={`rounded-3xl bg-white ${className}`}>
+    <section id={id} className={`rounded-3xl vidrio ${className}`}>
       {children}
     </section>
   );
@@ -139,7 +139,7 @@ export function IconoEnCaja({
 export function FranjaDatos({ className = "", columnas = 4, children }: { className?: string; columnas?: 3 | 4; children: React.ReactNode }) {
   return (
     <div
-      className={`entra grid gap-0.5 overflow-hidden rounded-3xl ${columnas === 3 ? "grid-cols-3" : "grid-cols-2 lg:grid-cols-4"} ${className}`}
+      className={`entra vidrio grid overflow-hidden rounded-3xl ${columnas === 3 ? "grid-cols-3" : "grid-cols-2 lg:grid-cols-4"} ${className}`}
       style={{ "--orden": 1 } as React.CSSProperties}
     >
       {children}
@@ -171,9 +171,9 @@ export function TarjetaDato({
       <span className={`mt-2 block text-[13px] leading-snug lg:text-sm ${destacada ? "text-white/85" : "text-zinc-500"}`}>{etiqueta}</span>
     </>
   );
-  const clases = `block h-full px-4 py-4 lg:px-6 lg:py-5 ${destacada ? "bg-vino text-white" : "bg-white"}`;
+  const clases = `block h-full px-4 py-4 lg:px-6 lg:py-5 ${destacada ? "bg-vino text-white" : "border-l border-white/60"}`;
   return href ? (
-    <Link href={href} className={`${clases} transition-colors ${destacada ? "hover:bg-vino-claro" : "hover:bg-zinc-50"}`}>
+    <Link href={href} className={`${clases} transition-colors ${destacada ? "hover:bg-vino-claro" : "hover:bg-white/50"}`}>
       {contenido}
     </Link>
   ) : (
@@ -213,5 +213,5 @@ export function EnlaceRojo({ href, children }: { href: string; children: React.R
 
 /** Mensaje centrado para listas vacías. */
 export function Vacio({ children }: { children: React.ReactNode }) {
-  return <p className="rounded-3xl bg-white px-6 py-10 text-center text-sm text-zinc-500">{children}</p>;
+  return <p className="rounded-3xl vidrio px-6 py-10 text-center text-sm text-zinc-500">{children}</p>;
 }

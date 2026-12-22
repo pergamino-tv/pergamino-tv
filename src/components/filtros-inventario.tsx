@@ -8,7 +8,7 @@ import { ESTADOS, type EstadoProducto } from "@/lib/tipos";
 type Valores = { q: string; categoria: string; ubicacion: string; estado: string };
 
 const claseFiltro =
-  "h-11 min-w-0 max-w-full appearance-none rounded-2xl bg-white pr-10 pl-4 text-[15px] ring-1 ring-zinc-200 outline-none focus:ring-2 focus:ring-vino";
+  "h-11 min-w-0 max-w-full appearance-none rounded-2xl cristal pr-10 pl-4 text-[15px] ring-1 ring-zinc-200 outline-none focus:ring-2 focus:ring-vino";
 
 function Selector(props: React.ComponentProps<"select">) {
   return (
@@ -63,7 +63,7 @@ export function FiltrosInventario({
           autoCapitalize="none"
           autoCorrect="off"
           enterKeyHint="search"
-          className="h-14 w-full rounded-2xl bg-white pr-12 pl-13 text-[17px] ring-1 ring-zinc-200 outline-none placeholder:text-zinc-400 focus:ring-2 focus:ring-vino"
+          className="h-14 w-full rounded-2xl cristal pr-12 pl-13 text-[17px] ring-1 ring-zinc-200 outline-none placeholder:text-zinc-400 focus:ring-2 focus:ring-vino"
         />
         {cargando && <LoaderCircle className="absolute top-1/2 right-5 size-5 -translate-y-1/2 animate-spin text-zinc-400" aria-label="Buscando" />}
       </form>

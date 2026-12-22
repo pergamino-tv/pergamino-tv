@@ -208,14 +208,14 @@ export function Importador({ ubicaciones }: { ubicaciones: { id: string; codigo:
                 </button>
               )}
             </p>
-            <ul className="divide-y divide-zinc-100">
+            <ul className="divide-y divide-zinc-900/10">
               {filas.slice(0, VISIBLES).map((f) => (
                 <FilaVistaPrevia key={`${f.hoja}-${f.fila}`} f={f} />
               ))}
             </ul>
           </Tarjeta>
 
-          <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 space-y-2 md:bottom-4">
+          <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-10 space-y-2 md:bottom-4">
             <button type="button" onClick={guardar} disabled={guardando || analizando || aGuardar === 0} className={`${clasesBoton("negro", true)} shadow-lg`}>
               {guardando
                 ? "Guardando…"

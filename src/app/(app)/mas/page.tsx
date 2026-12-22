@@ -46,7 +46,7 @@ export default async function PaginaAjustes() {
           <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {opciones.map(({ href, texto, detalle }) => (
               <li key={href}>
-                <Link href={href} className="group flex h-full items-center justify-between gap-4 rounded-3xl bg-white px-5 py-5 transition-colors hover:bg-zinc-50 lg:px-6">
+                <Link href={href} className="group flex h-full items-center justify-between gap-4 rounded-3xl vidrio px-5 py-5 transition-colors hover:bg-zinc-50 lg:px-6">
                   <span className="min-w-0">
                     <span className="ancha block text-lg font-semibold">{texto}</span>
                     <span className="mt-0.5 block text-[15px] text-zinc-500">{detalle}</span>

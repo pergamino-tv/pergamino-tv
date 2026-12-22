@@ -139,7 +139,7 @@ export function FormularioTraslado({
         ) : visibles.length === 0 ? (
           <p className="py-8 text-center text-sm text-zinc-500">Ningún equipo coincide con “{texto.trim()}”.</p>
         ) : (
-          <ul className="-mx-1 max-h-[55vh] divide-y divide-zinc-100 overflow-y-auto">
+          <ul className="-mx-1 max-h-[55vh] divide-y divide-zinc-900/10 overflow-y-auto">
             {visibles.map((e) => {
               const marcado = elegidos.has(e.id);
               return (
@@ -149,7 +149,7 @@ export function FormularioTraslado({
                     <span
                       aria-hidden
                       className={`grid size-6 shrink-0 place-items-center rounded-md ring-1 transition ${
-                        marcado ? "bg-marca-600 text-white ring-marca-600" : "bg-white ring-zinc-300"
+                        marcado ? "bg-marca-600 text-white ring-marca-600" : "cristal ring-zinc-300"
                       }`}
                     >
                       {marcado && <Check className="size-4" strokeWidth={3} />}
@@ -182,7 +182,7 @@ export function FormularioTraslado({
                 onClick={() => setDestino(d.id)}
                 aria-pressed={destino === d.id}
                 className={`rounded-2xl px-2 py-3 text-center ring-1 transition ${
-                  destino === d.id ? "bg-vino text-white ring-vino" : "bg-white ring-zinc-200 hover:bg-zinc-50"
+                  destino === d.id ? "bg-vino text-white ring-vino" : "cristal ring-zinc-200 hover:bg-zinc-50"
                 }`}
               >
                 <span className="block text-[15px] font-semibold">{d.codigo}</span>

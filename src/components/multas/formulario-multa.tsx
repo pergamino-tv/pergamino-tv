@@ -31,7 +31,7 @@ export type FormMulta = {
 type Movil = { id: string; codigo: string; patente: string | null; dominio: string | null };
 type Empleado = { id: string; nombre: string; activo: boolean };
 
-const BASE_CAMPO = claseCampo.replace("bg-white", "").replace("ring-1 ring-zinc-200", "");
+const BASE_CAMPO = claseCampo.replace("cristal", "").replace("ring-1 ring-zinc-300", "");
 
 export function formDesdeLecturaMulta(l: LecturaMulta | null, moviles: Movil[]): { form: FormMulta; dudosos: string[] } {
   const movil = l ? buscarMovil(l.dominio, moviles) : null;
@@ -160,7 +160,7 @@ export function FormularioMulta({
 
   function clase(campo: string, extra = "") {
     const amarillo = dudosos.has(campo) && !tocados.has(campo);
-    return `${BASE_CAMPO} ${amarillo ? "bg-amber-50 ring-2 ring-amber-400" : "bg-white ring-1 ring-zinc-200"} ${extra}`;
+    return `${BASE_CAMPO} ${amarillo ? "bg-amber-50 ring-2 ring-amber-400" : "cristal ring-1 ring-zinc-200"} ${extra}`;
   }
 
   function guardar() {
@@ -226,7 +226,7 @@ export function FormularioMulta({
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-start lg:gap-6">
       <div className="space-y-3 lg:sticky lg:top-24">
         {pdfs.map((p, i) => (
-          <div key={p.url} className="overflow-hidden rounded-3xl bg-white">
+          <div key={p.url} className="overflow-hidden rounded-3xl vidrio">
             <iframe src={p.url} title={`PDF de la multa ${i + 1}`} className="hidden h-[70vh] w-full lg:block" />
             <a href={p.url} target="_blank" rel="noreferrer" className="flex items-center gap-2 px-4 py-3 text-sm font-semibold text-marca-700">
               <FileText className="size-4" aria-hidden />
@@ -246,7 +246,7 @@ export function FormularioMulta({
           </p>
         )}
         {!aviso && lectura && (
-          <p className="flex gap-2 rounded-2xl bg-white px-4 py-3 text-sm text-zinc-600">
+          <p className="flex gap-2 rounded-2xl cristal px-4 py-3 text-sm text-zinc-600">
             <Sparkles className="mt-0.5 size-4 shrink-0 text-marca-600" aria-hidden />
             <span>
               La IA completó los datos. Comparalos con la multa
@@ -323,7 +323,7 @@ export function FormularioMulta({
                           aria-pressed={elegido}
                           onClick={() => c.empleado_id && responsable(c.empleado_id, !elegido)}
                           className={`flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left ring-1 transition ${
-                            elegido ? "bg-vino text-white ring-vino" : "bg-white ring-zinc-200 hover:bg-zinc-50 disabled:opacity-70 disabled:hover:bg-white"
+                            elegido ? "bg-vino text-white ring-vino" : "cristal ring-zinc-200 hover:bg-zinc-50 disabled:opacity-70 disabled:hover:bg-white"
                           }`}
                         >
                           <UserCheck className={`size-5 shrink-0 ${elegido ? "text-white" : "text-zinc-400"}`} aria-hidden />
@@ -394,7 +394,7 @@ export function FormularioMulta({
                 type="button"
                 aria-pressed={f.estado === e}
                 onClick={() => cambiar("estado", e)}
-                className={`h-10 rounded-2xl px-4 text-sm font-semibold ring-1 transition ${f.estado === e ? "bg-vino text-white ring-vino" : "bg-white text-zinc-700 ring-zinc-200 hover:bg-zinc-50"}`}
+                className={`h-10 rounded-2xl px-4 text-sm font-semibold ring-1 transition ${f.estado === e ? "bg-vino text-white ring-vino" : "cristal text-zinc-700 ring-zinc-200 hover:bg-zinc-50"}`}
               >
                 {NOMBRE_ESTADO_MULTA[e]}
               </button>
@@ -412,7 +412,7 @@ export function FormularioMulta({
           </p>
         )}
 
-        <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 flex gap-2.5 rounded-2xl bg-zinc-100/80 py-2 backdrop-blur md:bottom-4">
+        <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-10 flex gap-2.5 rounded-2xl bg-zinc-100/80 py-2 backdrop-blur md:bottom-4">
           {alDescartar && (
             <button type="button" onClick={alDescartar} className={clasesBoton("blanco")} disabled={pendiente}>
               Descartar

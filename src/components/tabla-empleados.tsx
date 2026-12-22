@@ -58,7 +58,7 @@ export function TablaEmpleados({ filas }: { filas: FilaEmpleado[] }) {
           onChange={(e) => setTexto(e.target.value)}
           placeholder="Buscar por nombre o DNI"
           autoComplete="off"
-          className="h-11 w-full rounded-2xl bg-white pr-4 pl-11 ring-1 ring-zinc-200 outline-none placeholder:text-zinc-400 focus:ring-2 focus:ring-vino"
+          className="h-11 w-full rounded-2xl cristal pr-4 pl-11 ring-1 ring-zinc-200 outline-none placeholder:text-zinc-400 focus:ring-2 focus:ring-vino"
         />
       </label>
 
@@ -68,7 +68,7 @@ export function TablaEmpleados({ filas }: { filas: FilaEmpleado[] }) {
         <>
           <table className="hidden w-full text-sm md:table">
             <thead>
-              <tr className="border-b border-zinc-100 text-left text-xs text-zinc-500">
+              <tr className="border-b border-zinc-900/10 text-left text-xs text-zinc-500">
                 <th className="w-11 py-0.5 pr-1 font-medium">
                   <Casilla marcada={todosVisibles} alCambiar={elegirVisibles} etiqueta="Elegir todos" />
                 </th>
@@ -81,7 +81,7 @@ export function TablaEmpleados({ filas }: { filas: FilaEmpleado[] }) {
             </thead>
             <tbody>
               {visibles.map((f) => (
-                <tr key={f.id} className={`border-b border-zinc-100 last:border-0 ${f.activo ? "" : "text-zinc-400"} ${sel.esta(f.id) ? "bg-marca-50/50" : ""}`}>
+                <tr key={f.id} className={`border-b border-zinc-900/10 last:border-0 ${f.activo ? "" : "text-zinc-400"} ${sel.esta(f.id) ? "bg-marca-50/50" : ""}`}>
                   <td className="py-0.5 pr-1">
                     <Casilla marcada={sel.esta(f.id)} alCambiar={(v) => sel.cambiar(f.id, v)} etiqueta={`Elegir a ${f.nombre}`} />
                   </td>
@@ -113,11 +113,11 @@ export function TablaEmpleados({ filas }: { filas: FilaEmpleado[] }) {
             </tbody>
           </table>
 
-          <div className="-ml-3 flex items-center border-b border-zinc-100 text-sm text-zinc-500 md:hidden">
+          <div className="-ml-3 flex items-center border-b border-zinc-900/10 text-sm text-zinc-500 md:hidden">
             <Casilla marcada={todosVisibles} alCambiar={elegirVisibles} etiqueta="Elegir todos" />
             <span>{fichas.length > 0 ? `${fichas.length} ${fichas.length === 1 ? "elegido" : "elegidos"}` : "Elegir todos"}</span>
           </div>
-          <ul className="-mx-1 divide-y divide-zinc-100 md:hidden">
+          <ul className="-mx-1 divide-y divide-zinc-900/10 md:hidden">
             {visibles.map((f) => (
               <li key={f.id} className={`-ml-3 flex items-center ${sel.esta(f.id) ? "bg-marca-50/50" : ""}`}>
                 <Casilla marcada={sel.esta(f.id)} alCambiar={(v) => sel.cambiar(f.id, v)} etiqueta={`Elegir a ${f.nombre}`} />

@@ -32,7 +32,7 @@ export function VisorFoto({
 
   if (!url) {
     return (
-      <div className={`grid place-items-center rounded-3xl bg-white p-10 text-center text-sm text-zinc-500 ${className}`}>
+      <div className={`grid place-items-center rounded-3xl vidrio p-10 text-center text-sm text-zinc-500 ${className}`}>
         <div>
           <ImageOff className="mx-auto mb-2 size-8 text-zinc-300" aria-hidden />
           Sin foto
@@ -68,7 +68,7 @@ export function VisorFoto({
               key={i}
               type="button"
               onClick={() => setActual(i)}
-              className={`h-8 rounded-2xl px-3 text-xs font-semibold ${i === actual ? "bg-vino text-white" : "bg-white text-zinc-700 ring-1 ring-zinc-200"}`}
+              className={`h-8 rounded-2xl px-3 text-xs font-semibold ${i === actual ? "bg-vino text-white" : "cristal text-zinc-700 ring-1 ring-zinc-200"}`}
             >
               Foto {i + 1}
             </button>
@@ -76,7 +76,7 @@ export function VisorFoto({
         <button
           type="button"
           onClick={() => setGiro((g) => (g + 90) % 360)}
-          className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-2xl bg-white px-3 text-xs font-semibold text-zinc-700 ring-1 ring-zinc-200"
+          className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-2xl cristal px-3 text-xs font-semibold text-zinc-700 ring-1 ring-zinc-200"
         >
           <RotateCw className="size-3.5" aria-hidden />
           Girar

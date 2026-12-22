@@ -16,7 +16,7 @@ export type ValoresFiltroPlanillas = {
 };
 
 const claseControl =
-  "h-11 min-w-0 rounded-2xl bg-white px-4 text-[15px] ring-1 ring-zinc-200 outline-none focus:ring-2 focus:ring-vino";
+  "h-11 min-w-0 rounded-2xl cristal px-4 text-[15px] ring-1 ring-zinc-200 outline-none focus:ring-2 focus:ring-vino";
 
 /**
  * Filtros de planillas (historial y reportes): cambian la URL. `fijos` son

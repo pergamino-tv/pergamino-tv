@@ -33,7 +33,7 @@ function EnlaceEquipo({ t }: { t: Traslado }) {
 /** Lista corta, como la columna "Traslados recientes" del panel. */
 export function ListaTrasladosCompacta({ traslados, ahora }: { traslados: Traslado[]; ahora: number }) {
   return (
-    <ul className="divide-y divide-zinc-100">
+    <ul className="divide-y divide-zinc-900/10">
       {traslados.map((t) => (
         <li key={t.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3.5">
           <span className="min-w-0">
@@ -60,7 +60,7 @@ export function RutasTraslados({ traslados, ahora }: { traslados: Traslado[]; ah
       {traslados.map((t, i) => (
         <li
           key={t.id}
-          className="flex flex-wrap items-center gap-x-10 gap-y-4 rounded-3xl bg-white px-5 py-5 lg:px-7"
+          className="flex flex-wrap items-center gap-x-10 gap-y-4 rounded-3xl vidrio px-5 py-5 lg:px-7"
           style={{ "--orden": Math.min(i, 8) } as React.CSSProperties}
         >
           <div className="min-w-0 flex-[1_1_260px]">
@@ -97,7 +97,7 @@ export function TablaTraslados({ traslados, ahora }: { traslados: Traslado[]; ah
     <>
       <table className="hidden w-full text-sm md:table">
         <thead>
-          <tr className="border-b border-zinc-100 text-left text-xs text-zinc-500">
+          <tr className="border-b border-zinc-900/10 text-left text-xs text-zinc-500">
             <th className="py-3 pr-4 font-medium">Fecha</th>
             <th className="py-3 pr-4 font-medium">Equipo</th>
             <th className="py-3 pr-4 font-medium">SKU</th>
@@ -107,7 +107,7 @@ export function TablaTraslados({ traslados, ahora }: { traslados: Traslado[]; ah
         </thead>
         <tbody>
           {traslados.map((t) => (
-            <tr key={t.id} className="border-b border-zinc-100 align-top last:border-0">
+            <tr key={t.id} className="border-b border-zinc-900/10 align-top last:border-0">
               <td className="py-3.5 pr-4 whitespace-nowrap text-zinc-600">{formatearCuando(t.fecha, ahora)}</td>
               <td className="py-3.5 pr-4">
                 <p className="font-medium">{titulo(t)}</p>
@@ -125,7 +125,7 @@ export function TablaTraslados({ traslados, ahora }: { traslados: Traslado[]; ah
         </tbody>
       </table>
 
-      <ul className="divide-y divide-zinc-100 md:hidden">
+      <ul className="divide-y divide-zinc-900/10 md:hidden">
         {traslados.map((t) => (
           <li key={t.id} className="py-3 first:pt-0 last:pb-0">
             <div className="flex items-baseline justify-between gap-3">

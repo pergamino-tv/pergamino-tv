@@ -210,7 +210,7 @@ export function FichaMantenimiento({
 /** Historial de mantenimiento de un móvil (ya ordenado). */
 export function ListaHistorial({ idMovil, registros: historial, editable }: { idMovil: string; registros: Mantenimiento[]; editable: boolean }) {
   return (
-    <ul className="divide-y divide-zinc-100">
+    <ul className="divide-y divide-zinc-900/10">
       {historial.map((r) => {
         const Icono = r.tipo === "service" ? Gauge : r.tipo === "neumaticos" ? CircleDot : Wrench;
         return (

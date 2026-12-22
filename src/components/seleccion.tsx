@@ -10,7 +10,7 @@ export function Casilla({ marcada, alCambiar, etiqueta }: { marcada: boolean; al
       <input type="checkbox" checked={marcada} onChange={(e) => alCambiar(e.target.checked)} className="peer sr-only" aria-label={etiqueta} />
       <span
         className={`grid size-6 place-items-center rounded-lg ring-1 transition peer-focus-visible:ring-2 peer-focus-visible:ring-zinc-900 ${
-          marcada ? "bg-marca-600 text-white ring-marca-600" : "bg-white/60 text-transparent ring-zinc-300 hover:ring-zinc-400"
+          marcada ? "bg-marca-600 text-white ring-marca-600" : "cristal text-transparent ring-zinc-300 hover:ring-zinc-400"
         }`}
         aria-hidden
       >

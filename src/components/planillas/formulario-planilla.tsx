@@ -76,7 +76,7 @@ const bloqueVacio = (): BloqueForm => ({
 
 const miles = (n: number) => n.toLocaleString("es-AR");
 /** El estilo de campo sin color de fondo ni borde (cada campo pone el suyo según su estado). */
-const BASE_CAMPO = claseCampo.replace("bg-white", "").replace("ring-1 ring-zinc-200", "");
+const BASE_CAMPO = claseCampo.replace("cristal", "").replace("ring-1 ring-zinc-300", "");
 
 /** Formulario a partir de lo que leyó la IA. Devuelve también los campos dudosos. */
 export function formDesdeLectura(
@@ -333,7 +333,7 @@ export function FormularioPlanilla({
       ? "bg-marca-50/40 ring-2 ring-marca-500"
       : amarillo
         ? "bg-amber-50 ring-2 ring-amber-400"
-        : "bg-white ring-1 ring-zinc-200";
+        : "cristal ring-1 ring-zinc-200";
     return `${BASE_CAMPO} ${estado} ${extra}`;
   }
 
@@ -377,7 +377,7 @@ export function FormularioPlanilla({
           </p>
         )}
         {!aviso && lectura && (
-          <p className="flex gap-2 rounded-2xl bg-white px-4 py-3 text-sm text-zinc-600">
+          <p className="flex gap-2 rounded-2xl cristal px-4 py-3 text-sm text-zinc-600">
             <Sparkles className="mt-0.5 size-4 shrink-0 text-marca-600" aria-hidden />
             <span>
               La IA completó los datos. Comparalos con la foto
@@ -632,7 +632,7 @@ export function FormularioPlanilla({
         )}
 
         {hayDuplicado && (
-          <label className="flex cursor-pointer gap-3 rounded-2xl bg-white px-4 py-3 text-sm ring-1 ring-amber-300">
+          <label className="flex cursor-pointer gap-3 rounded-2xl cristal px-4 py-3 text-sm ring-1 ring-amber-300">
             <input type="checkbox" checked={confirmaDuplicado} onChange={(e) => setConfirmaDuplicado(e.target.checked)} className="mt-0.5 size-4 accent-vino" />
             <span>
               <b>Ya hay una planilla de este móvil para este día.</b> Es otra planilla distinta: guardarla igual.
@@ -663,7 +663,7 @@ export function FormularioPlanilla({
           </p>
         )}
 
-        <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 flex gap-2.5 rounded-2xl bg-zinc-100/80 py-2 backdrop-blur md:bottom-4">
+        <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-10 flex gap-2.5 rounded-2xl bg-zinc-100/80 py-2 backdrop-blur md:bottom-4">
           {alDescartar && (
             <button type="button" onClick={alDescartar} className={clasesBoton("blanco")} disabled={pendiente}>
               Descartar

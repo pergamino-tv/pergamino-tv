@@ -147,7 +147,7 @@ export default async function Panel() {
         {flota.length === 0 ? (
           <Vacio>Todavía no hay móviles cargados.</Vacio>
         ) : (
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:gap-4 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-5 md:grid-cols-3 lg:gap-x-5 lg:gap-y-7 xl:grid-cols-4">
             {flota.map((u) => (
               <TarjetaUbicacion key={u.id} u={u} ahora={momento} alerta={alertaPorMovil.get(u.id)} km={kmPorMovil.get(u.id)} modelo={modelos.get(u.id)} />
             ))}

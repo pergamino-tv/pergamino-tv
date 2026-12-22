@@ -34,7 +34,7 @@ export function ListaMultas({ multas, hoy }: { multas: Multa[]; hoy: string }) {
           const movil = m.ubicacion?.codigo ?? m.dominio ?? "Sin móvil";
           const chapa = m.ubicacion?.patente ?? null;
           return (
-            <li key={m.id} className={`flex items-center rounded-3xl bg-white pl-1 lg:pl-2 ${sel.esta(m.id) ? "ring-2 ring-vino ring-inset" : ""}`}>
+            <li key={m.id} className={`flex items-center rounded-3xl vidrio pl-1 lg:pl-2 ${sel.esta(m.id) ? "ring-2 ring-vino ring-inset" : ""}`}>
               <Casilla marcada={sel.esta(m.id)} alCambiar={(v) => sel.cambiar(m.id, v)} etiqueta={`Elegir la multa de ${movil} del ${formatearFechaSola(m.fecha)}`} />
               <Link href={`/multas/${m.id}`} className="flex min-w-0 flex-1 flex-wrap items-center gap-x-5 gap-y-2 py-4 pr-4 pl-1 lg:pr-6 lg:pl-2">
                 <span className="w-20 shrink-0">

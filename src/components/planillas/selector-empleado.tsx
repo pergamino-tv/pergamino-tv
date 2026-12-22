@@ -228,7 +228,7 @@ export function SelectorEmpleado({
   }
 
   return (
-    <div ref={raiz} className="rounded-2xl bg-white ring-2 ring-vino">
+    <div ref={raiz} className="rounded-2xl cristal ring-2 ring-vino">
       <div className="flex items-center gap-2 px-4">
         <Search className="size-4 shrink-0 text-zinc-400" aria-hidden />
         <input
@@ -254,9 +254,9 @@ export function SelectorEmpleado({
         </button>
       </div>
       {escrito?.trim() && (
-        <p className="border-t border-zinc-100 px-4 py-2 text-xs text-zinc-500">En la planilla: «{escrito.trim()}»</p>
+        <p className="border-t border-zinc-900/10 px-4 py-2 text-xs text-zinc-500">En la planilla: «{escrito.trim()}»</p>
       )}
-      <ul id={lista} role="listbox" className="max-h-72 overflow-y-auto border-t border-zinc-100 py-1">
+      <ul id={lista} role="listbox" className="max-h-72 overflow-y-auto border-t border-zinc-900/10 py-1">
         {opciones.map((o, i) => {
           const marcada = i === activa;
           const base = `flex cursor-pointer items-center gap-2 px-4 py-2.5 text-[15px] ${marcada ? "bg-zinc-100" : ""}`;

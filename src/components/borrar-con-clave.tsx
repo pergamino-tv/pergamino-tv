@@ -140,7 +140,7 @@ export function BarraBorrar({
   const nombre = n === 1 ? singular : plural;
   return (
     <>
-      <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 mt-3 flex items-center gap-2 rounded-2xl bg-vino py-2 pr-2 pl-5 text-white shadow-xl md:bottom-4">
+      <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 mt-3 flex items-center gap-2 rounded-2xl bg-vino py-2 pr-2 pl-5 text-white shadow-xl md:bottom-4">
         {n > 0 ? (
           <>
             <p className="min-w-0 flex-1 truncate text-sm font-semibold">

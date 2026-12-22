@@ -133,7 +133,7 @@ export function TablaMoviles({ filas, conImporte, pesos }: { filas: FilaMovil[];
           {conImporte && <th className="hidden py-2 text-right font-semibold sm:table-cell">Importe</th>}
         </tr>
       </thead>
-      <tbody className="divide-y divide-zinc-100">
+      <tbody className="divide-y divide-zinc-900/10">
         {filas.map((f) => {
           const cubiertos = Math.max(0, f.km - f.exceso);
           return (

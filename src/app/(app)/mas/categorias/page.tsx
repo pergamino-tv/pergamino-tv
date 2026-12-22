@@ -25,7 +25,7 @@ export default async function PaginaCategorias() {
       </Tarjeta>
 
       <Tarjeta className="mt-4 px-4 py-2 lg:px-6">
-        <ul className="divide-y divide-zinc-100">
+        <ul className="divide-y divide-zinc-900/10">
           {categorias.map((c) => (
             <FilaCategoria key={c.prefijo} {...c} />
           ))}

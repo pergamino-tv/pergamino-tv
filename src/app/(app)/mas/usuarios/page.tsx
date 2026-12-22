@@ -17,7 +17,7 @@ export default async function PaginaUsuarios() {
       <Encabezado titulo="Usuarios" subtitulo={`${perfiles.length} en total`} volver={{ href: "/mas", texto: "Ajustes" }} />
       <div className="max-w-2xl space-y-6">
         <Tarjeta className="px-5">
-        <ul className="divide-y divide-zinc-100">
+        <ul className="divide-y divide-zinc-900/10">
           {perfiles.map((u) => (
             <li key={u.id}>
               <details className="group py-4">

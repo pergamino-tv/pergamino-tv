@@ -90,7 +90,7 @@ export default async function PaginaPlanillas({ searchParams }: PageProps<"/plan
         <FaltaTabla que="las planillas" archivo="supabase/migrations/20261215110000_planillas.sql" />
       ) : (
         <>
-          <div className="mb-4 inline-flex rounded-2xl bg-white p-1 ring-1 ring-zinc-200">
+          <div className="mb-4 inline-flex rounded-2xl cristal p-1 ring-1 ring-zinc-200">
             {[
               { texto: "Lista", activa: !calendario, href: consulta({ desde: "", hasta: "" }).replace(/\?$/, "") },
               { texto: "Calendario", activa: calendario, href: consulta({ vista: "calendario", mes, desde: "", hasta: "" }) },

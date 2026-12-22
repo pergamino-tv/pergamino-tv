@@ -108,7 +108,7 @@ export default async function PaginaReportes({ searchParams }: PageProps<"/repor
                 href={conPeriodo(p.valor)}
                 aria-current={c.periodo === p.valor ? "page" : undefined}
                 className={`shrink-0 rounded-2xl px-4 py-3 text-[15px] leading-5 font-semibold transition-colors ${
-                  c.periodo === p.valor ? "bg-vino text-white" : "bg-white text-zinc-900 hover:bg-zinc-50"
+                  c.periodo === p.valor ? "bg-vino text-white" : "cristal text-zinc-900 hover:bg-zinc-50"
                 }`}
               >
                 {p.nombre}
@@ -143,7 +143,7 @@ export default async function PaginaReportes({ searchParams }: PageProps<"/repor
           </div>
 
           {r.planillas === 0 ? (
-            <div className="rounded-3xl bg-white px-6 py-10 text-center">
+            <div className="rounded-3xl vidrio px-6 py-10 text-center">
               <p className="text-sm text-zinc-500">No hay planillas en este período{filtros ? " con estos filtros" : ""}.</p>
               <div className="mt-4 inline-flex">
                 <EnlaceBoton href="/planillas/nueva" variante="blanco" icono={Camera}>
@@ -185,7 +185,7 @@ export default async function PaginaReportes({ searchParams }: PageProps<"/repor
                         <th className="py-1.5 text-right font-semibold">Excedidos</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-zinc-100 tabular-nums">
+                    <tbody className="divide-y divide-zinc-900/10 tabular-nums">
                       {r.porDia.map((d) => (
                         <tr key={d.fecha}>
                           <td className="py-1.5">{fechaConDia(d.fecha)}</td>
@@ -204,7 +204,7 @@ export default async function PaginaReportes({ searchParams }: PageProps<"/repor
                   <TituloSeccion titulo="Por móvil" ayuda={movil ? undefined : "De más a menos km"} />
                   <TablaMoviles filas={r.porMovil} conImporte={conImporte} pesos={formatearPesos} />
                 </Tarjeta>
-                <section className="rounded-3xl bg-arena p-4 lg:p-6">
+                <section className="rounded-3xl vidrio vidrio-champan p-4 lg:p-6">
                   <ResumenIA key={consulta} consulta={consulta} />
                 </section>
               </div>
@@ -244,7 +244,7 @@ export default async function PaginaReportes({ searchParams }: PageProps<"/repor
                 <Tarjeta className="px-4 py-1 lg:px-6 lg:py-3">
                   <ListaViajes viajes={r.viajes.slice(0, VIAJES_EN_PANTALLA)} />
                   {r.viajes.length > VIAJES_EN_PANTALLA && (
-                    <p className="border-t border-zinc-100 py-3 text-sm text-zinc-500">
+                    <p className="border-t border-zinc-900/10 py-3 text-sm text-zinc-500">
                       Se muestran los primeros {VIAJES_EN_PANTALLA}.{" "}
                       <a href={exportar("xlsx")} download className="font-semibold text-marca-600 underline underline-offset-4">
                         Bajá el Excel
@@ -264,7 +264,7 @@ export default async function PaginaReportes({ searchParams }: PageProps<"/repor
 
 function ListaSimple({ filas }: { filas: [string, React.ReactNode, string][] }) {
   return (
-    <ul className="divide-y divide-zinc-100">
+    <ul className="divide-y divide-zinc-900/10">
       {filas.map(([nombre, medio, fin]) => (
         <li key={nombre} className="flex items-baseline gap-3 py-2.5 text-sm">
           <span className="min-w-0 flex-1 truncate font-semibold">{nombre}</span>
@@ -278,7 +278,7 @@ function ListaSimple({ filas }: { filas: [string, React.ReactNode, string][] }) 
 
 function ListaViajes({ viajes }: { viajes: ReturnType<typeof armarReporte>["viajes"] }) {
   return (
-    <ul className="divide-y divide-zinc-100">
+    <ul className="divide-y divide-zinc-900/10">
       {viajes.map((v, i) => (
         <li key={`${v.planilla_id}-${v.tipo}-${i}`}>
           <Link href={`/planillas/${v.planilla_id}`} className="flex items-center gap-3 py-3">

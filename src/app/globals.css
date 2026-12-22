@@ -31,8 +31,8 @@
   --color-zinc-100: #ebe6e2;
   --color-zinc-200: #ddd6d0;
   --color-zinc-300: #b8aca7;
-  --color-zinc-400: #776a69;
-  --color-zinc-500: #665a5a;
+  --color-zinc-400: #6b5e5e;
+  --color-zinc-500: #594d4e;
   --color-zinc-600: #574b4c;
   --color-zinc-700: #45393b;
   --color-zinc-800: #2d2022;
@@ -58,11 +58,10 @@
   --color-sky-50: #eef0f1;
   --color-sky-800: #3e4f5c;
 
-  /* Esquinas: rectas, con la de abajo a la derecha redondeada. */
-  --radius-lg: 3px 3px 9px 3px;
-  --radius-xl: 4px 4px 12px 4px;
-  --radius-2xl: 4px 4px 16px 4px;
-  --radius-3xl: 6px 6px 28px 6px;
+  --radius-lg: 9px;
+  --radius-xl: 12px;
+  --radius-2xl: 15px;
+  --radius-3xl: 24px;
 
   --font-weight-bold: 650;
   --font-weight-extrabold: 650;
@@ -125,4 +124,85 @@ textarea {
 }
 .pt-safe {
   padding-top: env(safe-area-inset-top);
+}
+
+/* ---------- Vidrio ----------
+ * El vidrio va en ::before, sin crear un contexto nuevo en la tarjeta: si no,
+ * los calendarios, listas y visores que se abren adentro quedarían atrapados.
+ */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .22 0 0 0 0 .2 0 0 0 .11 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23g)'/%3E%3C/svg%3E"),
+    radial-gradient(min(52rem, 88vw) 38rem at 100% 0%, rgb(190 74 66 / 0.3), transparent 68%),
+    radial-gradient(min(46rem, 80vw) 40rem at -8% 58%, rgb(201 160 128 / 0.4), transparent 70%),
+    radial-gradient(min(44rem, 90vw) 30rem at 88% 106%, rgb(120 32 44 / 0.26), transparent 70%),
+    linear-gradient(#e6e3df, #dedad6);
+}
+@layer components {
+  .vidrio,
+  .vidrio-vino {
+    --alfa: 0.62;
+    --tinte: 255 253 251;
+    position: relative;
+  }
+  .vidrio::before,
+  .vidrio-vino::before,
+  .vidrio-directo {
+    background: linear-gradient(155deg, rgb(var(--tinte) / calc(var(--alfa) + 0.2)), rgb(var(--tinte) / calc(var(--alfa) - 0.12)) 55%, rgb(var(--tinte) / var(--alfa)));
+    -webkit-backdrop-filter: blur(20px) saturate(1.35);
+    backdrop-filter: blur(20px) saturate(1.35);
+    box-shadow:
+      inset 0 1.5px 0 rgb(255 255 255 / 0.95),
+      inset 1px 0 0 rgb(255 255 255 / 0.6),
+      inset 0 -1.5px 1px rgb(71 13 23 / 0.16),
+      0 1px 2px rgb(31 8 12 / 0.1),
+      0 22px 44px -26px rgb(31 8 12 / 0.4);
+  }
+  .vidrio::before,
+  .vidrio-vino::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  .vidrio-directo { --alfa: 0.56; --tinte: 255 253 251; }
+  .vidrio-champan { --tinte: 232 217 200; }
+  .vidrio-denso { --alfa: 0.72; }
+  .vidrio-vino::before {
+    background:
+      radial-gradient(60% 90% at 88% 0%, rgb(226 92 82 / 0.5), transparent 70%),
+      linear-gradient(150deg, rgb(104 26 38 / 0.95), rgb(52 9 17 / 0.94) 60%, rgb(74 14 25 / 0.92));
+    box-shadow:
+      inset 0 1.5px 0 rgb(255 255 255 / 0.38),
+      inset 1px 0 0 rgb(255 255 255 / 0.14),
+      inset 0 -2px 2px rgb(0 0 0 / 0.35),
+      0 30px 56px -28px rgb(71 13 23 / 0.75);
+  }
+}
+/* Campos, filtros y botones claros: translúcidos, con el brillo arriba. */
+@utility cristal {
+  background-image: linear-gradient(rgb(255 255 255 / 0.88), rgb(255 255 255 / 0.5));
+}
+/* Botones de color: vidrio lleno, con reflejo y borde de luz. */
+@utility brillo {
+  background-image: radial-gradient(120% 70% at 50% 0%, rgb(255 255 255 / 0.32), transparent 75%), linear-gradient(transparent 60%, rgb(255 255 255 / 0.1));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.5),
+    inset 0 -1px 0 rgb(0 0 0 / 0.25),
+    0 10px 20px -12px rgb(71 13 23 / 0.8);
+}
+@layer utilities {
+  .bg-vino:not(.barra, .brillo) {
+    background-image: linear-gradient(rgb(255 255 255 / 0.2), rgb(255 255 255 / 0) 55%);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .vidrio, .vidrio-directo { --alfa: 0.98; }
 }

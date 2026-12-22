@@ -8,7 +8,7 @@ import { CampoFecha } from "@/components/campo-fecha";
 type Valores = { ubicacion: string; equipo: string; desde: string; hasta: string };
 
 const claseControl =
-  "h-11 min-w-0 rounded-2xl bg-white px-4 text-[15px] ring-1 ring-zinc-200 outline-none focus:ring-2 focus:ring-vino";
+  "h-11 min-w-0 rounded-2xl cristal px-4 text-[15px] ring-1 ring-zinc-200 outline-none focus:ring-2 focus:ring-vino";
 
 /** Filtros del historial de traslados: cambian la URL. */
 export function FiltrosTraslados({ valores, ubicaciones }: { valores: Valores; ubicaciones: { id: string; codigo: string }[] }) {

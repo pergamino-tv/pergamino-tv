@@ -89,7 +89,7 @@ export default async function PaginaServices() {
           <Vacio>Todavía no hay móviles cargados.</Vacio>
         ) : (
           <Tarjeta className="px-4 lg:px-6">
-            <ul className="divide-y divide-zinc-100">
+            <ul className="divide-y divide-zinc-900/10">
               {proximos.map(({ v, km, servicio, ultimo }) => {
                 const estado = ESTADO[servicio.nivel ?? "nada"];
                 const cargado = servicio.proximoKm != null || servicio.proximaFecha != null;
@@ -124,7 +124,7 @@ export default async function PaginaServices() {
         <section className="mt-8">
           <TituloSeccion titulo={`Pendientes (${pendientes.length})`} ayuda="Reparaciones y cubiertas por hacer" />
           <Tarjeta className="px-4 lg:px-6">
-            <ul className="divide-y divide-zinc-100">
+            <ul className="divide-y divide-zinc-900/10">
               {pendientes.map((r) => (
                 <li key={r.id} className="flex items-start gap-3 py-3 text-sm">
                   <Wrench className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden />
@@ -151,7 +151,7 @@ export default async function PaginaServices() {
         <TituloSeccion titulo="Historial por móvil" />
         <nav aria-label="Ir a un móvil" className="mb-4 flex flex-wrap gap-2">
           {moviles.map(({ v }) => (
-            <a key={v.id} href={`#movil-${v.id}`} className="rounded-2xl bg-white/70 px-3.5 py-1.5 text-sm font-semibold ring-1 ring-zinc-200 hover:ring-zinc-400">
+            <a key={v.id} href={`#movil-${v.id}`} className="rounded-2xl cristal px-3.5 py-1.5 text-sm font-semibold ring-1 ring-zinc-200 hover:ring-zinc-400">
               {v.codigo}
             </a>
           ))}

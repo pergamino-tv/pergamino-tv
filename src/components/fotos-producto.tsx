@@ -359,8 +359,8 @@ function BotonFoto({
         activo
           ? "bg-vino text-white ring-vino"
           : peligro
-            ? "bg-white text-marca-600 ring-zinc-200 hover:bg-marca-50"
-            : "bg-white text-zinc-700 ring-zinc-200 hover:bg-zinc-50"
+            ? "cristal text-marca-600 ring-zinc-200 hover:bg-marca-50"
+            : "cristal text-zinc-700 ring-zinc-200 hover:bg-zinc-50"
       }`}
     >
       {icono}

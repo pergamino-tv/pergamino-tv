@@ -185,7 +185,7 @@ export function CampoFecha({
                 ),
               )}
           </div>
-          <div className="mt-3 flex items-center justify-between border-t border-zinc-100 pt-3">
+          <div className="mt-3 flex items-center justify-between border-t border-zinc-900/10 pt-3">
             {hoy && enRango(hoy) ? (
               <button type="button" onClick={() => elegir(hoy)} className="rounded-2xl px-3 py-2 text-sm font-semibold text-marca-600 hover:bg-marca-50">
                 Hoy

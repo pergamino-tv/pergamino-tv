@@ -15,7 +15,7 @@ export default function PaginaIngreso() {
           </h1>
           <p className="mt-4 text-sm text-zinc-500">Inventario y planillas de los móviles</p>
         </div>
-        <div className="rounded-3xl bg-white p-6">
+        <div className="rounded-3xl vidrio p-6">
           <Suspense>
             <FormularioIngreso />
           </Suspense>

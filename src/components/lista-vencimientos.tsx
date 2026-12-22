@@ -22,7 +22,7 @@ const TONO = {
 
 export function ListaVencimientos({ items }: { items: Vencimiento[] }) {
   return (
-    <ul className="divide-y divide-zinc-100">
+    <ul className="divide-y divide-zinc-900/10">
       {items.map((v) => {
         const Icono = ICONO[v.tipo];
         return (

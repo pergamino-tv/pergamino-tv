@@ -67,7 +67,7 @@ export function FormularioMantenimiento({
               return (
                 <label
                   key={t}
-                  className="flex cursor-pointer items-start gap-3 rounded-2xl bg-white/60 p-3 ring-1 ring-zinc-200 transition has-checked:bg-vino has-checked:text-white has-checked:ring-vino has-focus-visible:ring-2"
+                  className="flex cursor-pointer items-start gap-3 rounded-2xl cristal p-3 ring-1 ring-zinc-200 transition has-checked:bg-vino has-checked:text-white has-checked:ring-vino has-focus-visible:ring-2"
                 >
                   <input type="radio" name="tipo" value={t} checked={tipo === t} onChange={() => setTipo(t)} className="sr-only" />
                   <Icono className="mt-0.5 size-5 shrink-0" aria-hidden />

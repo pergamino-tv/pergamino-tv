@@ -14,8 +14,8 @@ export function EsqueletoLista({ filas = 8 }: { filas?: number }) {
   return (
     <div aria-busy="true" aria-label="Cargando">
       <EsqueletoEncabezado />
-      <div className="rounded-3xl bg-white p-4 lg:p-6">
-        <ul className="divide-y divide-zinc-100">
+      <div className="rounded-3xl vidrio p-4 lg:p-6">
+        <ul className="divide-y divide-zinc-900/10">
           {Array.from({ length: filas }, (_, i) => (
             <li key={i} className="flex items-center gap-3 py-3">
               <div className="size-10 animate-pulse rounded-xl bg-zinc-100" />
@@ -35,15 +35,15 @@ export function EsqueletoTarjetas() {
   return (
     <div aria-busy="true" aria-label="Cargando">
       <EsqueletoEncabezado />
-      <div className="grid grid-cols-2 gap-0.5 overflow-hidden rounded-3xl lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 overflow-hidden rounded-3xl lg:grid-cols-4">
         {Array.from({ length: 4 }, (_, i) => (
-          <div key={i} className="h-24 animate-pulse bg-white lg:h-28" />
+          <div key={i} className="h-24 animate-pulse cristal lg:h-28" />
         ))}
       </div>
       <div className={`mt-8 mb-3 h-6 w-24 ${gris}`} />
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:gap-4 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-x-3 gap-y-5 md:grid-cols-3 lg:gap-x-5 lg:gap-y-7 xl:grid-cols-4">
         {Array.from({ length: 10 }, (_, i) => (
-          <div key={i} className="h-52 animate-pulse rounded-3xl bg-white" />
+          <div key={i} className="h-52 animate-pulse rounded-3xl vidrio" />
         ))}
       </div>
     </div>
