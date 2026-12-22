@@ -365,7 +365,7 @@ export function FormularioPlanilla({
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-start lg:gap-6">
-      <div className="lg:sticky lg:top-6">
+      <div className="lg:sticky lg:top-24">
         <VisorFoto fotos={fotos} alEditar={alEditarFoto} />
       </div>
 
@@ -494,7 +494,7 @@ export function FormularioPlanilla({
                     onChange={(e) => cambiarBloque(tipo, "usado", e.target.checked)}
                     className="peer sr-only"
                   />
-                  <span className="relative h-6 w-11 rounded-full bg-zinc-300 transition peer-checked:bg-zinc-900 peer-focus-visible:ring-2 peer-focus-visible:ring-zinc-900 peer-focus-visible:ring-offset-2 after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5" />
+                  <span className="relative h-6 w-11 rounded-full bg-zinc-300 transition peer-checked:bg-vino peer-focus-visible:ring-2 peer-focus-visible:ring-zinc-900 peer-focus-visible:ring-offset-2 after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5" />
                 </span>
               </label>
 
@@ -633,7 +633,7 @@ export function FormularioPlanilla({
 
         {hayDuplicado && (
           <label className="flex cursor-pointer gap-3 rounded-2xl bg-white px-4 py-3 text-sm ring-1 ring-amber-300">
-            <input type="checkbox" checked={confirmaDuplicado} onChange={(e) => setConfirmaDuplicado(e.target.checked)} className="mt-0.5 size-4 accent-zinc-900" />
+            <input type="checkbox" checked={confirmaDuplicado} onChange={(e) => setConfirmaDuplicado(e.target.checked)} className="mt-0.5 size-4 accent-vino" />
             <span>
               <b>Ya hay una planilla de este móvil para este día.</b> Es otra planilla distinta: guardarla igual.
               {contexto.existente && contexto.existente !== "otra" && (
@@ -663,13 +663,13 @@ export function FormularioPlanilla({
           </p>
         )}
 
-        <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-10 flex gap-2.5 rounded-full bg-zinc-100/80 py-2 backdrop-blur md:bottom-4">
+        <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 flex gap-2.5 rounded-2xl bg-zinc-100/80 py-2 backdrop-blur md:bottom-4">
           {alDescartar && (
             <button type="button" onClick={alDescartar} className={clasesBoton("blanco")} disabled={pendiente}>
               Descartar
             </button>
           )}
-          <button type="button" onClick={guardar} className={`${clasesBoton("rojo")} flex-1`} disabled={pendiente || errores.length > 0}>
+          <button type="button" onClick={guardar} className={`${clasesBoton("negro")} flex-1`} disabled={pendiente || errores.length > 0}>
             {pendiente ? "Guardando…" : id ? "Guardar corrección" : "Confirmar y guardar"}
           </button>
         </div>

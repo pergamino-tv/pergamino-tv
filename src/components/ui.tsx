@@ -1,10 +1,11 @@
 /**
  * Piezas visuales compartidas (estilo del diseño de Pergamino TV):
- * fondo gris, tarjetas blancas muy redondeadas, botones tipo píldora y el
- * rojo de la marca para lo que hay que mirar primero.
+ * fondo piedra, tarjetas claras con una esquina redondeada, vino para lo
+ * principal y el rojo de la marca solo como acento. Los colores y las esquinas
+ * se definen en app/globals.css.
  */
 import Link from "next/link";
-import { ArrowUpRight, type LucideIcon } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 
 // ---------------------------------------------------------------------------
 // Botones
@@ -12,15 +13,15 @@ import { ArrowUpRight, type LucideIcon } from "lucide-react";
 
 type VarianteBoton = "negro" | "rojo" | "blanco";
 const VARIANTES: Record<VarianteBoton, string> = {
-  negro: "bg-zinc-900 text-white hover:bg-zinc-800",
+  negro: "bg-vino text-white hover:bg-vino-claro",
   rojo: "bg-marca-600 text-white hover:bg-marca-700",
-  blanco: "bg-white text-zinc-900 ring-1 ring-zinc-300 hover:bg-zinc-50",
+  blanco: "bg-transparent text-zinc-900 ring-1 ring-zinc-400 ring-inset hover:bg-white",
 };
 
 export function clasesBoton(variante: VarianteBoton = "negro", grande = false) {
   return [
-    "inline-flex items-center justify-center gap-2 rounded-full font-semibold whitespace-nowrap transition active:scale-[0.98] disabled:opacity-60 disabled:active:scale-100",
-    grande ? "h-14 w-full px-6 text-[17px]" : "h-11 px-5 text-[15px]",
+    "inline-flex items-center justify-center gap-2 rounded-2xl font-semibold whitespace-nowrap transition active:scale-[0.98] disabled:opacity-60 disabled:active:scale-100",
+    grande ? "h-14 w-full px-6 text-[17px]" : "h-11 px-3.5 text-sm sm:px-5 sm:text-[15px]",
     VARIANTES[variante],
   ].join(" ");
 }
@@ -44,27 +45,44 @@ export function EnlaceBoton({
   );
 }
 
+/** Opción de un filtro (un enlace), con cuántos hay. */
+export function FiltroEnlace({ href, activo, cantidad, children }: { href: string; activo: boolean; cantidad?: number; children: React.ReactNode }) {
+  return (
+    <Link
+      href={href}
+      scroll={false}
+      aria-current={activo ? "true" : undefined}
+      className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-2xl px-4 text-[15px] font-semibold transition-colors ${activo ? "bg-vino text-white" : "bg-white text-zinc-900 hover:bg-zinc-50"}`}
+    >
+      {children}
+      {cantidad != null && <span className="font-medium tabular-nums opacity-75">{cantidad}</span>}
+    </Link>
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Formularios
 // ---------------------------------------------------------------------------
 
 export const claseCampo =
-  "h-12 w-full rounded-2xl bg-white px-4 ring-1 ring-zinc-200 outline-none transition placeholder:text-zinc-400 focus:ring-2 focus:ring-zinc-900";
+  "h-12 w-full rounded-2xl bg-white px-4 ring-1 ring-zinc-300 outline-none transition placeholder:text-zinc-400 focus:ring-2 focus:ring-vino";
 export const claseEtiqueta = "mb-1.5 block text-sm font-semibold text-zinc-500";
 
 // ---------------------------------------------------------------------------
 // Insignias
 // ---------------------------------------------------------------------------
 
-type Tono = "rojo" | "gris" | "ambar" | "negro" | "contorno";
-const TONOS: Record<Tono, string> = {
-  rojo: "bg-marca-50 text-marca-700",
-  gris: "bg-zinc-100 text-zinc-700",
-  ambar: "bg-amber-100 text-amber-800",
-  negro: "bg-zinc-900 text-white",
-  contorno: "bg-white text-zinc-900 ring-1 ring-zinc-300",
+type Tono = "rojo" | "gris" | "ambar" | "verde" | "negro" | "contorno";
+const TONOS: Record<Tono, { texto: string; marca: string }> = {
+  rojo: { texto: "text-marca-700", marca: "bg-marca-600" },
+  gris: { texto: "text-zinc-500", marca: "bg-zinc-300" },
+  ambar: { texto: "text-amber-800", marca: "bg-amber-400" },
+  verde: { texto: "text-emerald-800", marca: "bg-emerald-600" },
+  negro: { texto: "text-zinc-900", marca: "bg-vino" },
+  contorno: { texto: "text-zinc-600", marca: "bg-zinc-400" },
 };
 
+/** Un estado: la marquita inclinada del logo y el texto, sin fondo. */
 export function Insignia({
   tono = "gris",
   grande = false,
@@ -77,13 +95,9 @@ export function Insignia({
   title?: string;
 }) {
   return (
-    <span
-      title={title}
-      className={`inline-flex shrink-0 items-center gap-1 rounded-full font-semibold whitespace-nowrap ${
-        grande ? "px-3 py-1 text-sm" : "px-2 py-0.5 text-[11px]"
-      } ${TONOS[tono]}`}
-    >
-      {children}
+    <span title={title} className={`inline-flex shrink-0 items-center gap-2 font-semibold whitespace-nowrap ${grande ? "text-[15px]" : "text-[13px]"} ${TONOS[tono].texto}`}>
+      <span className={`marquita ${TONOS[tono].marca}`} aria-hidden />
+      <span className="inline-flex items-center gap-1">{children}</span>
     </span>
   );
 }
@@ -121,68 +135,49 @@ export function IconoEnCaja({
   );
 }
 
-/** Tarjeta con un número grande. La destacada va en rojo. */
+/** Los números de una sección, uno al lado del otro en una sola franja. */
+export function FranjaDatos({ className = "", columnas = 4, children }: { className?: string; columnas?: 3 | 4; children: React.ReactNode }) {
+  return (
+    <div
+      className={`entra grid gap-0.5 overflow-hidden rounded-3xl ${columnas === 3 ? "grid-cols-3" : "grid-cols-2 lg:grid-cols-4"} ${className}`}
+      style={{ "--orden": 1 } as React.CSSProperties}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** Un número grande de la franja. El destacado va en vino. */
 export function TarjetaDato({
   valor,
   etiqueta,
-  icono,
   href,
   destacada = false,
   extra,
-  animacion,
 }: {
   valor: React.ReactNode;
   etiqueta: React.ReactNode;
-  icono?: LucideIcon;
   href?: string;
   destacada?: boolean;
   /** Pastillita al lado del número (ej. "+3"). */
   extra?: React.ReactNode;
-  /** Orden de entrada (1, 2, 3…) para la animación del panel. Ver vidrio.css. */
-  animacion?: number;
 }) {
-  const conCabecera = Boolean(icono || href);
   const contenido = (
     <>
-      {conCabecera && (
-        <div className="mb-5 flex items-start justify-between gap-2 lg:mb-7">
-          {icono ? <IconoEnCaja icono={icono} claro={destacada} /> : <span />}
-          {href && (
-            <span
-              className={`grid size-10 shrink-0 place-items-center rounded-full border transition ${
-                destacada
-                  ? "border-white/45 text-white group-hover:bg-white/10"
-                  : "border-zinc-200 text-zinc-800 group-hover:bg-zinc-50"
-              }`}
-              aria-hidden
-            >
-              <ArrowUpRight className="size-[18px]" />
-            </span>
-          )}
-        </div>
-      )}
-      <div className="mt-auto flex flex-wrap items-center gap-x-2.5 gap-y-1">
-        <span className="text-[30px] leading-none font-bold tracking-tight tabular-nums lg:text-[40px]">{valor}</span>
+      <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <span className="ancha text-[27px] leading-none font-semibold tabular-nums lg:text-[38px]">{valor}</span>
         {extra}
-      </div>
-      <p className={`mt-2 text-[13px] leading-snug lg:text-sm ${destacada ? "text-white/90" : "text-zinc-500"}`}>
-        {etiqueta}
-      </p>
+      </span>
+      <span className={`mt-2 block text-[13px] leading-snug lg:text-sm ${destacada ? "text-white/85" : "text-zinc-500"}`}>{etiqueta}</span>
     </>
   );
-  const clases = `group flex h-full flex-col rounded-3xl p-4 lg:p-6 ${
-    destacada
-      ? "bg-linear-to-br from-marca-500 to-marca-700 text-white shadow-[0_14px_30px_-16px_rgba(212,18,27,0.75)]"
-      : "bg-white"
-  }`;
+  const clases = `block h-full px-4 py-4 lg:px-6 lg:py-5 ${destacada ? "bg-vino text-white" : "bg-white"}`;
   return href ? (
-    <Link href={href} className={clases} data-dato={animacion}>
+    <Link href={href} className={`${clases} transition-colors ${destacada ? "hover:bg-vino-claro" : "hover:bg-zinc-50"}`}>
       {contenido}
     </Link>
   ) : (
-    <div className={clases} data-dato={animacion}>
-      {contenido}
-    </div>
+    <div className={clases}>{contenido}</div>
   );
 }
 
@@ -198,7 +193,7 @@ export function TituloSeccion({
 }) {
   return (
     <div className="mb-3 flex items-baseline justify-between gap-3">
-      <h2 className="text-lg font-bold tracking-tight lg:text-xl">{titulo}</h2>
+      <h2 className="text-lg font-semibold lg:text-[21px]">{titulo}</h2>
       {enlace && <EnlaceRojo href={enlace.href}>{enlace.texto}</EnlaceRojo>}
       {!enlace && ayuda && <p className="hidden text-sm text-zinc-500 sm:block">{ayuda}</p>}
     </div>
@@ -209,7 +204,7 @@ export function EnlaceRojo({ href, children }: { href: string; children: React.R
   return (
     <Link
       href={href}
-      className="shrink-0 text-sm font-semibold text-marca-600 underline decoration-2 underline-offset-4 hover:text-marca-700"
+      className="shrink-0 text-sm font-semibold text-marca-600 underline decoration-1 underline-offset-4 hover:text-marca-700"
     >
       {children}
     </Link>

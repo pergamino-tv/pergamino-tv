@@ -16,7 +16,7 @@ export type ValoresFiltroPlanillas = {
 };
 
 const claseControl =
-  "h-11 min-w-0 rounded-full bg-white px-4 text-[15px] ring-1 ring-zinc-200 outline-none focus:ring-2 focus:ring-zinc-900";
+  "h-11 min-w-0 rounded-2xl bg-white px-4 text-[15px] ring-1 ring-zinc-200 outline-none focus:ring-2 focus:ring-vino";
 
 /**
  * Filtros de planillas (historial y reportes): cambian la URL. `fijos` son
@@ -147,7 +147,7 @@ export function FiltrosPlanillas({
         <button
           type="button"
           onClick={() => ir({ ubicacion: "", patente: "", camarografo: "", cliente: "", mochila: "", desde: "", hasta: "" })}
-          className="inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-marca-600 hover:bg-marca-50"
+          className="inline-flex h-11 items-center gap-1.5 rounded-2xl px-4 text-sm font-semibold text-marca-600 hover:bg-marca-50"
         >
           <X className="size-4" aria-hidden />
           Limpiar

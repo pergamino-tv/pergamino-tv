@@ -8,7 +8,7 @@ import { CampoFecha } from "@/components/campo-fecha";
 type Valores = { ubicacion: string; equipo: string; desde: string; hasta: string };
 
 const claseControl =
-  "h-11 min-w-0 rounded-full bg-white px-4 text-[15px] ring-1 ring-zinc-200 outline-none focus:ring-2 focus:ring-zinc-900";
+  "h-11 min-w-0 rounded-2xl bg-white px-4 text-[15px] ring-1 ring-zinc-200 outline-none focus:ring-2 focus:ring-vino";
 
 /** Filtros del historial de traslados: cambian la URL. */
 export function FiltrosTraslados({ valores, ubicaciones }: { valores: Valores; ubicaciones: { id: string; codigo: string }[] }) {
@@ -76,7 +76,7 @@ export function FiltrosTraslados({ valores, ubicaciones }: { valores: Valores; u
         <button
           type="button"
           onClick={() => iniciar(() => router.push("/traslados"))}
-          className="inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-marca-600 hover:bg-marca-50"
+          className="inline-flex h-11 items-center gap-1.5 rounded-2xl px-4 text-sm font-semibold text-marca-600 hover:bg-marca-50"
         >
           <X className="size-4" aria-hidden />
           Limpiar

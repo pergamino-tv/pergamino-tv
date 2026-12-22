@@ -207,7 +207,7 @@ export function FormularioEmpleado({ empleado, enlaces }: { empleado?: Empleado;
       </Tarjeta>
 
       <Mensaje estado={estado} />
-      <button type="submit" disabled={pendiente} className={clasesBoton("rojo", true)}>
+      <button type="submit" disabled={pendiente} className={clasesBoton("negro", true)}>
         {pendiente ? "Guardando…" : e ? "Guardar cambios" : "Crear empleado"}
       </button>
     </form>

@@ -95,7 +95,7 @@ export function ResumenIA({ consulta }: { consulta: string }) {
               type="button"
               onClick={generar}
               disabled={cargando}
-              className="inline-flex h-10 items-center gap-2 rounded-full bg-zinc-900 px-4 text-sm font-semibold text-white transition hover:bg-zinc-700 disabled:opacity-60"
+              className="inline-flex h-10 items-center gap-2 rounded-2xl bg-vino px-4 text-sm font-semibold text-white transition hover:bg-vino-claro disabled:opacity-60"
             >
               {cargando ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : <Sparkles className="size-4" aria-hidden />}
               {cargando ? "Leyendo las planillas…" : resumen ? "Probar de nuevo" : "Generar resumen"}
@@ -110,7 +110,7 @@ export function ResumenIA({ consulta }: { consulta: string }) {
               <input type="hidden" name="resumen" value={resumen.texto} />
               <button
                 type="submit"
-                className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-4 text-sm font-semibold text-zinc-800 ring-1 ring-zinc-200 transition hover:bg-zinc-50"
+                className="inline-flex h-10 items-center gap-2 rounded-2xl bg-white px-4 text-sm font-semibold text-zinc-800 ring-1 ring-zinc-200 transition hover:bg-zinc-50"
               >
                 <FileDown className="size-4" aria-hidden />
                 PDF con este resumen
@@ -120,12 +120,12 @@ export function ResumenIA({ consulta }: { consulta: string }) {
         </div>
       </div>
 
-      <div className="mt-5 border-t border-zinc-100 pt-4">
+      <div className="mt-5 border-t border-champan pt-4">
         {charla.length > 0 && (
           <ul className="mb-3 space-y-3">
             {charla.map((c, i) => (
               <li key={i}>
-                <p className="ml-auto w-fit max-w-[90%] rounded-2xl rounded-br-md bg-zinc-900 px-3.5 py-2 text-sm text-white">{c.pregunta}</p>
+                <p className="ml-auto w-fit max-w-[90%] rounded-2xl rounded-br-md bg-vino px-3.5 py-2 text-sm text-white">{c.pregunta}</p>
                 <div className="mt-1.5 max-w-[95%]">
                   {c.respuesta === null ? (
                     <p className="inline-flex items-center gap-2 text-sm text-zinc-500">
@@ -150,13 +150,13 @@ export function ResumenIA({ consulta }: { consulta: string }) {
             placeholder="Preguntá algo: ¿qué móvil fue más veces a Rosario?"
             aria-label="Pregunta para la IA sobre este período"
             enterKeyHint="send"
-            className="h-11 min-w-0 flex-1 rounded-full bg-zinc-50 px-4 text-[15px] ring-1 ring-zinc-200 outline-none focus:bg-white focus:ring-2 focus:ring-zinc-900"
+            className="h-11 min-w-0 flex-1 rounded-2xl bg-zinc-50 px-4 text-[15px] ring-1 ring-zinc-200 outline-none focus:bg-white focus:ring-2 focus:ring-vino"
           />
           <button
             type="submit"
             disabled={!pregunta.trim() || esperando}
             aria-label="Preguntar"
-            className="grid size-11 shrink-0 place-items-center rounded-full bg-marca-600 text-white transition hover:bg-marca-700 disabled:opacity-40"
+            className="grid size-11 shrink-0 place-items-center rounded-xl bg-marca-600 text-white transition hover:bg-marca-700 disabled:opacity-40"
           >
             <SendHorizontal className="size-[18px]" aria-hidden />
           </button>

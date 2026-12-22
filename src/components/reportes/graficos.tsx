@@ -5,19 +5,19 @@
  */
 import { miles, techoEje, type FilaMovil, type PuntoGrafico } from "@/lib/reportes";
 
-/** Paleta validada (azul y naranja): se distinguen también con daltonismo. */
-const CUBIERTOS = "bg-[#257de0]";
-const EXCESO = "bg-[#f47230]";
+/** Vino y rojo de la marca: se distinguen por lo claro y lo oscuro, también con daltonismo. */
+const CUBIERTOS = "bg-vino";
+const EXCESO = "bg-marca-600";
 
 export function LeyendaKm({ cubiertos }: { cubiertos: number }) {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-zinc-600">
       <span className="inline-flex items-center gap-1.5">
-        <span className={`size-2.5 rounded-[3px] ${CUBIERTOS}`} aria-hidden />
+        <span className={`size-3 ${CUBIERTOS}`} aria-hidden />
         Km cubiertos (hasta {cubiertos})
       </span>
       <span className="inline-flex items-center gap-1.5">
-        <span className={`size-2.5 rounded-[3px] ${EXCESO}`} aria-hidden />
+        <span className={`size-3 ${EXCESO}`} aria-hidden />
         Km excedidos
       </span>
     </div>
@@ -67,13 +67,13 @@ export function GraficoKm({ puntos, porSemana }: { puntos: PuntoGrafico[]; porSe
                   className="group relative flex h-full min-w-0 flex-1 flex-col items-center justify-end rounded-md outline-none hover:bg-zinc-50 focus-visible:bg-zinc-100"
                 >
                   {i === idxMaximo && (
-                    <span className="mb-1 text-[11px] font-semibold whitespace-nowrap text-zinc-700 tabular-nums">{miles(p.km)}</span>
+                    <span className="mb-1 text-sm font-semibold whitespace-nowrap text-zinc-900 tabular-nums">{miles(p.km)}</span>
                   )}
                   {p.km > 0 && (
-                    <div className="flex w-full max-w-6 flex-col transition group-hover:brightness-110" style={{ height: `${alto}%` }}>
-                      {p.exceso > 0 && <div className={`min-h-[3px] rounded-t-[4px] ${EXCESO}`} style={{ flexGrow: p.exceso }} />}
+                    <div className="flex w-full max-w-14 flex-col transition group-hover:brightness-110" style={{ height: `${alto}%` }}>
+                      {p.exceso > 0 && <div className={`min-h-[3px] ${EXCESO}`} style={{ flexGrow: p.exceso }} />}
                       {p.exceso > 0 && cubiertos > 0 && <div className="h-[2px] shrink-0 bg-white" />}
-                      {cubiertos > 0 && <div className={`${CUBIERTOS} ${p.exceso > 0 ? "" : "rounded-t-[4px]"}`} style={{ flexGrow: cubiertos }} />}
+                      {cubiertos > 0 && <div className={`${CUBIERTOS} ${p.exceso > 0 ? "" : ""}`} style={{ flexGrow: cubiertos }} />}
                     </div>
                   )}
                   {/* Detalle al pasar el mouse o con el teclado */}
@@ -144,11 +144,11 @@ export function TablaMoviles({ filas, conImporte, pesos }: { filas: FilaMovil[];
               </td>
               <td className="py-2.5 pr-3 align-middle">
                 <div className="flex items-center gap-2">
-                  <div className="flex h-2.5 min-w-0 flex-1 items-stretch" title={`${miles(cubiertos)} cubiertos · ${miles(f.exceso)} excedidos`}>
-                    <div className="flex h-full" style={{ width: `${(f.km / maximo) * 100}%` }}>
-                      {cubiertos > 0 && <div className={`h-full ${CUBIERTOS} ${f.exceso > 0 ? "" : "rounded-r-[4px]"}`} style={{ flexGrow: cubiertos }} />}
+                  <div className="flex h-4 min-w-0 flex-1 items-stretch" title={`${miles(cubiertos)} cubiertos · ${miles(f.exceso)} excedidos`}>
+                    <div className="barra flex h-full" style={{ width: `${(f.km / maximo) * 100}%` }}>
+                      {cubiertos > 0 && <div className={`h-full ${CUBIERTOS} ${f.exceso > 0 ? "" : ""}`} style={{ flexGrow: cubiertos }} />}
                       {cubiertos > 0 && f.exceso > 0 && <div className="h-full w-[2px] shrink-0 bg-white" />}
-                      {f.exceso > 0 && <div className={`h-full min-w-[3px] rounded-r-[4px] ${EXCESO}`} style={{ flexGrow: f.exceso }} />}
+                      {f.exceso > 0 && <div className={`h-full min-w-[3px] ${EXCESO}`} style={{ flexGrow: f.exceso }} />}
                     </div>
                   </div>
                   <span className="w-16 shrink-0 text-right font-semibold tabular-nums">{miles(f.km)}</span>

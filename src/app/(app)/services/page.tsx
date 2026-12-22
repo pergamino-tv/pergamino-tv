@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarClock, Gauge, Plus, Wrench } from "lucide-react";
+import { Plus, Wrench } from "lucide-react";
 import { Encabezado } from "@/components/encabezado";
 import { detalleProximo, ListaHistorial, textoProximo } from "@/components/mantenimiento";
-import { Insignia, Tarjeta, TarjetaDato, TituloSeccion, Vacio } from "@/components/ui";
+import { Insignia, Tarjeta, FranjaDatos, TarjetaDato, TituloSeccion, Vacio } from "@/components/ui";
 import { obtenerUsuario } from "@/lib/auth";
 import { kmDeVehiculos, listarVehiculos, todosLosMantenimientos } from "@/lib/datos";
 import { hoyISO } from "@/lib/formato";
@@ -77,11 +77,11 @@ export default async function PaginaServices() {
         </p>
       )}
 
-      <div className="mb-6 grid grid-cols-3 gap-3 lg:mb-8 lg:gap-4">
-        <TarjetaDato valor={pasados} etiqueta={pasados === 1 ? "Service pasado" : "Services pasados"} icono={Gauge} destacada={pasados > 0} />
-        <TarjetaDato valor={pronto} etiqueta="En las próximas 4 semanas" icono={CalendarClock} />
-        <TarjetaDato valor={pendientes.length} etiqueta={pendientes.length === 1 ? "Reparación pendiente" : "Reparaciones pendientes"} icono={Wrench} />
-      </div>
+      <FranjaDatos columnas={3} className="mb-6 lg:mb-8">
+        <TarjetaDato valor={pasados} etiqueta={pasados === 1 ? "Service pasado" : "Services pasados"} destacada={pasados > 0} />
+        <TarjetaDato valor={pronto} etiqueta="En las próximas 4 semanas" />
+        <TarjetaDato valor={pendientes.length} etiqueta={pendientes.length === 1 ? "Reparación pendiente" : "Reparaciones pendientes"} />
+      </FranjaDatos>
 
       <section>
         <TituloSeccion titulo="Próximos services" ayuda="Lo más urgente primero" />
@@ -151,14 +151,14 @@ export default async function PaginaServices() {
         <TituloSeccion titulo="Historial por móvil" />
         <nav aria-label="Ir a un móvil" className="mb-4 flex flex-wrap gap-2">
           {moviles.map(({ v }) => (
-            <a key={v.id} href={`#movil-${v.id}`} className="rounded-full bg-white/70 px-3.5 py-1.5 text-sm font-semibold ring-1 ring-zinc-200 hover:ring-zinc-400">
+            <a key={v.id} href={`#movil-${v.id}`} className="rounded-2xl bg-white/70 px-3.5 py-1.5 text-sm font-semibold ring-1 ring-zinc-200 hover:ring-zinc-400">
               {v.codigo}
             </a>
           ))}
         </nav>
         <div className="space-y-4">
           {moviles.map(({ v, km, historial }) => (
-            <Tarjeta key={v.id} id={`movil-${v.id}`} className="scroll-mt-6 p-4 lg:p-6">
+            <Tarjeta key={v.id} id={`movil-${v.id}`} className="scroll-mt-24 p-4 lg:p-6">
               <div className="mb-2 flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
                 <div className="min-w-0">
                   <h3 className="text-lg font-bold tracking-tight">

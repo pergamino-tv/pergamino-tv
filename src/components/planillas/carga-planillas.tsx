@@ -215,7 +215,7 @@ export function CargaPlanillas({
           guardarla: <b>no se guarda nada sin tu confirmación</b>.
         </p>
         <div className="mt-4 flex flex-wrap gap-2.5">
-          <label className={`${clasesBoton("rojo")} cursor-pointer`}>
+          <label className={`${clasesBoton("negro")} cursor-pointer`}>
             <Camera className="size-[18px]" aria-hidden />
             Sacar foto
             <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => { agregar(e.target.files); e.target.value = ""; }} />
@@ -302,7 +302,7 @@ function TarjetaFoto({
             {l ? [l.fecha ? fechaCorta(l.fecha) : "Sin fecha", movil?.codigo ?? (l.patente ? `Patente ${l.patente}` : null)].filter(Boolean).join(" · ") : item.nombre}
           </p>
           {item.estado !== "guardada" && (
-            <button type="button" onClick={alQuitar} className="-mt-1 -mr-1 grid size-8 shrink-0 place-items-center rounded-full text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700" aria-label="Quitar">
+            <button type="button" onClick={alQuitar} className="-mt-1 -mr-1 grid size-8 shrink-0 place-items-center rounded-xl text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700" aria-label="Quitar">
               <X className="size-4" />
             </button>
           )}

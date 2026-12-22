@@ -5,7 +5,7 @@ import { CampoFecha } from "@/components/campo-fecha";
 import { Encabezado } from "@/components/encabezado";
 import { FaltaTabla } from "@/components/falta-tabla";
 import { ListaMultas } from "@/components/multas/lista-multas";
-import { claseCampo, clasesBoton, EnlaceBoton, TarjetaDato, Vacio } from "@/components/ui";
+import { claseCampo, clasesBoton, EnlaceBoton, FiltroEnlace, FranjaDatos, TarjetaDato, Vacio } from "@/components/ui";
 import { requerirAdmin } from "@/lib/auth";
 import { listarMultas } from "@/lib/datos";
 import { formatearPesos, hoyISO } from "@/lib/formato";
@@ -16,18 +16,6 @@ import { diasHasta } from "@/lib/vencimientos";
 export const metadata: Metadata = { title: "Multas" };
 
 const uno = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
-
-function Chip({ href, activa, children }: { href: string; activa: boolean; children: React.ReactNode }) {
-  return (
-    <Link
-      href={href}
-      scroll={false}
-      className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold ring-1 transition ${activa ? "bg-zinc-900 text-white ring-zinc-900" : "bg-white text-zinc-700 ring-zinc-200 hover:bg-zinc-50"}`}
-    >
-      {children}
-    </Link>
-  );
-}
 
 export default async function PaginaMultas({ searchParams }: PageProps<"/multas">) {
   await requerirAdmin();
@@ -79,7 +67,7 @@ export default async function PaginaMultas({ searchParams }: PageProps<"/multas"
         titulo="Multas"
         subtitulo="Quién manejaba cada móvil en el día y la hora de cada multa"
         acciones={
-          <EnlaceBoton href="/multas/nueva" variante="rojo" icono={FileUp}>
+          <EnlaceBoton href="/multas/nueva" icono={FileUp}>
             Cargar multas
           </EnlaceBoton>
         }
@@ -88,25 +76,27 @@ export default async function PaginaMultas({ searchParams }: PageProps<"/multas"
         <FaltaTabla que="las multas" archivo="supabase/migrations/20261215120000_multas.sql" />
       ) : (
         <>
-          <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+          <FranjaDatos className="mb-4">
+            <TarjetaDato destacada valor={formatearPesos(aPagar)} etiqueta="a pagar" />
             <TarjetaDato valor={abiertas.length} etiqueta="pendientes o en descargo" />
-            <TarjetaDato valor={formatearPesos(aPagar)} etiqueta="a pagar" />
-            <TarjetaDato valor={porVencer.length} etiqueta="vencen en 7 días o menos" destacada={porVencer.length > 0} />
+            <TarjetaDato valor={porVencer.length} etiqueta="vencen en 7 días o menos" />
             <TarjetaDato valor={sinResponsable} etiqueta="sin responsable asignado" />
-          </div>
+          </FranjaDatos>
 
-          <form action="/multas" className="mb-4 flex flex-wrap items-end gap-3">
+          <div className="grid gap-x-7 gap-y-5 lg:grid-cols-[280px_minmax(0,1fr)]">
+            <aside className="min-w-0">
+          <form action="/multas" className="mb-6 grid grid-cols-2 items-end gap-3 lg:grid-cols-1">
             {filtro && <input type="hidden" name="estado" value={filtro} />}
             {responsable && <input type="hidden" name="responsable" value={responsable} />}
-            <label className="min-w-48 flex-1">
-              <span className="mb-2 block text-xs font-semibold tracking-wide text-zinc-500 uppercase">Número de acta</span>
+            <label className="col-span-full">
+              <span className="mb-1.5 block text-sm font-semibold">Número de acta</span>
               <span className="relative block">
                 <Search className="pointer-events-none absolute top-1/2 left-4 z-10 size-[18px] -translate-y-1/2 text-zinc-400" aria-hidden />
                 <input type="search" name="acta" defaultValue={acta} key={acta ?? ""} placeholder="Buscar por número de acta" className={`${claseCampo} pl-11`} />
               </span>
             </label>
-            <div className="w-44">
-              <span className="mb-2 block text-xs font-semibold tracking-wide text-zinc-500 uppercase">Fecha</span>
+            <div className="col-span-full">
+              <span className="mb-1.5 block text-sm font-semibold">Fecha</span>
               <CampoFecha key={fecha ?? ""} name="fecha" defaultValue={fecha} className={claseCampo} aria-label="Fecha de la multa" />
             </div>
             <button type="submit" className={clasesBoton("negro")}>
@@ -121,36 +111,35 @@ export default async function PaginaMultas({ searchParams }: PageProps<"/multas"
             )}
           </form>
 
-          <p className="mb-2 text-xs font-semibold tracking-wide text-zinc-500 uppercase">Estado</p>
-          <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 sm:flex-wrap">
+          <p className="mb-2 text-sm font-semibold">Estado</p>
+          <div className="-mx-4 mb-5 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
             {[undefined, ...ESTADOS_MULTA].map((e) => (
-              <Chip key={e ?? "todas"} href={enlace({ estado: e })} activa={filtro === e}>
+              <FiltroEnlace key={e ?? "todas"} href={enlace({ estado: e })} activo={filtro === e} cantidad={e ? porResponsable.filter((m) => m.estado === e).length : porResponsable.length}>
                 {e ? NOMBRE_ESTADO_MULTA[e] : "Todas"}
-                <span className="ml-1.5 opacity-60">{e ? porResponsable.filter((m) => m.estado === e).length : porResponsable.length}</span>
-              </Chip>
+              </FiltroEnlace>
             ))}
           </div>
 
-          <p className="mb-2 text-xs font-semibold tracking-wide text-zinc-500 uppercase">
+          <p className="mb-2 text-sm font-semibold">
             Responsable
-            {!responsable && conResponsables.length > 0 && <span className="font-normal tracking-normal normal-case"> · elegí uno para descargar su reporte</span>}
+            {!responsable && conResponsables.length > 0 && <span className="font-normal text-zinc-500"> · elegí uno para descargar su reporte</span>}
           </p>
-          <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 sm:flex-wrap">
-            <Chip href={enlace({ responsable: undefined })} activa={!responsable}>
+          <div className="-mx-4 mb-5 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
+            <FiltroEnlace href={enlace({ responsable: undefined })} activo={!responsable} cantidad={porEstado.filter((m) => m.responsables.length === 0).length}>
               Todos
-            </Chip>
-            <Chip href={enlace({ responsable: SIN_RESPONSABLE })} activa={responsable === SIN_RESPONSABLE}>
+            </FiltroEnlace>
+            <FiltroEnlace href={enlace({ responsable: SIN_RESPONSABLE })} activo={responsable === SIN_RESPONSABLE}>
               Sin asignar
-              <span className="ml-1.5 opacity-60">{porEstado.filter((m) => m.responsables.length === 0).length}</span>
-            </Chip>
+            </FiltroEnlace>
             {conResponsables.map((r) => (
-              <Chip key={r.id} href={enlace({ responsable: r.id })} activa={responsable === r.id}>
+              <FiltroEnlace key={r.id} href={enlace({ responsable: r.id })} activo={responsable === r.id} cantidad={porEstado.filter((m) => m.responsables.some((x) => x.id === r.id)).length}>
                 {r.nombre}
-                <span className="ml-1.5 opacity-60">{porEstado.filter((m) => m.responsables.some((x) => x.id === r.id)).length}</span>
-              </Chip>
+              </FiltroEnlace>
             ))}
           </div>
 
+            </aside>
+            <div className="min-w-0">
           {responsable && lista.length > 0 && (
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-zinc-600">
@@ -160,7 +149,7 @@ export default async function PaginaMultas({ searchParams }: PageProps<"/multas"
               </p>
               <div className="flex flex-wrap gap-2">
                 {responsable === SIN_RESPONSABLE && (
-                  <a href={reporte("planilla")} download className={clasesBoton("blanco")}>
+                  <a href={reporte("planilla")} download className={clasesBoton("rojo")}>
                     <FileSpreadsheet className="size-[18px]" aria-hidden />
                     Planilla para completar
                   </a>
@@ -188,6 +177,8 @@ export default async function PaginaMultas({ searchParams }: PageProps<"/multas"
           ) : (
             <ListaMultas multas={lista} hoy={hoy} />
           )}
+            </div>
+          </div>
         </>
       )}
     </>

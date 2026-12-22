@@ -50,7 +50,7 @@ export default async function PaginaProductos({ searchParams }: PageProps<"/prod
         acciones={
           usuario.rol === "admin" && (
             <>
-              <EnlaceBoton href="/productos/nuevo" variante="rojo" icono={Plus}>
+              <EnlaceBoton href="/productos/nuevo" icono={Plus}>
                 Nuevo equipo
               </EnlaceBoton>
               <EnlaceBoton href="/productos/importar" variante="blanco" icono={FileUp}>

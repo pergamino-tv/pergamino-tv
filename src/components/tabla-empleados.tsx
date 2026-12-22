@@ -22,6 +22,16 @@ export type FilaEmpleado = {
 
 const normalizar = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
+function Iniciales({ nombre }: { nombre: string }) {
+  const partes = nombre.trim().split(/\s+/);
+  const letras = [partes[0], partes.length > 1 ? partes[partes.length - 1] : ""].map((p) => p?.charAt(0) ?? "").join("");
+  return (
+    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-zinc-200 text-sm font-semibold text-zinc-900" aria-hidden>
+      {letras.toUpperCase()}
+    </span>
+  );
+}
+
 export function TablaEmpleados({ filas }: { filas: FilaEmpleado[] }) {
   const [texto, setTexto] = useState("");
   const consulta = normalizar(useDeferredValue(texto).trim());
@@ -48,7 +58,7 @@ export function TablaEmpleados({ filas }: { filas: FilaEmpleado[] }) {
           onChange={(e) => setTexto(e.target.value)}
           placeholder="Buscar por nombre o DNI"
           autoComplete="off"
-          className="h-11 w-full rounded-full bg-white pr-4 pl-11 ring-1 ring-zinc-200 outline-none placeholder:text-zinc-400 focus:ring-2 focus:ring-zinc-900"
+          className="h-11 w-full rounded-2xl bg-white pr-4 pl-11 ring-1 ring-zinc-200 outline-none placeholder:text-zinc-400 focus:ring-2 focus:ring-vino"
         />
       </label>
 
@@ -76,11 +86,16 @@ export function TablaEmpleados({ filas }: { filas: FilaEmpleado[] }) {
                     <Casilla marcada={sel.esta(f.id)} alCambiar={(v) => sel.cambiar(f.id, v)} etiqueta={`Elegir a ${f.nombre}`} />
                   </td>
                   <td className="py-3.5 pr-4">
-                    <p className="flex items-center gap-2 font-semibold">
-                      {f.nombre}
-                      {!f.activo && <Insignia>Inactivo</Insignia>}
-                    </p>
-                    {f.email && <p className="text-xs text-zinc-500">{f.email}</p>}
+                    <div className="flex items-center gap-3.5">
+                      <Iniciales nombre={f.nombre} />
+                      <div className="min-w-0">
+                        <p className="flex items-center gap-3 font-semibold">
+                          {f.nombre}
+                          {!f.activo && <Insignia>Inactivo</Insignia>}
+                        </p>
+                        {f.email && <p className="text-xs text-zinc-500">{f.email}</p>}
+                      </div>
+                    </div>
                   </td>
                   <td className="py-3.5 pr-4 font-mono whitespace-nowrap">{f.dni || "—"}</td>
                   <td className="py-3.5 pr-4 whitespace-nowrap">{f.telefono ?? "—"}</td>
@@ -107,6 +122,7 @@ export function TablaEmpleados({ filas }: { filas: FilaEmpleado[] }) {
               <li key={f.id} className={`-ml-3 flex items-center ${sel.esta(f.id) ? "bg-marca-50/50" : ""}`}>
                 <Casilla marcada={sel.esta(f.id)} alCambiar={(v) => sel.cambiar(f.id, v)} etiqueta={`Elegir a ${f.nombre}`} />
                 <Link href={`/empleados/${f.id}`} className="flex min-w-0 flex-1 items-center gap-3 px-1 py-3 active:bg-zinc-50">
+                  <Iniciales nombre={f.nombre} />
                   <div className="min-w-0 flex-1">
                     <p className={`flex items-center gap-2 font-semibold ${f.activo ? "" : "text-zinc-400"}`}>
                       <span className="truncate">{f.nombre}</span>

@@ -46,7 +46,7 @@ export function VisorFoto({
       <button
         type="button"
         onClick={() => setAbierta(true)}
-        className="group relative block w-full overflow-hidden rounded-3xl bg-zinc-900"
+        className="group relative block w-full overflow-hidden rounded-3xl bg-vino"
         aria-label="Ver la foto en grande"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -56,7 +56,7 @@ export function VisorFoto({
           className="mx-auto max-h-[45vh] w-auto object-contain transition lg:max-h-[calc(100vh-180px)]"
           style={{ transform: `rotate(${giro}deg)` }}
         />
-        <span className="absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-full bg-black/60 px-3 py-1.5 text-xs font-semibold text-white">
+        <span className="absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-2xl bg-black/60 px-3 py-1.5 text-xs font-semibold text-white">
           <Maximize2 className="size-3.5" aria-hidden />
           Ampliar
         </span>
@@ -68,7 +68,7 @@ export function VisorFoto({
               key={i}
               type="button"
               onClick={() => setActual(i)}
-              className={`h-8 rounded-full px-3 text-xs font-semibold ${i === actual ? "bg-zinc-900 text-white" : "bg-white text-zinc-700 ring-1 ring-zinc-200"}`}
+              className={`h-8 rounded-2xl px-3 text-xs font-semibold ${i === actual ? "bg-vino text-white" : "bg-white text-zinc-700 ring-1 ring-zinc-200"}`}
             >
               Foto {i + 1}
             </button>
@@ -76,7 +76,7 @@ export function VisorFoto({
         <button
           type="button"
           onClick={() => setGiro((g) => (g + 90) % 360)}
-          className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-full bg-white px-3 text-xs font-semibold text-zinc-700 ring-1 ring-zinc-200"
+          className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-2xl bg-white px-3 text-xs font-semibold text-zinc-700 ring-1 ring-zinc-200"
         >
           <RotateCw className="size-3.5" aria-hidden />
           Girar
@@ -85,7 +85,7 @@ export function VisorFoto({
           <button
             type="button"
             onClick={() => setEditando(true)}
-            className="inline-flex h-8 items-center gap-1.5 rounded-full bg-zinc-900 px-3 text-xs font-semibold text-white"
+            className="inline-flex h-8 items-center gap-1.5 rounded-2xl bg-vino px-3 text-xs font-semibold text-white"
           >
             <Crop className="size-3.5" aria-hidden />
             Editar foto
@@ -112,17 +112,17 @@ export function VisorFoto({
         createPortal(
           <div className="fixed inset-0 z-[80] flex flex-col bg-black/95" role="dialog" aria-label="Foto de la planilla">
             <div className="flex items-center gap-2 p-3 text-white">
-              <button type="button" onClick={() => setZoom((z) => Math.max(1, z - 0.5))} className="grid size-10 place-items-center rounded-full bg-white/10" aria-label="Alejar">
+              <button type="button" onClick={() => setZoom((z) => Math.max(1, z - 0.5))} className="grid size-10 place-items-center rounded-xl bg-white/10" aria-label="Alejar">
                 <ZoomOut className="size-5" />
               </button>
               <span className="w-12 text-center text-sm tabular-nums">{Math.round(zoom * 100)}%</span>
-              <button type="button" onClick={() => setZoom((z) => Math.min(4, z + 0.5))} className="grid size-10 place-items-center rounded-full bg-white/10" aria-label="Acercar">
+              <button type="button" onClick={() => setZoom((z) => Math.min(4, z + 0.5))} className="grid size-10 place-items-center rounded-xl bg-white/10" aria-label="Acercar">
                 <ZoomIn className="size-5" />
               </button>
-              <button type="button" onClick={() => setGiro((g) => (g + 90) % 360)} className="grid size-10 place-items-center rounded-full bg-white/10" aria-label="Girar">
+              <button type="button" onClick={() => setGiro((g) => (g + 90) % 360)} className="grid size-10 place-items-center rounded-xl bg-white/10" aria-label="Girar">
                 <RotateCw className="size-5" />
               </button>
-              <button type="button" onClick={() => setAbierta(false)} className="ml-auto grid size-10 place-items-center rounded-full bg-white/10" aria-label="Cerrar">
+              <button type="button" onClick={() => setAbierta(false)} className="ml-auto grid size-10 place-items-center rounded-xl bg-white/10" aria-label="Cerrar">
                 <X className="size-5" />
               </button>
             </div>

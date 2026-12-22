@@ -35,15 +35,15 @@ export function EsqueletoTarjetas() {
   return (
     <div aria-busy="true" aria-label="Cargando">
       <EsqueletoEncabezado />
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+      <div className="grid grid-cols-2 gap-0.5 overflow-hidden rounded-3xl lg:grid-cols-4">
         {Array.from({ length: 4 }, (_, i) => (
-          <div key={i} className="h-36 animate-pulse rounded-3xl bg-white lg:h-44" />
+          <div key={i} className="h-24 animate-pulse bg-white lg:h-28" />
         ))}
       </div>
       <div className={`mt-8 mb-3 h-6 w-24 ${gris}`} />
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:gap-4 xl:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:gap-4 xl:grid-cols-4">
         {Array.from({ length: 10 }, (_, i) => (
-          <div key={i} className="h-32 animate-pulse rounded-[22px] bg-white" />
+          <div key={i} className="h-52 animate-pulse rounded-3xl bg-white" />
         ))}
       </div>
     </div>

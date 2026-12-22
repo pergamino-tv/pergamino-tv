@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ArrowLeft, ChevronLeft, ChevronRight, FileSpreadsheet, FileText, IdCard, TriangleAlert } from "lucide-react";
 import { Encabezado } from "@/components/encabezado";
 import { FaltaTabla } from "@/components/falta-tabla";
-import { claseCampo, clasesBoton, Tarjeta, TarjetaDato, TituloSeccion } from "@/components/ui";
+import { claseCampo, clasesBoton, Tarjeta, FranjaDatos, TarjetaDato, TituloSeccion } from "@/components/ui";
 import { requerirAdmin } from "@/lib/auth";
 import { buscarPlanillas, nombresEmpleados } from "@/lib/datos";
 import {
@@ -104,12 +104,12 @@ export default async function PaginaFacturacion({ searchParams }: PageProps<"/fa
             <DetalleEmpleado e={elegido} c={c} enlace={enlace} />
           ) : (
             <>
-              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+              <FranjaDatos>
                 <TarjetaDato destacada valor={<Duracion minutos={n.minutos} />} etiqueta={`trabajadas · ${n.turnos === 1 ? "1 turno" : `${n.turnos} turnos`}`} />
                 <TarjetaDato valor={<Duracion minutos={n.extra} />} etiqueta="horas extra (más de 8 h por día)" />
                 <TarjetaDato valor={n.empleados.length} etiqueta={n.empleados.length === 1 ? "empleado con horas" : "empleados con horas"} />
                 <TarjetaDato valor={n.jornadas} etiqueta={n.jornadas === 1 ? "jornada (día trabajado)" : "jornadas (días trabajados, sumando a todos)"} />
-              </div>
+              </FranjaDatos>
 
               <section className="mt-4 lg:mt-5">
                 <Tarjeta className="p-4 lg:p-6">
@@ -139,7 +139,7 @@ function Duracion({ minutos }: { minutos: number }) {
 
 function Periodo({ c, hoy, enlace }: { c: ConsultaFacturacion; hoy: string; enlace: (cambios?: Parameters<typeof parametrosFacturacion>[1]) => string }) {
   const haySiguiente = c.rango.hasta < hoy;
-  const flecha = "grid size-10 shrink-0 place-items-center rounded-full bg-white ring-1 ring-zinc-200 transition";
+  const flecha = "grid size-10 shrink-0 place-items-center rounded-xl bg-white ring-1 ring-zinc-200 transition";
   return (
     <div className="mb-4 space-y-3">
       <nav aria-label="Período" className="flex gap-2">
@@ -148,8 +148,8 @@ function Periodo({ c, hoy, enlace }: { c: ConsultaFacturacion; hoy: string; enla
             key={v.valor}
             href={enlace({ vista: v.valor })}
             aria-current={c.vista === v.valor ? "page" : undefined}
-            className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold ring-1 transition ${
-              c.vista === v.valor ? "bg-zinc-900 text-white ring-zinc-900" : "bg-white text-zinc-700 ring-zinc-200 hover:bg-zinc-50"
+            className={`shrink-0 rounded-2xl px-4 py-3 text-[15px] leading-5 font-semibold transition-colors ${
+              c.vista === v.valor ? "bg-vino text-white" : "bg-white text-zinc-900 hover:bg-zinc-50"
             }`}
           >
             {v.nombre}
@@ -247,6 +247,7 @@ function TablaEmpleados({
   total: { turnos: number; jornadas: number; minutos: number; normales: number; extra: number };
   enlace: (cambios?: Parameters<typeof parametrosFacturacion>[1]) => string;
 }) {
+  const maximo = Math.max(1, ...filas.map((e) => e.normales + e.extra));
   return (
     <div className="-mx-4 overflow-x-auto px-4 lg:mx-0 lg:px-0">
       <table className="w-full min-w-[22rem] text-sm">
@@ -255,6 +256,14 @@ function TablaEmpleados({
             <th className={th}>Empleado</th>
             <th className={`${th} text-right`}>Días</th>
             <th className={`${th} hidden text-right sm:table-cell`}>Turnos</th>
+            <th className={`${th} hidden w-2/5 pl-6 lg:table-cell`}>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="size-3 bg-vino" aria-hidden /> Normales
+              </span>
+              <span className="ml-4 inline-flex items-center gap-1.5">
+                <span className="size-3 bg-champan" aria-hidden /> Extra
+              </span>
+            </th>
             <th className={`${th} text-right`}>Horas</th>
             <th className={`${th} hidden text-right sm:table-cell`}>Normales</th>
             <th className={`${th} text-right`}>Extra</th>
@@ -272,10 +281,16 @@ function TablaEmpleados({
               </td>
               <td className={num}>{e.dias.length}</td>
               <td className={`${num} hidden sm:table-cell`}>{e.turnos}</td>
+              <td className="hidden pl-6 lg:table-cell" aria-hidden>
+                <span className="flex h-4">
+                  <span className="barra bg-vino" style={{ width: `${(e.normales / maximo) * 100}%` }} />
+                  <span className="barra bg-champan" style={{ width: `${(e.extra / maximo) * 100}%` }} />
+                </span>
+              </td>
               <td className={`${num} font-semibold whitespace-nowrap`}>{textoDuracion(e.minutos)}</td>
               <td className={`${num} hidden whitespace-nowrap sm:table-cell`}>{textoDuracion(e.normales)}</td>
               <td className={`${num} whitespace-nowrap`}>
-                {e.extra > 0 ? <span className="rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-900">{textoExtra(e.extra)}</span> : <span className="text-zinc-400">—</span>}
+                {e.extra > 0 ? <span className="font-semibold text-amber-800">{textoExtra(e.extra)}</span> : <span className="text-zinc-400">—</span>}
               </td>
             </tr>
           ))}
@@ -285,6 +300,7 @@ function TablaEmpleados({
             <td className="py-2.5">Total</td>
             <td className={num}>{total.jornadas}</td>
             <td className={`${num} hidden sm:table-cell`}>{total.turnos}</td>
+            <td className="hidden lg:table-cell" />
             <td className={`${num} whitespace-nowrap`}>{textoDuracion(total.minutos)}</td>
             <td className={`${num} hidden whitespace-nowrap sm:table-cell`}>{textoDuracion(total.normales)}</td>
             <td className={`${num} whitespace-nowrap`}>{total.extra ? textoExtra(total.extra) : "—"}</td>
@@ -307,7 +323,7 @@ function DetalleEmpleado({
   const promedio = Math.round(e.minutos / e.dias.length);
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+      <FranjaDatos>
         <TarjetaDato destacada valor={<Duracion minutos={e.minutos} />} etiqueta={`trabajadas · ${e.turnos === 1 ? "1 turno" : `${e.turnos} turnos`}`} />
         <TarjetaDato valor={<Duracion minutos={e.normales} />} etiqueta="horas normales (hasta 8 h por día)" />
         <TarjetaDato
@@ -315,7 +331,7 @@ function DetalleEmpleado({
           etiqueta={e.diasConExtra ? `horas extra · en ${e.diasConExtra === 1 ? "1 día" : `${e.diasConExtra} días`}` : "horas extra"}
         />
         <TarjetaDato valor={e.dias.length} etiqueta={`${e.dias.length === 1 ? "día trabajado" : "días trabajados"} · ${textoDuracion(promedio)} por día`} />
-      </div>
+      </FranjaDatos>
 
       <section className="mt-4 lg:mt-5">
         <Tarjeta className="p-4 lg:p-6">

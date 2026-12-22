@@ -155,7 +155,7 @@ export function FotosPendientes({
                 URL.revokeObjectURL(f.vista);
                 setFotos((previas) => previas.filter((x) => x.clave !== f.clave));
               }}
-              className="absolute top-1.5 right-1.5 grid size-8 place-items-center rounded-full bg-zinc-900/70 text-white"
+              className="absolute top-1.5 right-1.5 grid size-8 place-items-center rounded-xl bg-zinc-900/70 text-white"
             >
               <X className="size-4" aria-hidden />
             </button>
@@ -164,7 +164,7 @@ export function FotosPendientes({
               aria-label="Recortar o girar la foto"
               title="Recortar o girar"
               onClick={() => setEditando(f)}
-              className="absolute top-1.5 right-11 grid size-8 place-items-center rounded-full bg-zinc-900/70 text-white"
+              className="absolute top-1.5 right-11 grid size-8 place-items-center rounded-xl bg-zinc-900/70 text-white"
             >
               <Crop className="size-4" aria-hidden />
             </button>
@@ -208,7 +208,7 @@ export function FotosPendientes({
 
 function Etiqueta({ className, children }: { className: string; children: React.ReactNode }) {
   return (
-    <span className={`absolute inline-flex items-center gap-1 rounded-full bg-zinc-900/75 px-2 py-0.5 text-[11px] font-semibold text-white ${className}`}>
+    <span className={`absolute inline-flex items-center gap-1 rounded-2xl bg-zinc-900/75 px-2 py-0.5 text-[11px] font-semibold text-white ${className}`}>
       {children}
     </span>
   );
@@ -357,7 +357,7 @@ function BotonFoto({
       onClick={onClick}
       className={`grid h-9 flex-1 place-items-center rounded-xl ring-1 transition ${
         activo
-          ? "bg-zinc-900 text-white ring-zinc-900"
+          ? "bg-vino text-white ring-vino"
           : peligro
             ? "bg-white text-marca-600 ring-zinc-200 hover:bg-marca-50"
             : "bg-white text-zinc-700 ring-zinc-200 hover:bg-zinc-50"
@@ -408,7 +408,7 @@ export function GaleriaFotos({
         href={foto.url ?? undefined}
         target="_blank"
         rel="noreferrer"
-        className="relative block overflow-hidden rounded-3xl bg-zinc-900"
+        className="relative block overflow-hidden rounded-3xl bg-vino"
         title="Abrir en tamaño completo"
       >
         <img
@@ -428,7 +428,7 @@ export function GaleriaFotos({
               aria-label={`Ver foto ${i + 1}`}
               aria-current={i === elegida || undefined}
               className={`size-16 shrink-0 overflow-hidden rounded-xl ring-2 transition sm:size-20 ${
-                i === elegida ? "ring-zinc-900" : "ring-transparent opacity-75 hover:opacity-100"
+                i === elegida ? "ring-vino" : "ring-transparent opacity-75 hover:opacity-100"
               }`}
             >
               {f.miniatura && <img src={f.miniatura} alt="" className="size-full object-cover" />}

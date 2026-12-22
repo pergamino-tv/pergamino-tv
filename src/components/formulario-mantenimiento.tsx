@@ -67,7 +67,7 @@ export function FormularioMantenimiento({
               return (
                 <label
                   key={t}
-                  className="flex cursor-pointer items-start gap-3 rounded-2xl bg-white/60 p-3 ring-1 ring-zinc-200 transition has-checked:bg-zinc-900 has-checked:text-white has-checked:ring-zinc-900 has-focus-visible:ring-2"
+                  className="flex cursor-pointer items-start gap-3 rounded-2xl bg-white/60 p-3 ring-1 ring-zinc-200 transition has-checked:bg-vino has-checked:text-white has-checked:ring-vino has-focus-visible:ring-2"
                 >
                   <input type="radio" name="tipo" value={t} checked={tipo === t} onChange={() => setTipo(t)} className="sr-only" />
                   <Icono className="mt-0.5 size-5 shrink-0" aria-hidden />
@@ -146,7 +146,7 @@ export function FormularioMantenimiento({
       )}
 
       <MensajeError estado={estado} />
-      <button type="submit" disabled={guardando} className={clasesBoton("rojo", true)}>
+      <button type="submit" disabled={guardando} className={clasesBoton("negro", true)}>
         {guardando ? "Guardando…" : registro ? "Guardar cambios" : "Guardar"}
       </button>
     </form>

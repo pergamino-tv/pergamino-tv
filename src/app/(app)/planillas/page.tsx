@@ -7,7 +7,7 @@ import { FaltaTabla } from "@/components/falta-tabla";
 import { CalendarioPlanillas, diasDelMes } from "@/components/planillas/calendario-planillas";
 import { FiltrosPlanillas } from "@/components/planillas/filtros-planillas";
 import { TablaPlanillas } from "@/components/planillas/tabla-planillas";
-import { EnlaceBoton, Tarjeta, TarjetaDato, Vacio } from "@/components/ui";
+import { EnlaceBoton, Tarjeta, FranjaDatos, TarjetaDato, Vacio } from "@/components/ui";
 import { obtenerUsuario } from "@/lib/auth";
 import { buscarPlanillas, listarVehiculos, nombresEmpleados, numerosDeMochila } from "@/lib/datos";
 import { formatearPesos, hoyISO } from "@/lib/formato";
@@ -81,7 +81,7 @@ export default async function PaginaPlanillas({ searchParams }: PageProps<"/plan
         titulo="Planillas de kilómetros"
         subtitulo="Una por móvil y por día, con la foto original"
         acciones={
-          <EnlaceBoton href="/planillas/nueva" variante="rojo" icono={Camera}>
+          <EnlaceBoton href="/planillas/nueva" icono={Camera}>
             Cargar planillas
           </EnlaceBoton>
         }
@@ -90,7 +90,7 @@ export default async function PaginaPlanillas({ searchParams }: PageProps<"/plan
         <FaltaTabla que="las planillas" archivo="supabase/migrations/20261215110000_planillas.sql" />
       ) : (
         <>
-          <div className="mb-4 inline-flex rounded-full bg-white p-1 ring-1 ring-zinc-200">
+          <div className="mb-4 inline-flex rounded-2xl bg-white p-1 ring-1 ring-zinc-200">
             {[
               { texto: "Lista", activa: !calendario, href: consulta({ desde: "", hasta: "" }).replace(/\?$/, "") },
               { texto: "Calendario", activa: calendario, href: consulta({ vista: "calendario", mes, desde: "", hasta: "" }) },
@@ -98,7 +98,7 @@ export default async function PaginaPlanillas({ searchParams }: PageProps<"/plan
               <Link
                 key={t.texto}
                 href={t.href}
-                className={`rounded-full px-5 py-2 text-sm font-semibold transition ${t.activa ? "bg-zinc-900 text-white" : "text-zinc-600 hover:text-zinc-900"}`}
+                className={`rounded-2xl px-5 py-2 text-sm font-semibold transition ${t.activa ? "bg-vino text-white" : "text-zinc-600 hover:text-zinc-900"}`}
               >
                 {t.texto}
               </Link>
@@ -129,12 +129,12 @@ export default async function PaginaPlanillas({ searchParams }: PageProps<"/plan
             <Vacio>{filtrando ? "No hay planillas con estos filtros." : "Todavía no se cargó ninguna planilla."}</Vacio>
           ) : (
             <>
-              <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+              <FranjaDatos className="mb-4">
                 <TarjetaDato valor={miles(planillas.length)} etiqueta={planillas.length >= LIMITE ? `planillas (las ${LIMITE} más nuevas)` : "planillas"} />
                 <TarjetaDato valor={miles(totalKm)} etiqueta="km recorridos" />
                 <TarjetaDato valor={miles(totalExc)} etiqueta={importeTotal != null ? `km excedidos · ${formatearPesos(importeTotal)}` : "km excedidos"} destacada={totalExc > 0} />
                 <TarjetaDato valor={extraTotal ? textoExtra(extraTotal) : "0"} etiqueta="horas extra (más de 8 h por persona)" />
-              </div>
+              </FranjaDatos>
               {boton && (
                 <div className="mb-3 flex justify-end">
                   <BotonImportes desbloqueado={Boolean(tarifas)} />

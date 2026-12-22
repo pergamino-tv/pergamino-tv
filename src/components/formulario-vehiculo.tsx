@@ -77,7 +77,7 @@ export function FormularioVehiculo({ v }: { v: Vehiculo }) {
         </div>
       </Tarjeta>
 
-      <Tarjeta id="service" className="scroll-mt-6 space-y-4 p-5 lg:p-6">
+      <Tarjeta id="service" className="scroll-mt-24 space-y-4 p-5 lg:p-6">
         <div>
           <h2 className="text-lg font-bold tracking-tight">Km y próximo service</h2>
           <p className="text-sm text-zinc-500">
@@ -139,7 +139,7 @@ export function FormularioVehiculo({ v }: { v: Vehiculo }) {
       </Tarjeta>
 
       <Mensaje estado={estado} />
-      <button type="submit" disabled={pendiente} className={clasesBoton("rojo", true)}>
+      <button type="submit" disabled={pendiente} className={clasesBoton("negro", true)}>
         {pendiente ? "Guardando…" : "Guardar"}
       </button>
     </form>

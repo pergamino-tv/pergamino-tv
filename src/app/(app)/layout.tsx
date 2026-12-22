@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { BarraLateral, NavegacionCargando, NavInferior } from "@/components/navegacion";
+import { BarraSuperior, NavegacionCargando, NavInferior } from "@/components/navegacion";
 import { RefrescoSilencioso } from "@/components/refresco-silencioso";
 import { obtenerUsuario } from "@/lib/auth";
 import { MODO_DEMO } from "@/lib/demo/modo";
@@ -15,7 +15,7 @@ async function NavegacionSegunRol() {
   const esAdmin = usuario.rol === "admin";
   return (
     <>
-      <BarraLateral
+      <BarraSuperior
         esAdmin={esAdmin}
         iniciales={iniciales(usuario.nombre, usuario.email)}
         nombre={usuario.nombre || usuario.email}
@@ -27,16 +27,16 @@ async function NavegacionSegunRol() {
 
 export default function LayoutApp({ children }: { children: React.ReactNode }) {
   return (
-    <div className="pt-safe min-h-dvh md:pl-[72px]">
-      {MODO_DEMO && (
-        <div className="bg-amber-300 py-1 text-center text-xs font-semibold text-amber-950">
-          Modo demo · datos de ejemplo, no se guarda nada
-        </div>
-      )}
-      <main className="pb-nav mx-auto max-w-[1240px] px-4 pt-5 sm:px-6 lg:px-10 lg:pt-9">{children}</main>
+    <div className="min-h-dvh">
       <Suspense fallback={<NavegacionCargando />}>
         <NavegacionSegunRol />
       </Suspense>
+      {MODO_DEMO && (
+        <div className="bg-arena py-1 text-center text-xs font-semibold text-amber-950">
+          Modo demo · datos de ejemplo, no se guarda nada
+        </div>
+      )}
+      <main className="pb-nav mx-auto max-w-[1480px] px-4 pt-6 sm:px-6 lg:px-10 lg:pt-10">{children}</main>
       {!MODO_DEMO && (
         <Suspense fallback={null}>
           <RefrescoSilencioso />

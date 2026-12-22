@@ -232,7 +232,7 @@ export function FormularioProducto({
           {error}
         </p>
       )}
-      <button type="submit" disabled={ocupado} className={clasesBoton("rojo", true)}>
+      <button type="submit" disabled={ocupado} className={clasesBoton("negro", true)}>
         {pendiente ? (progreso ?? "Guardando…") : procesando > 0 ? "Preparando fotos…" : p ? "Guardar cambios" : "Crear equipo"}
       </button>
     </form>

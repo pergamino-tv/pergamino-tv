@@ -228,7 +228,7 @@ export function SelectorEmpleado({
   }
 
   return (
-    <div ref={raiz} className="rounded-2xl bg-white ring-2 ring-zinc-900">
+    <div ref={raiz} className="rounded-2xl bg-white ring-2 ring-vino">
       <div className="flex items-center gap-2 px-4">
         <Search className="size-4 shrink-0 text-zinc-400" aria-hidden />
         <input
@@ -249,7 +249,7 @@ export function SelectorEmpleado({
           autoComplete="off"
           className="h-12 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-zinc-400"
         />
-        <button type="button" onClick={() => cerrar()} className="-mr-2 rounded-full p-2 text-zinc-400 hover:text-zinc-700" aria-label="Cerrar">
+        <button type="button" onClick={() => cerrar()} className="-mr-2 rounded-2xl p-2 text-zinc-400 hover:text-zinc-700" aria-label="Cerrar">
           <X className="size-4" aria-hidden />
         </button>
       </div>

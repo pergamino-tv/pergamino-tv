@@ -269,7 +269,7 @@ function Ranura({
                 onClick={alEditar}
                 aria-label={`Recortar o girar ${titulo}`}
                 title="Recortar o girar"
-                className="grid size-9 place-items-center rounded-full bg-white/95 text-zinc-800 shadow ring-1 ring-zinc-200"
+                className="grid size-9 place-items-center rounded-xl bg-white/95 text-zinc-800 shadow ring-1 ring-zinc-200"
               >
                 <Crop className="size-4" aria-hidden />
               </button>
@@ -278,7 +278,7 @@ function Ranura({
               type="button"
               onClick={abrir}
               aria-label={`Cambiar ${titulo}`}
-              className="grid size-9 place-items-center rounded-full bg-white/95 text-zinc-800 shadow ring-1 ring-zinc-200"
+              className="grid size-9 place-items-center rounded-xl bg-white/95 text-zinc-800 shadow ring-1 ring-zinc-200"
             >
               <RefreshCw className="size-4" aria-hidden />
             </button>
@@ -286,7 +286,7 @@ function Ranura({
               type="button"
               onClick={alQuitar}
               aria-label={`Quitar ${titulo}`}
-              className="grid size-9 place-items-center rounded-full bg-white/95 text-marca-600 shadow ring-1 ring-zinc-200"
+              className="grid size-9 place-items-center rounded-xl bg-white/95 text-marca-600 shadow ring-1 ring-zinc-200"
             >
               <X className="size-4" aria-hidden />
             </button>

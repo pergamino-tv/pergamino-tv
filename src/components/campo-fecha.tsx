@@ -134,7 +134,7 @@ export function CampoFecha({
       <button
         type="button"
         onClick={abrir}
-        className="absolute top-1/2 right-1.5 grid size-9 -translate-y-1/2 place-items-center rounded-full text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+        className="absolute top-1/2 right-1.5 grid size-9 -translate-y-1/2 place-items-center rounded-xl text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
         aria-label={etiqueta ? `Elegir ${etiqueta.toLowerCase()} en el calendario` : "Elegir en el calendario"}
       >
         <CalendarDays className="size-[18px]" aria-hidden />
@@ -149,11 +149,11 @@ export function CampoFecha({
       >
         <div className="p-4">
           <div className="mb-3 flex items-center justify-between">
-            <button type="button" onClick={() => setMes(mesVecino(mes, -1))} className="grid size-10 place-items-center rounded-full hover:bg-zinc-100" aria-label="Mes anterior">
+            <button type="button" onClick={() => setMes(mesVecino(mes, -1))} className="grid size-10 place-items-center rounded-xl hover:bg-zinc-100" aria-label="Mes anterior">
               <ChevronLeft className="size-5" aria-hidden />
             </button>
             <p className="font-semibold">{nombreDelMes(mes)}</p>
-            <button type="button" onClick={() => setMes(mesVecino(mes, 1))} className="grid size-10 place-items-center rounded-full hover:bg-zinc-100" aria-label="Mes siguiente">
+            <button type="button" onClick={() => setMes(mesVecino(mes, 1))} className="grid size-10 place-items-center rounded-xl hover:bg-zinc-100" aria-label="Mes siguiente">
               <ChevronRight className="size-5" aria-hidden />
             </button>
           </div>
@@ -174,8 +174,8 @@ export function CampoFecha({
                     disabled={!enRango(d)}
                     aria-label={isoATexto(d)}
                     aria-pressed={d === iso}
-                    className={`grid h-10 place-items-center rounded-full text-[15px] tabular-nums transition disabled:text-zinc-300 disabled:hover:bg-transparent ${
-                      d === iso ? "bg-zinc-900 font-semibold text-white" : d === hoy ? "font-semibold text-marca-600 ring-1 ring-marca-200 hover:bg-zinc-100" : "hover:bg-zinc-100"
+                    className={`grid h-10 place-items-center rounded-xl text-[15px] tabular-nums transition disabled:text-zinc-300 disabled:hover:bg-transparent ${
+                      d === iso ? "bg-vino font-semibold text-white" : d === hoy ? "font-semibold text-marca-600 ring-1 ring-marca-200 hover:bg-zinc-100" : "hover:bg-zinc-100"
                     }`}
                   >
                     {Number(d.slice(8))}
@@ -187,7 +187,7 @@ export function CampoFecha({
           </div>
           <div className="mt-3 flex items-center justify-between border-t border-zinc-100 pt-3">
             {hoy && enRango(hoy) ? (
-              <button type="button" onClick={() => elegir(hoy)} className="rounded-full px-3 py-2 text-sm font-semibold text-marca-600 hover:bg-marca-50">
+              <button type="button" onClick={() => elegir(hoy)} className="rounded-2xl px-3 py-2 text-sm font-semibold text-marca-600 hover:bg-marca-50">
                 Hoy
               </button>
             ) : (
@@ -202,12 +202,12 @@ export function CampoFecha({
                     fijar("");
                     dialogo.current?.close();
                   }}
-                  className="rounded-full px-3 py-2 text-sm font-semibold text-zinc-500 hover:bg-zinc-100"
+                  className="rounded-2xl px-3 py-2 text-sm font-semibold text-zinc-500 hover:bg-zinc-100"
                 >
                   Borrar
                 </button>
               )}
-              <button type="button" onClick={() => dialogo.current?.close()} className="rounded-full px-3 py-2 text-sm font-semibold text-zinc-900 hover:bg-zinc-100">
+              <button type="button" onClick={() => dialogo.current?.close()} className="rounded-2xl px-3 py-2 text-sm font-semibold text-zinc-900 hover:bg-zinc-100">
                 Cerrar
               </button>
             </div>

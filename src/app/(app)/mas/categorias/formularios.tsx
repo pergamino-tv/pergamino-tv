@@ -98,7 +98,7 @@ export function FilaCategoria({
             }}
             aria-label={`Borrar ${prefijo}`}
             title="Borrar (no tiene equipos)"
-            className="grid size-10 place-items-center rounded-full text-marca-600 hover:bg-marca-50"
+            className="grid size-10 place-items-center rounded-xl text-marca-600 hover:bg-marca-50"
           >
             <Trash2 className="size-[18px]" aria-hidden />
           </button>

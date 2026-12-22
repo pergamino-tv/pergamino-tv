@@ -70,12 +70,12 @@ export function BarraFichas({ fichas, alLimpiar }: { fichas: FichaEmpleado[]; al
   if (fichas.length === 0) return null;
   const faltan = faltantesFichas(fichas);
   return (
-    <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 mt-3 rounded-[1.75rem] bg-zinc-900 py-2 pr-2 pl-5 text-white shadow-xl md:bottom-4">
+    <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 mt-3 rounded-3xl bg-vino py-2 pr-2 pl-5 text-white shadow-xl md:bottom-4">
       <div className="flex flex-wrap items-center gap-2">
         <p className="min-w-0 flex-1 text-sm font-semibold">
           {fichas.length} {fichas.length === 1 ? "elegido" : "elegidos"} · Descargar datos
         </p>
-        <button type="button" onClick={alLimpiar} className="grid size-10 place-items-center rounded-full text-white/70 hover:bg-white/10 hover:text-white" aria-label="Quitar la selección">
+        <button type="button" onClick={alLimpiar} className="grid size-10 place-items-center rounded-xl text-white/70 hover:bg-white/10 hover:text-white" aria-label="Quitar la selección">
           <X className="size-5" aria-hidden />
         </button>
         <BotonesFicha fichas={fichas} oscuro />

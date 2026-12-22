@@ -8,7 +8,7 @@ import { TablaEquipos } from "@/components/tabla-equipos";
 import { describirUltimoMovimiento } from "@/components/tarjeta-ubicacion";
 import { FichaMantenimiento } from "@/components/mantenimiento";
 import { FichaVehiculo } from "@/components/vehiculo";
-import { EnlaceBoton, Insignia, Tarjeta, TarjetaDato } from "@/components/ui";
+import { EnlaceBoton, Insignia, Tarjeta, FranjaDatos, TarjetaDato } from "@/components/ui";
 import { obtenerUsuario } from "@/lib/auth";
 import { detalleUbicacion, kmDeVehiculos, listarVehiculos, mantenimientosDe, miniaturasDeProductos, trasladosRecientes } from "@/lib/datos";
 import { filaEquipo } from "@/lib/filas";
@@ -27,15 +27,15 @@ function Pestanas({ id, vista }: { id: string; vista: "inventario" | "traslados"
       prefetch
       scroll={false}
       aria-current={vista === valor ? "page" : undefined}
-      className={`rounded-full px-4 py-2 text-[15px] font-semibold transition ${
-        vista === valor ? "bg-zinc-900 text-white" : "text-zinc-600 hover:text-zinc-900"
+      className={`rounded-2xl px-4 py-2 text-[15px] font-semibold transition ${
+        vista === valor ? "bg-vino text-white" : "text-zinc-600 hover:text-zinc-900"
       }`}
     >
       {texto}
     </Link>
   );
   return (
-    <nav className="inline-flex self-start rounded-full bg-zinc-100 p-1" aria-label="Secciones">
+    <nav className="inline-flex self-start rounded-2xl bg-zinc-100 p-1" aria-label="Secciones">
       {pestana("inventario", "Inventario")}
       {pestana("traslados", "Traslados")}
     </nav>
@@ -80,7 +80,7 @@ export default async function PaginaUbicacion({ params, searchParams }: PageProp
         acciones={
           <>
             {u.cantidad > 0 && (
-              <EnlaceBoton href={`/traslados/nuevo?desde=${u.id}`} variante="rojo" icono={ArrowLeftRight}>
+              <EnlaceBoton href={`/traslados/nuevo?desde=${u.id}`} icono={ArrowLeftRight}>
                 Trasladar equipos
               </EnlaceBoton>
             )}
@@ -107,7 +107,7 @@ export default async function PaginaUbicacion({ params, searchParams }: PageProp
         }
       />
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+      <FranjaDatos>
         <TarjetaDato valor={u.cantidad} etiqueta={esOficina ? "Equipos en la oficina" : "Equipos a bordo"} />
         <TarjetaDato valor={conSerie} etiqueta="Con N° de serie" />
         <TarjetaDato valor={u.no_operativos} etiqueta="No operativos" />
@@ -116,7 +116,7 @@ export default async function PaginaUbicacion({ params, searchParams }: PageProp
           valor={u.ultimo_mov_fecha ? formatearDia(u.ultimo_mov_fecha, momento) : "—"}
           etiqueta={`Último movimiento · ${describirUltimoMovimiento(u)}`}
         />
-      </div>
+      </FranjaDatos>
 
       {vehiculo && <FichaVehiculo v={vehiculo} hoy={hoy} editable={usuario.rol === "admin"} />}
       {vehiculo && mantenimiento && (

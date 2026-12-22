@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { ArrowLeftRight } from "lucide-react";
 import { Encabezado } from "@/components/encabezado";
 import { FiltrosTraslados } from "@/components/filtros-traslados";
-import { TablaTraslados } from "@/components/lista-traslados";
-import { EnlaceBoton, Tarjeta, Vacio } from "@/components/ui";
+import { RutasTraslados } from "@/components/lista-traslados";
+import { EnlaceBoton, Vacio } from "@/components/ui";
 import { obtenerUsuario } from "@/lib/auth";
 import { buscarTraslados, resumenUbicaciones } from "@/lib/datos";
 import { ahora } from "@/lib/reloj";
@@ -42,7 +42,7 @@ export default async function PaginaTraslados({ searchParams }: PageProps<"/tras
             : "Equipos que pasaron de un lugar a otro"
         }
         acciones={
-          <EnlaceBoton href="/traslados/nuevo" variante="rojo" icono={ArrowLeftRight}>
+          <EnlaceBoton href="/traslados/nuevo" icono={ArrowLeftRight}>
             Registrar traslado
           </EnlaceBoton>
         }
@@ -54,9 +54,7 @@ export default async function PaginaTraslados({ searchParams }: PageProps<"/tras
       {traslados.length === 0 ? (
         <Vacio>{filtrando ? "No hay traslados con estos filtros." : "Todavía no hubo traslados."}</Vacio>
       ) : (
-        <Tarjeta className="p-4 lg:p-6">
-          <TablaTraslados traslados={traslados} ahora={momento} />
-        </Tarjeta>
+        <RutasTraslados traslados={traslados} ahora={momento} />
       )}
     </>
   );

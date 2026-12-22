@@ -80,7 +80,7 @@ export function FichaMantenimiento({
   const nuevo = (tipo: TipoMantenimiento, extra = "") => `/ubicaciones/${idMovil}/mantenimiento/nuevo?tipo=${tipo}${extra}`;
 
   return (
-    <Tarjeta id="mantenimiento" className="mt-4 scroll-mt-6 p-4 lg:mt-5 lg:p-6">
+    <Tarjeta id="mantenimiento" className="mt-4 scroll-mt-24 p-4 lg:mt-5 lg:p-6">
       <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-lg font-bold tracking-tight">Mantenimiento</h2>
@@ -227,7 +227,7 @@ export function ListaHistorial({ idMovil, registros: historial, editable }: { id
             {editable && (
               <Link
                 href={`/ubicaciones/${idMovil}/mantenimiento/${r.id}`}
-                className="grid size-8 shrink-0 place-items-center rounded-full text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+                className="grid size-8 shrink-0 place-items-center rounded-xl text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
                 aria-label="Editar"
               >
                 <Pencil className="size-4" />

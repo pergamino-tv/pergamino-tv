@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { IntroLogo } from "@/components/intro-logo";
 import { Logo } from "@/components/logo";
 import { FormularioIngreso } from "./formulario";
 
@@ -9,8 +8,7 @@ export const metadata: Metadata = { title: "Ingresar" };
 export default function PaginaIngreso() {
   return (
     <main className="pt-safe flex min-h-dvh flex-col items-center justify-center px-5 py-10">
-      <IntroLogo />
-      <div className="ingreso-entra w-full max-w-sm">
+      <div className="entra w-full max-w-sm">
         <div className="mb-8 flex flex-col items-center text-center">
           <h1>
             <Logo prioridad className="h-24 w-auto" />

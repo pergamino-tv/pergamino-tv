@@ -22,21 +22,21 @@ export function Encabezado({
   /** Insignias al lado del título. */
   junto?: React.ReactNode;
   acciones?: React.ReactNode;
-  /** Título con letra más gruesa (el saludo del panel). */
+  /** Título más grande (el saludo del panel). */
   fuerte?: boolean;
 }) {
   return (
-    <header className="mb-5 lg:mb-7">
+    <header className="entra mb-5 lg:mb-7">
       {volver && <Volver volver={volver} miga={miga ?? titulo} />}
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-4 lg:items-end">
         <div className="min-w-0 flex-1 basis-64">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <h1 className={`text-[28px] leading-tight tracking-tight lg:text-[32px] ${fuerte ? "font-extrabold" : "font-bold"}`}>
+            <h1 className={`leading-[1.05] font-semibold text-balance ${fuerte ? "text-[32px] lg:text-[50px]" : "text-[30px] lg:text-[44px]"}`}>
               {titulo}
             </h1>
             {junto}
           </div>
-          {subtitulo && <p className="mt-1 text-sm text-zinc-500">{subtitulo}</p>}
+          {subtitulo && <p className="mt-2 text-[15px] text-zinc-500">{subtitulo}</p>}
         </div>
         {acciones && <div className="flex flex-wrap gap-2.5">{acciones}</div>}
       </div>

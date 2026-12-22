@@ -36,7 +36,7 @@ export function InsigniaEstado({ estado }: { estado: EstadoProducto }) {
 }
 
 function SinSerie() {
-  return <span className="rounded-full bg-zinc-100 px-2 py-0.5 font-sans text-xs font-medium text-zinc-500">Sin N° de serie</span>;
+  return <span className="rounded-2xl bg-zinc-100 px-2 py-0.5 font-sans text-xs font-medium text-zinc-500">Sin N° de serie</span>;
 }
 
 function normalizar(texto: string) {
@@ -82,7 +82,7 @@ export function TablaEquipos({
                 placeholder="Buscar por SKU o nombre"
                 autoCapitalize="none"
                 autoCorrect="off"
-                className="h-11 w-full rounded-full bg-white pr-4 pl-11 ring-1 ring-zinc-200 outline-none placeholder:text-zinc-400 focus:ring-2 focus:ring-zinc-900"
+                className="h-11 w-full rounded-2xl bg-white pr-4 pl-11 ring-1 ring-zinc-200 outline-none placeholder:text-zinc-400 focus:ring-2 focus:ring-vino"
               />
             </label>
           )}

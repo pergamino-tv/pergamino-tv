@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ChevronRight, ClipboardCheck, IdCard, ReceiptText, ShieldCheck, TrafficCone, Wrench, type LucideIcon } from "lucide-react";
+import { Insignia } from "@/components/ui";
 import { formatearFechaSola } from "@/lib/formato";
 import { NOMBRE_VENCIMIENTO, textoDias, type TipoVencimiento, type Vencimiento } from "@/lib/vencimientos";
 
@@ -26,7 +27,7 @@ export function ListaVencimientos({ items }: { items: Vencimiento[] }) {
         const Icono = ICONO[v.tipo];
         return (
           <li key={v.clave}>
-            <Link href={v.href} className="flex items-center gap-3 py-3">
+            <Link href={v.href} className="flex items-center gap-3 py-3.5">
               <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${TONO[v.nivel ?? "nada"]}`}>
                 <Icono className="size-[18px]" aria-hidden />
               </span>
@@ -43,6 +44,8 @@ export function ListaVencimientos({ items }: { items: Vencimiento[] }) {
                     .join(" · ")}
                 </span>
               </span>
+              {v.nivel === "vencido" && <Insignia tono="rojo">Vencido</Insignia>}
+              {v.nivel === "pronto" && <Insignia tono="ambar">Pronto</Insignia>}
               <ChevronRight className="size-4 shrink-0 text-zinc-300" aria-hidden />
             </Link>
           </li>

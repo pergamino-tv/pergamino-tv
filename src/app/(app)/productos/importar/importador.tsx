@@ -177,7 +177,7 @@ export function Importador({ ubicaciones }: { ubicaciones: { id: string; codigo:
                 type="button"
                 onClick={() => setFiltro(filtro === a.valor ? null : a.valor)}
                 aria-pressed={filtro === a.valor}
-                className={`rounded-3xl p-4 text-left ring-2 transition ${a.clase} ${filtro === a.valor ? "ring-zinc-900" : "ring-transparent"}`}
+                className={`rounded-3xl p-4 text-left ring-2 transition ${a.clase} ${filtro === a.valor ? "ring-vino" : "ring-transparent"}`}
               >
                 <span className="block text-3xl font-bold tabular-nums">{resumen[a.valor]}</span>
                 <span className="text-sm font-semibold">{a.texto}</span>
@@ -215,8 +215,8 @@ export function Importador({ ubicaciones }: { ubicaciones: { id: string; codigo:
             </ul>
           </Tarjeta>
 
-          <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-10 space-y-2 md:bottom-4">
-            <button type="button" onClick={guardar} disabled={guardando || analizando || aGuardar === 0} className={`${clasesBoton("rojo", true)} shadow-lg`}>
+          <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 space-y-2 md:bottom-4">
+            <button type="button" onClick={guardar} disabled={guardando || analizando || aGuardar === 0} className={`${clasesBoton("negro", true)} shadow-lg`}>
               {guardando
                 ? "Guardando…"
                 : aGuardar === 0
@@ -256,7 +256,7 @@ function FilaVistaPrevia({ f }: { f: FilaPlan }) {
         ))}
       </span>
       <span className="w-20 shrink-0 text-zinc-500">{f.ubicacion ?? "—"}</span>
-      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${clase}`}>{ETIQUETA[f.accion]}</span>
+      <span className={`shrink-0 rounded-2xl px-2 py-0.5 text-[11px] font-semibold ${clase}`}>{ETIQUETA[f.accion]}</span>
     </li>
   );
 }

@@ -69,7 +69,7 @@ export function DialogoClave({
     >
       <form onSubmit={confirmar} className="p-5">
         <div className="flex items-start gap-3">
-          <span className={`grid size-10 shrink-0 place-items-center rounded-full ${candado ? "bg-zinc-100 text-zinc-700" : "bg-marca-50 text-marca-600"}`}>
+          <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${candado ? "bg-zinc-100 text-zinc-700" : "bg-marca-50 text-marca-600"}`}>
             {candado ? <LockKeyhole className="size-5" aria-hidden /> : <Trash2 className="size-5" aria-hidden />}
           </span>
           <div className="min-w-0">
@@ -140,13 +140,13 @@ export function BarraBorrar({
   const nombre = n === 1 ? singular : plural;
   return (
     <>
-      <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 mt-3 flex items-center gap-2 rounded-full bg-zinc-900 py-2 pr-2 pl-5 text-white shadow-xl md:bottom-4">
+      <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 mt-3 flex items-center gap-2 rounded-2xl bg-vino py-2 pr-2 pl-5 text-white shadow-xl md:bottom-4">
         {n > 0 ? (
           <>
             <p className="min-w-0 flex-1 truncate text-sm font-semibold">
               {n} {nombre} {n === 1 ? "elegida" : "elegidas"}
             </p>
-            <button type="button" onClick={alLimpiar} className="grid size-10 place-items-center rounded-full text-white/70 hover:bg-white/10 hover:text-white" aria-label="Quitar la selección">
+            <button type="button" onClick={alLimpiar} className="grid size-10 place-items-center rounded-xl text-white/70 hover:bg-white/10 hover:text-white" aria-label="Quitar la selección">
               <X className="size-5" aria-hidden />
             </button>
             <button type="button" onClick={() => setAbierto(true)} className={`${clasesBoton("rojo")} h-10 px-4 text-sm`}>

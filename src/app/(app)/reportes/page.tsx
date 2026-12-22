@@ -7,7 +7,7 @@ import { FaltaTabla } from "@/components/falta-tabla";
 import { FiltrosPlanillas } from "@/components/planillas/filtros-planillas";
 import { GraficoKm, LeyendaKm, TablaMoviles } from "@/components/reportes/graficos";
 import { ResumenIA } from "@/components/reportes/resumen-ia";
-import { clasesBoton, EnlaceBoton, Tarjeta, TarjetaDato, TituloSeccion } from "@/components/ui";
+import { clasesBoton, EnlaceBoton, Tarjeta, FranjaDatos, TarjetaDato, TituloSeccion } from "@/components/ui";
 import { requerirAdmin } from "@/lib/auth";
 import { buscarPlanillas, kmCubiertos, listarVehiculos, nombresEmpleados, numerosDeMochila } from "@/lib/datos";
 import { formatearPesos, hoyISO } from "@/lib/formato";
@@ -107,8 +107,8 @@ export default async function PaginaReportes({ searchParams }: PageProps<"/repor
                 key={p.valor}
                 href={conPeriodo(p.valor)}
                 aria-current={c.periodo === p.valor ? "page" : undefined}
-                className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold ring-1 transition ${
-                  c.periodo === p.valor ? "bg-zinc-900 text-white ring-zinc-900" : "bg-white text-zinc-700 ring-zinc-200 hover:bg-zinc-50"
+                className={`shrink-0 rounded-2xl px-4 py-3 text-[15px] leading-5 font-semibold transition-colors ${
+                  c.periodo === p.valor ? "bg-vino text-white" : "bg-white text-zinc-900 hover:bg-zinc-50"
                 }`}
               >
                 {p.nombre}
@@ -153,7 +153,7 @@ export default async function PaginaReportes({ searchParams }: PageProps<"/repor
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+              <FranjaDatos>
                 <TarjetaDato destacada valor={miles(r.km)} etiqueta={`km recorridos · ${r.planillas === 1 ? "1 planilla" : `${miles(r.planillas)} planillas`}`} />
                 <TarjetaDato
                   valor={miles(r.exceso)}
@@ -161,7 +161,7 @@ export default async function PaginaReportes({ searchParams }: PageProps<"/repor
                 />
                 <TarjetaDato valor={r.dias} etiqueta={r.dias === 1 ? "día trabajado" : "días trabajados"} />
                 <TarjetaDato valor={miles(r.promedioDiario)} etiqueta="km por día trabajado" />
-              </div>
+              </FranjaDatos>
               {r.exceso > 0 && boton && (
                 <div className="mt-3 flex justify-end">
                   <BotonImportes desbloqueado={Boolean(tarifas)} />
@@ -204,9 +204,9 @@ export default async function PaginaReportes({ searchParams }: PageProps<"/repor
                   <TituloSeccion titulo="Por móvil" ayuda={movil ? undefined : "De más a menos km"} />
                   <TablaMoviles filas={r.porMovil} conImporte={conImporte} pesos={formatearPesos} />
                 </Tarjeta>
-                <Tarjeta className="p-4 lg:p-6">
+                <section className="rounded-3xl bg-arena p-4 lg:p-6">
                   <ResumenIA key={consulta} consulta={consulta} />
-                </Tarjeta>
+                </section>
               </div>
 
               <div className="mt-4 grid gap-4 lg:mt-5 lg:grid-cols-2 lg:gap-5">

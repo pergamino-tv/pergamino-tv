@@ -224,7 +224,7 @@ export function FormularioMulta({
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-start lg:gap-6">
-      <div className="space-y-3 lg:sticky lg:top-6">
+      <div className="space-y-3 lg:sticky lg:top-24">
         {pdfs.map((p, i) => (
           <div key={p.url} className="overflow-hidden rounded-3xl bg-white">
             <iframe src={p.url} title={`PDF de la multa ${i + 1}`} className="hidden h-[70vh] w-full lg:block" />
@@ -323,7 +323,7 @@ export function FormularioMulta({
                           aria-pressed={elegido}
                           onClick={() => c.empleado_id && responsable(c.empleado_id, !elegido)}
                           className={`flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left ring-1 transition ${
-                            elegido ? "bg-zinc-900 text-white ring-zinc-900" : "bg-white ring-zinc-200 hover:bg-zinc-50 disabled:opacity-70 disabled:hover:bg-white"
+                            elegido ? "bg-vino text-white ring-vino" : "bg-white ring-zinc-200 hover:bg-zinc-50 disabled:opacity-70 disabled:hover:bg-white"
                           }`}
                         >
                           <UserCheck className={`size-5 shrink-0 ${elegido ? "text-white" : "text-zinc-400"}`} aria-hidden />
@@ -348,13 +348,13 @@ export function FormularioMulta({
             {elegidos.length > 0 ? (
               <ul className="mb-2.5 flex flex-wrap gap-2">
                 {elegidos.map((e) => (
-                  <li key={e.id} className="flex items-center gap-1 rounded-full bg-zinc-900 py-1 pr-1 pl-3.5 text-sm font-semibold text-white">
+                  <li key={e.id} className="flex items-center gap-1 rounded-2xl bg-vino py-1 pr-1 pl-3.5 text-sm font-semibold text-white">
                     {e.nombre}
                     {!e.activo && <span className="font-normal text-white/60"> (inactivo)</span>}
                     <button
                       type="button"
                       onClick={() => responsable(e.id, false)}
-                      className="grid size-7 place-items-center rounded-full text-white/70 hover:bg-white/15 hover:text-white"
+                      className="grid size-7 place-items-center rounded-xl text-white/70 hover:bg-white/15 hover:text-white"
                       aria-label={`Sacar a ${e.nombre}`}
                     >
                       <X className="size-4" aria-hidden />
@@ -394,7 +394,7 @@ export function FormularioMulta({
                 type="button"
                 aria-pressed={f.estado === e}
                 onClick={() => cambiar("estado", e)}
-                className={`h-10 rounded-full px-4 text-sm font-semibold ring-1 transition ${f.estado === e ? "bg-zinc-900 text-white ring-zinc-900" : "bg-white text-zinc-700 ring-zinc-200 hover:bg-zinc-50"}`}
+                className={`h-10 rounded-2xl px-4 text-sm font-semibold ring-1 transition ${f.estado === e ? "bg-vino text-white ring-vino" : "bg-white text-zinc-700 ring-zinc-200 hover:bg-zinc-50"}`}
               >
                 {NOMBRE_ESTADO_MULTA[e]}
               </button>
@@ -412,13 +412,13 @@ export function FormularioMulta({
           </p>
         )}
 
-        <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-10 flex gap-2.5 rounded-full bg-zinc-100/80 py-2 backdrop-blur md:bottom-4">
+        <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 flex gap-2.5 rounded-2xl bg-zinc-100/80 py-2 backdrop-blur md:bottom-4">
           {alDescartar && (
             <button type="button" onClick={alDescartar} className={clasesBoton("blanco")} disabled={pendiente}>
               Descartar
             </button>
           )}
-          <button type="button" onClick={guardar} className={`${clasesBoton("rojo")} flex-1`} disabled={pendiente}>
+          <button type="button" onClick={guardar} className={`${clasesBoton("negro")} flex-1`} disabled={pendiente}>
             {pendiente ? "Guardando…" : id ? "Guardar cambios" : "Guardar multa"}
           </button>
         </div>

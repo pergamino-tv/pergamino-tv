@@ -69,7 +69,7 @@ export default async function FichaProducto({ params }: PageProps<"/productos/[i
           </Insignia>
         )}
         {p.ubicacion && (
-          <Insignia tono="rojo" grande>
+          <Insignia tono="negro" grande>
             En {p.ubicacion.codigo}
           </Insignia>
         )}
@@ -78,7 +78,7 @@ export default async function FichaProducto({ params }: PageProps<"/productos/[i
 
       <div className="mt-4 flex flex-wrap gap-2.5">
         {p.ubicacion && (
-          <Link href={`/traslados/nuevo?desde=${p.ubicacion.id}&equipos=${p.id}`} className={clasesBoton("rojo")}>
+          <Link href={`/traslados/nuevo?desde=${p.ubicacion.id}&equipos=${p.id}`} className={clasesBoton("negro")}>
             <ArrowLeftRight className="size-[18px]" strokeWidth={2.2} aria-hidden />
             Trasladar
           </Link>

@@ -241,7 +241,7 @@ export function CargaMulta({
           una antes de guardarla: <b>no se guarda nada sin tu confirmación</b>.
         </p>
         <div className="mt-4 flex flex-wrap gap-2.5">
-          <label className={`${clasesBoton("rojo")} cursor-pointer`}>
+          <label className={`${clasesBoton("negro")} cursor-pointer`}>
             <FileUp className="size-[18px]" aria-hidden />
             Elegir multas
             <input
@@ -387,7 +387,7 @@ function TarjetaMulta({
             <button
               type="button"
               onClick={alQuitar}
-              className="-mt-1 -mr-1 grid size-8 shrink-0 place-items-center rounded-full text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+              className="-mt-1 -mr-1 grid size-8 shrink-0 place-items-center rounded-xl text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
               aria-label="Quitar"
             >
               <X className="size-4" />

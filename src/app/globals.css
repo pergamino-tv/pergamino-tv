@@ -1,23 +1,107 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-inter);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-archivo), system-ui, sans-serif;
+  --font-mono: var(--font-archivo), system-ui, sans-serif;
 }
 
-/* Colores de Pergamino TV */
+/*
+ * Paleta de Pergamino TV: vino profundo, piedra y champán. El rojo del logo
+ * (marca-600) va solo como acento: la sección activa, lo vencido, lo excedido.
+ * Se redefinen las escalas de Tailwind para que toda la app la respete.
+ */
 @theme {
-  --color-fondo: #f1f1f3;
-  --color-marca-50: #fdeeee;
-  --color-marca-100: #fbdcdc;
-  --color-marca-500: #e5262e;
-  --color-marca-600: #d4121b;
-  --color-marca-700: #b30e16;
+  --color-white: #fdfcfb;
+  --color-fondo: #ece9e6;
+  --color-noche: #1f080c;
+  --color-vino: #470d17;
+  --color-vino-claro: #5e1722;
+  --color-champan: #c9b59d;
+  --color-arena: #ddd2c5;
+
+  --color-marca-50: #f8ebe9;
+  --color-marca-100: #efd3d0;
+  --color-marca-200: #e2aea9;
+  --color-marca-500: #f0352f;
+  --color-marca-600: #d10d0e;
+  --color-marca-700: #a50b10;
+  --color-marca-800: #7f0a0f;
+
+  --color-zinc-50: #f5f2ef;
+  --color-zinc-100: #ebe6e2;
+  --color-zinc-200: #ddd6d0;
+  --color-zinc-300: #b8aca7;
+  --color-zinc-400: #776a69;
+  --color-zinc-500: #665a5a;
+  --color-zinc-600: #574b4c;
+  --color-zinc-700: #45393b;
+  --color-zinc-800: #2d2022;
+  --color-zinc-900: #1c1214;
+  --color-zinc-950: #150a0c;
+
+  --color-amber-50: #f7f0e4;
+  --color-amber-100: #f0e4cf;
+  --color-amber-200: #e3d0ae;
+  --color-amber-300: #d3b684;
+  --color-amber-400: #bd8f45;
+  --color-amber-600: #8f6524;
+  --color-amber-700: #815a1e;
+  --color-amber-800: #76521a;
+  --color-amber-900: #5e4114;
+  --color-amber-950: #432e0d;
+
+  --color-emerald-50: #ecf1ed;
+  --color-emerald-600: #557562;
+  --color-emerald-700: #47614f;
+  --color-emerald-800: #3c5647;
+  --color-emerald-900: #2c4034;
+  --color-sky-50: #eef0f1;
+  --color-sky-800: #3e4f5c;
+
+  /* Esquinas: rectas, con la de abajo a la derecha redondeada. */
+  --radius-lg: 3px 3px 9px 3px;
+  --radius-xl: 4px 4px 12px 4px;
+  --radius-2xl: 4px 4px 16px 4px;
+  --radius-3xl: 6px 6px 28px 6px;
+
+  --font-weight-bold: 650;
+  --font-weight-extrabold: 650;
 }
 
 :root {
   color-scheme: light;
   -webkit-tap-highlight-color: transparent;
+}
+
+@layer base {
+  h1,
+  h2 {
+    font-stretch: 116%;
+    letter-spacing: -0.025em;
+  }
+  :focus-visible {
+    outline-color: var(--color-vino);
+  }
+}
+
+/* Números y nombres grandes, en la letra ancha de los títulos. */
+@utility ancha {
+  font-stretch: 116%;
+  letter-spacing: -0.025em;
+}
+/* Patentes: letra angosta, como en la chapa. */
+@utility chapa {
+  font-stretch: 70%;
+  font-weight: 700;
+  line-height: 1;
+}
+/* La marquita inclinada, con el corte de las letras del logo. */
+@utility marquita {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  transform: skewX(-24deg);
 }
 
 /* Los inputs con letra menor a 16px hacen que el iPhone haga zoom al tocarlos. */

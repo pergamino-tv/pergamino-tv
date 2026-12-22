@@ -96,7 +96,7 @@ export default async function PaginaPlanilla({ params }: PageProps<"/planillas/[
       />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-start lg:gap-6">
-        <div className="lg:sticky lg:top-6">
+        <div className="lg:sticky lg:top-24">
           <FotosPlanillaGuardada id={p.id} editable={esAdmin} fotos={p.fotosUrl.flatMap((f) => (f.url ? [{ ruta: f.ruta, url: f.url }] : []))} />
         </div>
 
@@ -106,7 +106,7 @@ export default async function PaginaPlanilla({ params }: PageProps<"/planillas/[
               <p className="text-sm text-zinc-500">Km del día</p>
               <p className="text-3xl font-bold tabular-nums">{miles(p.km_total)}</p>
             </div>
-            <div className={`rounded-3xl p-4 lg:p-5 ${p.km_exceso ? "bg-linear-to-br from-marca-500 to-marca-700 text-white" : "bg-white"}`}>
+            <div className={`rounded-3xl p-4 lg:p-5 ${p.km_exceso ? "bg-vino text-white" : "bg-white"}`}>
               <p className={`text-sm ${p.km_exceso ? "text-white/85" : "text-zinc-500"}`}>Km excedidos</p>
               <p className="text-3xl font-bold tabular-nums">{miles(p.km_exceso)}</p>
             </div>

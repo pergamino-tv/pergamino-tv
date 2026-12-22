@@ -130,7 +130,7 @@ export function FormularioTraslado({
               placeholder="Buscar por SKU, nombre o N° de serie"
               autoCapitalize="none"
               autoCorrect="off"
-              className="h-11 w-full rounded-full bg-zinc-50 pr-4 pl-11 ring-1 ring-zinc-200 outline-none placeholder:text-zinc-400 focus:ring-2 focus:ring-zinc-900"
+              className="h-11 w-full rounded-2xl bg-zinc-50 pr-4 pl-11 ring-1 ring-zinc-200 outline-none placeholder:text-zinc-400 focus:ring-2 focus:ring-vino"
             />
           </label>
         )}
@@ -182,7 +182,7 @@ export function FormularioTraslado({
                 onClick={() => setDestino(d.id)}
                 aria-pressed={destino === d.id}
                 className={`rounded-2xl px-2 py-3 text-center ring-1 transition ${
-                  destino === d.id ? "bg-zinc-900 text-white ring-zinc-900" : "bg-white ring-zinc-200 hover:bg-zinc-50"
+                  destino === d.id ? "bg-vino text-white ring-vino" : "bg-white ring-zinc-200 hover:bg-zinc-50"
                 }`}
               >
                 <span className="block text-[15px] font-semibold">{d.codigo}</span>
@@ -214,7 +214,7 @@ export function FormularioTraslado({
           {error}
         </p>
       )}
-      <button type="submit" disabled={pendiente || cantidad === 0 || !destino} className={clasesBoton("rojo", true)}>
+      <button type="submit" disabled={pendiente || cantidad === 0 || !destino} className={clasesBoton("negro", true)}>
         {pendiente ? (
           "Registrando…"
         ) : cantidad === 0 ? (

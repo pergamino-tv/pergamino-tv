@@ -213,7 +213,7 @@ export function EditorFoto({
   return createPortal(
     <div className="fixed inset-0 z-[90] flex flex-col bg-zinc-950 text-white" role="dialog" aria-modal="true" aria-label={titulo}>
       <div className="flex items-center gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3">
-        <button type="button" onClick={alCancelar} disabled={guardando} className="grid size-10 place-items-center rounded-full bg-white/10 disabled:opacity-40" aria-label="Cancelar">
+        <button type="button" onClick={alCancelar} disabled={guardando} className="grid size-10 place-items-center rounded-xl bg-white/10 disabled:opacity-40" aria-label="Cancelar">
           <X className="size-5" aria-hidden />
         </button>
         <p className="min-w-0 flex-1 truncate text-center text-[15px] font-semibold">{titulo}</p>
@@ -221,7 +221,7 @@ export function EditorFoto({
           type="button"
           onClick={() => void terminar()}
           disabled={!imagen || guardando}
-          className="inline-flex h-10 items-center gap-2 rounded-full bg-marca-600 px-5 text-sm font-semibold disabled:opacity-50"
+          className="inline-flex h-10 items-center gap-2 rounded-2xl bg-marca-600 px-5 text-sm font-semibold disabled:opacity-50"
         >
           {guardando && <Loader2 className="size-4 animate-spin" aria-hidden />}
           {guardando ? "Guardando…" : boton}

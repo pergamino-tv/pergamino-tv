@@ -31,7 +31,7 @@ export default async function PaginaEmpleados({ searchParams }: PageProps<"/empl
         }
         acciones={
           !faltaTabla && (
-            <EnlaceBoton href="/empleados/nuevo" variante="rojo" icono={Plus}>
+            <EnlaceBoton href="/empleados/nuevo" icono={Plus}>
               Nuevo empleado
             </EnlaceBoton>
           )
