@@ -3,6 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { MODELO_LECTURA } from "@/lib/ia/modelo";
+import { normalizarActa } from "@/lib/multas";
 import { fechaDePlanilla, normalizarHora } from "@/lib/planillas";
 import type { JurisdiccionMulta } from "@/lib/tipos";
 
@@ -40,7 +41,7 @@ const fecha = (d: string) =>
 const Respuesta = z.object({
   es_multa: z.boolean().describe("true si es un acta o una notificación de infracción de tránsito."),
   legible: z.boolean().describe("false si no se pueden leer los datos principales."),
-  numero_acta: texto("Número de acta, de infracción o de causa, tal como figura."),
+  numero_acta: texto("Número de acta o de infracción, tal como figura. Si también está el de la causa, va el del acta."),
   organismo: texto('Quién la labró, breve: "Municipalidad de Pergamino", "Provincia de Buenos Aires", "CABA"…'),
   jurisdiccion: z
     .object({ valor: z.enum(["caba", "provincia"]).nullable(), confianza: Confianza })
@@ -102,7 +103,7 @@ function convertir(r: z.infer<typeof Respuesta>, hoy: string): LecturaMulta {
   marcar("infraccion", r.infraccion.confianza, r.infraccion.valor);
   marcar("monto", r.monto.confianza, r.monto.valor);
   return {
-    numero_acta: limpiar(r.numero_acta.valor, 60),
+    numero_acta: normalizarActa(limpiar(r.numero_acta.valor, 60)),
     jurisdiccion: r.jurisdiccion.valor,
     organismo: limpiar(r.organismo.valor, 120),
     dominio,

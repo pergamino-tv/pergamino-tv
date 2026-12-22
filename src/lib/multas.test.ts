@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mensajeErrorBorrar } from "./borrar";
-import { filtrarPorBusqueda, filtrarPorResponsable, nombresResponsables, proponerResponsable, responsablesConMultas, SIN_RESPONSABLE } from "./multas";
+import { filtrarPorBusqueda, filtrarPorResponsable, nombresResponsables, normalizarActa, proponerResponsable, responsablesConMultas, SIN_RESPONSABLE } from "./multas";
 import type { BloquePlanilla, Planilla } from "./tipos";
 
 const bloque = (tipo: BloquePlanilla["tipo"], entrada: string, salida: string, camarografo: string, empleado_id: string | null = null): BloquePlanilla => ({
@@ -63,6 +63,13 @@ test("filtrar multas por responsable: una con dos responsables aparece en los do
     { id: "b", nombre: "Beto", cantidad: 2 },
     { id: "a", nombre: "Ana", cantidad: 1 },
   ]);
+});
+
+test("normalizarActa: el número de causa de Provincia es el mismo acta con -00", () => {
+  assert.equal(normalizarActa("02-003-02189434-8-00"), "02-003-02189434-8");
+  assert.equal(normalizarActa(" 02-003-02189434-8 "), "02-003-02189434-8");
+  assert.equal(normalizarActa("Q40469849"), "Q40469849");
+  assert.equal(normalizarActa("  "), null);
 });
 
 test("buscar multas por número de acta y por fecha", () => {

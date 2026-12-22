@@ -47,6 +47,15 @@ export function filtrarPorResponsable<M extends Pick<Multa, "responsables">>(mul
   return multas.filter((m) => m.responsables.some((r) => r.id === filtro));
 }
 
+/**
+ * En las de Provincia el PDF trae el número de acta ("02-150-01668886-4") y el de la causa, que es el mismo
+ * con "-00" al final: se guarda siempre el del acta, para que una misma multa no entre dos veces.
+ */
+export function normalizarActa(n: string | null | undefined): string | null {
+  const t = n?.trim();
+  return t ? t.replace(/^(\d{2}-\d{3}-\d{8}-\d)-00$/, "$1") : null;
+}
+
 /** Para buscar actas sin importar mayúsculas, espacios, puntos ni guiones: "AB-123.456" → "ab123456". */
 const soloLetrasYNumeros = (t: string) => t.toLowerCase().replace(/[^0-9a-z]/g, "");
 

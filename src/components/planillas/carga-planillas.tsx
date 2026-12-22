@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Camera, CheckCircle2, ChevronLeft, Crop, ImagePlus, Loader2, RotateCcw, TriangleAlert, X } from "lucide-react";
@@ -76,9 +76,8 @@ export function CargaPlanillas({
   const cola = useRef<Promise<void>>(Promise.resolve());
   const leyendo = useRef(0);
   const esperando = useRef<(() => void)[]>([]);
-  const vistas = useRef<string[]>([]);
-
-  useEffect(() => () => vistas.current.forEach((u) => URL.revokeObjectURL(u)), []);
+  // Las vistas previas (blob:) no se liberan al salir de la página: Next la deja escondida, con las planillas sin
+  // guardar, y al volver tienen que seguir viéndose. Se liberan al quitar cada una (el resto, al cerrar la pestaña).
 
   const actualizar = (clave: string, cambio: Partial<Item>) =>
     setItems((lista) => lista.map((i) => (i.clave === clave ? { ...i, ...cambio } : i)));
@@ -119,7 +118,6 @@ export function CargaPlanillas({
     if (!archivos?.length) return;
     const nuevos: Item[] = [...archivos].map((archivo) => {
       const vista = URL.createObjectURL(archivo);
-      vistas.current.push(vista);
       return { clave: idAlAzar(), nombre: archivo.name, vista, archivo, estado: "preparando" };
     });
     setItems((lista) => [...lista, ...nuevos]);
@@ -128,6 +126,7 @@ export function CargaPlanillas({
 
   function quitar(clave: string) {
     const item = items.find((i) => i.clave === clave);
+    if (item) URL.revokeObjectURL(item.vista);
     // La foto ya subida no queda guardada en ningún lado: se borra.
     if (item?.ruta && item.estado !== "guardada") void descartarFotoPlanilla(item.ruta);
     setItems((lista) => lista.filter((i) => i.clave !== clave));
@@ -137,7 +136,6 @@ export function CargaPlanillas({
   /** La foto editada reemplaza a la anterior: se vuelve a subir y (desde la lista) a leer. */
   function cambiarFoto(item: Item, archivo: File, leerDeNuevo: boolean): Promise<string | void> | void {
     const vista = URL.createObjectURL(archivo);
-    vistas.current.push(vista);
     const vieja = item.ruta;
     if (leerDeNuevo) {
       const nuevo: Item = { ...item, archivo, vista, ruta: undefined, lectura: undefined, aviso: null, estado: "preparando" };

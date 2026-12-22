@@ -8,7 +8,7 @@ import { BUCKET_MULTAS, buscarPlanillas, listarEmpleados, listarVehiculos } from
 import { MODO_DEMO } from "@/lib/demo/modo";
 import { RE_UUID } from "@/lib/documentos";
 import { hoyISO } from "@/lib/formato";
-import { diaAnterior, ESTADOS_MULTA, JURISDICCIONES, proponerResponsable, RE_ARCHIVO_MULTA, type Propuesta } from "@/lib/multas";
+import { diaAnterior, ESTADOS_MULTA, JURISDICCIONES, normalizarActa, proponerResponsable, RE_ARCHIVO_MULTA, type Propuesta } from "@/lib/multas";
 import { crearClienteServidor } from "@/lib/supabase/server";
 
 const MAX_BYTES = 4 * 1024 * 1024;
@@ -106,6 +106,7 @@ export async function guardarMulta(entrada: EntradaMulta, opciones: z.input<type
   const responsables = [...new Set(e.data.responsables)];
   const fila = {
     ...e.data,
+    numero_acta: normalizarActa(e.data.numero_acta),
     responsables,
     empleado_id: responsables[0] ?? null,
     archivos: o.data.archivos,

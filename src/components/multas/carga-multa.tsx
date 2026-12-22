@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Camera, CheckCircle2, ChevronLeft, Crop, FileText, FileUp, Files, Loader2, RotateCcw, TriangleAlert, X } from "lucide-react";
@@ -14,6 +14,7 @@ import { formatearFechaSola, formatearPesos } from "@/lib/formato";
 import type { LecturaMulta } from "@/lib/ia/leer-multa";
 import { idAlAzar } from "@/lib/id";
 import { ACEPTA_FOTOS, achicarFoto } from "@/lib/imagen-cliente";
+import { normalizarActa } from "@/lib/multas";
 import { buscarMovil } from "@/lib/planillas";
 
 type Movil = { id: string; codigo: string; patente: string | null; dominio: string | null };
@@ -50,7 +51,7 @@ const TEXTO_ESTADO: Record<Estado, string> = {
 
 const esPdf = (f: File) => f.type === "application/pdf" || /\.pdf$/i.test(f.name);
 /** El número de acta sin espacios, puntos ni guiones, para comparar. */
-const claveActa = (n: string | null | undefined) => (n ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "") || null;
+const claveActa = (n: string | null | undefined) => (normalizarActa(n) ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "") || null;
 
 async function pedirLectura(rutas: string[]): Promise<{ lectura: LecturaMulta | null; aviso: string | null }> {
   try {
@@ -85,10 +86,10 @@ export function CargaMulta({
   const cola = useRef<Promise<void>>(Promise.resolve());
   const leyendo = useRef(0);
   const esperando = useRef<(() => void)[]>([]);
-  const vistas = useRef<string[]>([]);
   const yaCargadas = new Set(actasCargadas.map(claveActa).filter(Boolean));
 
-  useEffect(() => () => vistas.current.forEach((u) => URL.revokeObjectURL(u)), []);
+  // Las vistas previas (blob:) no se liberan al salir de la página: Next la deja escondida, con las multas sin
+  // guardar, y al volver tienen que seguir viéndose. Se liberan al quitar cada multa (el resto, al cerrar la pestaña).
 
   const actualizar = (clave: string, cambio: Partial<Item>) => setItems((lista) => lista.map((i) => (i.clave === clave ? { ...i, ...cambio } : i)));
 
@@ -122,11 +123,12 @@ export function CargaMulta({
           const r = await subirArchivoMulta(datos);
           if ("error" in r) return actualizar(item.clave, { estado: "error", error: r.error });
           rutas.push(r.ruta);
+          // El PDF se copia a memoria: si después se mueve o se borra de la compu, se sigue viendo.
           // La vista previa sale del JPEG ya convertido (las fotos HEIC del iPhone no se ven en todos los navegadores).
-          const url = pdf ? URL.createObjectURL(archivo) : URL.createObjectURL(contenido);
-          vistas.current.push(url);
+          const url = URL.createObjectURL(pdf ? new Blob([await archivo.arrayBuffer()], { type: "application/pdf" }) : contenido);
           listas.push({ url, pdf });
         }
+        item.vistas.forEach((v) => URL.revokeObjectURL(v.url));
         actualizar(item.clave, { rutas, vistas: listas, estado: "leyendo" });
         void leerConTurno(item.clave, rutas);
       } catch (e) {
@@ -138,7 +140,6 @@ export function CargaMulta({
   function nuevoItem(archivos: File[]): Item {
     const vistasItem = archivos.map((a) => {
       const url = URL.createObjectURL(a);
-      vistas.current.push(url);
       return { url, pdf: esPdf(a) };
     });
     return { clave: idAlAzar(), nombre: archivos.map((a) => a.name).join(", "), archivos, vistas: vistasItem, estado: "preparando" };
@@ -155,6 +156,7 @@ export function CargaMulta({
 
   function quitar(clave: string) {
     const item = items.find((i) => i.clave === clave);
+    item?.vistas.forEach((v) => URL.revokeObjectURL(v.url));
     // Los archivos ya subidos no quedan en ninguna multa: se borran.
     if (item && item.estado !== "guardada") item.rutas?.forEach((r) => void descartarArchivoMulta(r));
     setItems((lista) => lista.filter((i) => i.clave !== clave));
@@ -165,7 +167,6 @@ export function CargaMulta({
   function cambiarFoto(item: Item, indice: number, archivo: File) {
     const archivos = item.archivos.map((a, i) => (i === indice ? archivo : a));
     const url = URL.createObjectURL(archivo);
-    vistas.current.push(url);
     const nuevo: Item = { ...item, archivos, vistas: item.vistas.map((v, i) => (i === indice ? { url, pdf: false } : v)), rutas: undefined, lectura: undefined, aviso: null, estado: "preparando" };
     item.rutas?.forEach((r) => void descartarArchivoMulta(r));
     setItems((lista) => lista.map((i) => (i.clave === item.clave ? nuevo : i)));
