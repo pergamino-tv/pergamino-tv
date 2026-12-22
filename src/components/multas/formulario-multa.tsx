@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { AlertTriangle, CheckCircle2, ExternalLink, FileText, Sparkles, UserCheck, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ExternalLink, FileText, Sparkles, Trash2, Undo2, UserCheck, X } from "lucide-react";
 import { descartarArchivoMulta, guardarMulta, proponerResponsableMulta, subirArchivoMulta, type EntradaMulta } from "@/app/(app)/multas/acciones";
 import { BotonAgregarFoto, VisorFoto } from "@/components/planillas/visor-foto";
 import { clasesBoton, claseCampo, claseEtiqueta, Tarjeta } from "@/components/ui";
@@ -106,6 +106,7 @@ export function FormularioMulta({
   alGuardar,
   alDescartar,
   alCambiarArchivo,
+  alQuitarArchivo,
 }: {
   inicial: FormMulta;
   dudosos?: string[];
@@ -122,10 +123,13 @@ export function FormularioMulta({
   alDescartar?: () => void;
   /** Se agregó un archivo o (con `reemplaza`, la ruta anterior) se editó una foto. */
   alCambiarArchivo?: (adjunto: Adjunto & { url: string }, archivo: File, reemplaza?: string) => void;
+  alQuitarArchivo?: (ruta: string) => void;
 }) {
   const [f, setF] = useState(inicial);
   const [adjuntos, setAdjuntos] = useState(adjuntosIniciales);
   const [subiendo, setSubiendo] = useState(false);
+  /** Archivos ya guardados que se sacaron: se borran recién al guardar, y hasta ahí se puede deshacer. */
+  const [quitados, setQuitados] = useState<{ adjunto: Adjunto; lugar: number }[]>([]);
   const [tocados, setTocados] = useState<Set<string>>(() => new Set());
   const [resultado, setResultado] = useState<{ clave: string; propuesta: Propuesta | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -249,6 +253,26 @@ export function FormularioMulta({
       setSubiendo(false);
     }
   }
+
+  function quitar(adjunto: Adjunto) {
+    const lugar = adjuntos.indexOf(adjunto);
+    setAdjuntos((lista) => lista.filter((a) => a !== adjunto));
+    if (id && !adjunto.nueva) return setQuitados((lista) => [...lista, { adjunto, lugar }]);
+    // Todavía no estaba guardado en ninguna multa: se borra ya.
+    void descartarArchivoMulta(adjunto.ruta);
+    if (adjunto.url?.startsWith("blob:")) URL.revokeObjectURL(adjunto.url);
+    alQuitarArchivo?.(adjunto.ruta);
+  }
+
+  function deshacerQuitar() {
+    const ultimo = quitados.at(-1);
+    if (!ultimo) return;
+    setAdjuntos((lista) => [...lista.slice(0, ultimo.lugar), ultimo.adjunto, ...lista.slice(ultimo.lugar)]);
+    setQuitados((lista) => lista.slice(0, -1));
+  }
+  const cambioArchivos = adjuntos.some((a) => a.nueva) || adjuntosIniciales.some((a) => !adjuntos.some((b) => b.ruta === a.ruta));
+  // Al cargar una multa nueva tiene que quedar al menos un archivo (para sacarla entera está "Descartar").
+  const puedeQuitar = !subiendo && !pendiente && (Boolean(id) || adjuntos.length > 1);
   const agregar = { acepta: ACEPTA_FOTOS_Y_PDF, alAgregar: agregarArchivos };
   const elegidos = f.responsables.map((idE) => empleados.find((e) => e.id === idE) ?? { id: idE, nombre: "Empleado", activo: false });
   const paraAgregar = empleados.filter((e) => e.activo && !f.responsables.includes(e.id));
@@ -268,24 +292,48 @@ export function FormularioMulta({
         {pdfs.map((p, i) => (
           <div key={p.url} className="overflow-hidden rounded-3xl vidrio">
             <iframe src={p.url} title={`PDF de la multa ${i + 1}`} className="hidden h-[70vh] w-full lg:block" />
-            <a href={p.url} target="_blank" rel="noreferrer" className="flex items-center gap-2 px-4 py-3 text-sm font-semibold text-marca-700">
-              <FileText className="size-4" aria-hidden />
-              Abrir el PDF{pdfs.length > 1 ? ` ${i + 1}` : ""}
-              <ExternalLink className="size-3.5" aria-hidden />
-            </a>
+            <div className="flex items-center justify-between gap-2 pr-3">
+              <a href={p.url} target="_blank" rel="noreferrer" className="flex items-center gap-2 px-4 py-3 text-sm font-semibold text-marca-700">
+                <FileText className="size-4" aria-hidden />
+                Abrir el PDF{pdfs.length > 1 ? ` ${i + 1}` : ""}
+                <ExternalLink className="size-3.5" aria-hidden />
+              </a>
+              {puedeQuitar && (
+                <button
+                  type="button"
+                  onClick={() => quitar(p)}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-2xl cristal px-3 text-xs font-semibold text-marca-700 ring-1 ring-zinc-200"
+                >
+                  <Trash2 className="size-3.5" aria-hidden />
+                  Quitar PDF
+                </button>
+              )}
+            </div>
           </div>
         ))}
         {fotos.length > 0 || pdfs.length === 0 ? (
-          <VisorFoto fotos={fotos} alEditar={editarFoto} agregar={agregar} />
+          <VisorFoto fotos={fotos} alEditar={editarFoto} agregar={agregar} alQuitar={puedeQuitar ? (n) => quitar(conFoto[n]) : undefined} />
         ) : (
           <div className="flex flex-wrap justify-end gap-2">
             <BotonAgregarFoto {...agregar} />
           </div>
         )}
-        {id && adjuntos.some((a) => a.nueva) && (
-          <p role="status" className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
-            Falta guardar: tocá <b>Guardar cambios</b> para que la foto quede en la multa.
-          </p>
+        {id && (quitados.length > 0 || cambioArchivos) && (
+          <div role="status" className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            {quitados.length > 0 ? (
+              <>
+                Falta guardar: al tocar <b>Guardar cambios</b>, {quitados.length === 1 ? "lo que quitaste se borra" : `los ${quitados.length} archivos que quitaste se borran`} para siempre.
+                <button type="button" onClick={deshacerQuitar} disabled={pendiente} className="mt-2 flex items-center gap-1.5 font-semibold underline">
+                  <Undo2 className="size-4" aria-hidden />
+                  Deshacer
+                </button>
+              </>
+            ) : (
+              <>
+                Falta guardar: tocá <b>Guardar cambios</b> para que el cambio en las fotos quede en la multa.
+              </>
+            )}
+          </div>
         )}
       </div>
 

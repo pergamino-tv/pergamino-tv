@@ -4,7 +4,7 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { editarFotoPlanilla } from "@/app/(app)/planillas/acciones";
-import { Crop, ImageOff, ImagePlus, Loader2, Maximize2, RotateCw, X, ZoomIn, ZoomOut } from "lucide-react";
+import { Crop, ImageOff, ImagePlus, Loader2, Maximize2, RotateCw, Trash2, X, ZoomIn, ZoomOut } from "lucide-react";
 import { EditorFoto } from "@/components/editor-foto";
 import { achicarFoto } from "@/lib/imagen-cliente";
 
@@ -73,6 +73,7 @@ export function VisorFoto({
   className = "",
   alEditar,
   agregar,
+  alQuitar,
 }: {
   fotos: string[];
   className?: string;
@@ -80,21 +81,22 @@ export function VisorFoto({
   alEditar?: (indice: number, archivo: File) => Promise<string | null | void>;
   /** Botón para sumar fotos (la foto nueva queda a la vista). */
   agregar?: { acepta: string; alAgregar: (archivos: File[]) => Promise<string | null | void> };
+  /** Saca la foto que se ve. */
+  alQuitar?: (indice: number) => void;
 }) {
   const [actual, setActual] = useState(0);
   const [abierta, setAbierta] = useState(false);
   const [editando, setEditando] = useState(false);
   const [giro, setGiro] = useState(0);
   const [zoom, setZoom] = useState(1);
-  const url = fotos[Math.min(actual, fotos.length - 1)];
+  const visible = Math.min(actual, fotos.length - 1);
+  const url = fotos[visible];
   // Al sumar una foto, se muestra la nueva.
   const [cuantas, setCuantas] = useState(fotos.length);
   if (cuantas !== fotos.length) {
     setCuantas(fotos.length);
-    if (fotos.length > cuantas) {
-      setActual(fotos.length - 1);
-      setGiro(0);
-    }
+    setActual(fotos.length > cuantas ? fotos.length - 1 : Math.max(0, visible));
+    setGiro(0);
   }
 
   if (!url) {
@@ -140,7 +142,7 @@ export function VisorFoto({
               key={i}
               type="button"
               onClick={() => setActual(i)}
-              className={`h-8 rounded-2xl px-3 text-xs font-semibold ${i === actual ? "bg-vino text-white" : "cristal text-zinc-700 ring-1 ring-zinc-200"}`}
+              className={`h-8 rounded-2xl px-3 text-xs font-semibold ${i === visible ? "bg-vino text-white" : "cristal text-zinc-700 ring-1 ring-zinc-200"}`}
             >
               Foto {i + 1}
             </button>
@@ -165,6 +167,16 @@ export function VisorFoto({
             </button>
           )}
           {agregar && <BotonAgregarFoto {...agregar} />}
+          {alQuitar && (
+            <button
+              type="button"
+              onClick={() => alQuitar(visible)}
+              className="inline-flex h-8 items-center gap-1.5 rounded-2xl cristal px-3 text-xs font-semibold text-marca-700 ring-1 ring-zinc-200"
+            >
+              <Trash2 className="size-3.5" aria-hidden />
+              Quitar foto
+            </button>
+          )}
         </div>
       </div>
 
@@ -175,7 +187,7 @@ export function VisorFoto({
           boton="Guardar"
           alCancelar={() => setEditando(false)}
           alListo={async (archivo) => {
-            const problema = await alEditar(Math.min(actual, fotos.length - 1), archivo);
+            const problema = await alEditar(visible, archivo);
             if (problema) return problema;
             setGiro(0);
             setEditando(false);

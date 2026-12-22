@@ -184,6 +184,17 @@ export function CargaMulta({
     );
   }
 
+  function quitarArchivo(clave: string, ruta: string) {
+    setItems((lista) =>
+      lista.map((i) => {
+        const n = i.clave === clave && i.rutas ? i.rutas.indexOf(ruta) : -1;
+        if (n < 0) return i;
+        const sin = <T,>(arreglo: T[]) => arreglo.filter((_, k) => k !== n);
+        return { ...i, archivos: sin(i.archivos), vistas: sin(i.vistas), rutas: sin(i.rutas!) };
+      }),
+    );
+  }
+
   function alGuardar(clave: string, id: string) {
     actualizar(clave, { estado: "guardada", guardada: id });
     router.refresh();
@@ -237,6 +248,7 @@ export function CargaMulta({
           alGuardar={(id) => alGuardar(item.clave, id)}
           alDescartar={() => quitar(item.clave)}
           alCambiarArchivo={(adjunto, archivo, reemplaza) => cambiarArchivo(item.clave, adjunto, archivo, reemplaza)}
+          alQuitarArchivo={(ruta) => quitarArchivo(item.clave, ruta)}
         />
       </div>
     );
