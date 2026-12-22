@@ -9,7 +9,7 @@ import type { Multa } from "./tipos";
 const ana = { id: "a", nombre: "Ana Gómez" };
 const beto = { id: "b", nombre: "Beto Ruiz" };
 const multa = (id: string, fecha: string, estado: Multa["estado"], monto: number | null, responsables: Multa["responsables"], extra: Partial<Multa> = {}): Multa => ({
-  id, ubicacion: { id: "u", codigo: "Auto 02", patente: "078" }, dominio: "AB078CD", fecha, hora: "10:42", numero_acta: `PER-${id}`, organismo: "Municipalidad",
+  id, ubicacion: { id: "u", codigo: "Auto 02", patente: "078" }, dominio: "AB078CD", fecha, hora: "10:42", numero_acta: `PER-${id}`, jurisdiccion: "caba", organismo: "Municipalidad",
   lugar: "Merced 800", infraccion: "Exceso de velocidad", monto, vencimiento: null, planilla_id: null, empleado_id: responsables[0]?.id ?? null,
   responsables, estado, notas: null, archivos: [], created_at: "", ...extra,
 });
@@ -42,6 +42,20 @@ test("reporte de multas: con filtros y sin responsable", () => {
   assert.equal(nadie.nombre, "Sin responsable asignado");
   assert.deepEqual(nadie.filas.map((f) => f.id), ["5"]);
   assert.equal(nadie.aPagar, 200);
+});
+
+test("reporte de multas: solo las de CABA o las de Provincia", async () => {
+  const mezcla = [...multas, multa("7", "2026-12-12", "pendiente", 900, [ana], { jurisdiccion: "provincia" }), multa("8", "2026-12-13", "pendiente", 50, [], { jurisdiccion: "provincia" })];
+  const prov = armarReporteMultas(mezcla, { responsable: "a", jurisdiccion: "provincia" });
+  assert.deepEqual(prov.filas.map((f) => f.id), ["7"]);
+  assert.equal(prov.filtros, "De: Provincia");
+  assert.equal(armarReporteMultas(mezcla, { responsable: "a", jurisdiccion: "caba" }).cantidad, 3);
+  assert.equal(armarReporteMultas(mezcla, { responsable: "a" }).cantidad, 4);
+  // En la planilla para completar se aclara de dónde es cada una solo si hay de las dos.
+  const libro = new ExcelJS.Workbook();
+  await libro.xlsx.load((await armarPlanillaResponsablesExcel(armarReporteMultas(mezcla, { responsable: SIN_RESPONSABLE }))).buffer as ArrayBuffer);
+  assert.match(JSON.stringify(libro.worksheets[0].getRow(2).getCell(1).value), /13\/12\/2026 10:42 · Provincia/);
+  assert.match(JSON.stringify(libro.worksheets[0].getRow(3).getCell(1).value), /03\/12\/2026 10:42 · CABA/);
 });
 
 test("reporte de multas: arma el PDF y el Excel, y el nombre del archivo", async () => {

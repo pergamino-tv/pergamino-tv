@@ -6,12 +6,13 @@
 import ExcelJS from "exceljs";
 import * as XLSX from "xlsx";
 import { formatearFechaSola } from "@/lib/formato";
-import { filtrarPorBusqueda, filtrarPorResponsable, NOMBRE_ESTADO_MULTA, nombresResponsables, SIN_RESPONSABLE, type EstadoMulta } from "@/lib/multas";
-import type { Multa } from "@/lib/tipos";
+import { filtrarPorBusqueda, filtrarPorJurisdiccion, filtrarPorResponsable, JURISDICCIONES, NOMBRE_ESTADO_MULTA, NOMBRE_JURISDICCION, nombresResponsables, SIN_RESPONSABLE, type EstadoMulta } from "@/lib/multas";
+import type { JurisdiccionMulta, Multa } from "@/lib/tipos";
 
 export type ConsultaReporteMultas = {
   /** Id de un empleado o SIN_RESPONSABLE. */
   responsable: string;
+  jurisdiccion?: JurisdiccionMulta;
   estado?: EstadoMulta;
   acta?: string;
   fecha?: string;
@@ -26,6 +27,7 @@ export type FilaReporteMulta = {
   patente: string | null;
   dominio: string | null;
   acta: string | null;
+  jurisdiccion: JurisdiccionMulta;
   organismo: string | null;
   lugar: string | null;
   infraccion: string | null;
@@ -63,7 +65,7 @@ export function armarReporteMultas(multas: Multa[], c: ConsultaReporteMultas): R
   const nombre = sinNadie
     ? "Sin responsable asignado"
     : (multas.flatMap((m) => m.responsables).find((r) => r.id === c.responsable)?.nombre ?? "Responsable");
-  const elegidas = filtrarPorResponsable(filtrarPorBusqueda(multas, { acta: c.acta, fecha: c.fecha }), c.responsable).filter(
+  const elegidas = filtrarPorResponsable(filtrarPorBusqueda(filtrarPorJurisdiccion(multas, c.jurisdiccion), { acta: c.acta, fecha: c.fecha }), c.responsable).filter(
     (m) => !c.estado || m.estado === c.estado,
   );
   const filas: FilaReporteMulta[] = elegidas
@@ -77,6 +79,7 @@ export function armarReporteMultas(multas: Multa[], c: ConsultaReporteMultas): R
         patente: m.ubicacion?.patente ?? null,
         dominio: m.dominio ?? m.ubicacion?.patente ?? null,
         acta: m.numero_acta,
+        jurisdiccion: m.jurisdiccion,
         organismo: m.organismo,
         lugar: m.lugar,
         infraccion: m.infraccion,
@@ -90,6 +93,7 @@ export function armarReporteMultas(multas: Multa[], c: ConsultaReporteMultas): R
     .sort((a, b) => a.fecha.localeCompare(b.fecha) || (a.hora ?? "").localeCompare(b.hora ?? ""));
 
   const filtros = [
+    c.jurisdiccion && `De: ${NOMBRE_JURISDICCION[c.jurisdiccion]}`,
     c.estado && `Solo: ${NOMBRE_ESTADO_MULTA[c.estado].toLowerCase()}`,
     c.acta && `Acta: ${c.acta}`,
     c.fecha && `Fecha: ${formatearFechaSola(c.fecha)}`,
@@ -138,6 +142,7 @@ export function armarReporteMultasExcel(r: ReporteMultas, generado: string): Uin
     ["Multas", r.cantidad],
     ["Total (sin anuladas)", r.total],
     ["A pagar (pendientes y en descargo)", r.aPagar],
+    ...JURISDICCIONES.map((j) => [`A pagar de ${NOMBRE_JURISDICCION[j]}`, suma(r.filas, (f) => f.jurisdiccion === j && abierta(f.estado))]),
     ["Pagado", r.pagado],
     ["Descontado al empleado", r.descontado],
     ...(r.anuladas ? [["Anuladas", r.anuladas]] : []),
@@ -146,7 +151,7 @@ export function armarReporteMultasExcel(r: ReporteMultas, generado: string): Uin
   const hojaResumen = XLSX.utils.aoa_to_sheet(resumen);
   hojaResumen["!cols"] = [{ wch: 36 }, { wch: 40 }];
 
-  const columnas = ["Fecha", "Hora", "Móvil", "Dominio", "N° de acta", "Infracción", "Lugar", "Organismo", "Monto", "Estado", "Vence", "Compartida con", "Notas"];
+  const columnas = ["Fecha", "Hora", "Móvil", "Dominio", "N° de acta", "Infracción", "Lugar", "Organismo", "Monto", "Estado", "Vence", "Compartida con", "Notas", "De dónde es"];
   const filas = r.filas.map((f) => [
     fechaExcel(f.fecha),
     f.hora,
@@ -161,6 +166,7 @@ export function armarReporteMultasExcel(r: ReporteMultas, generado: string): Uin
     fechaExcel(f.vencimiento),
     f.compartidaCon,
     f.notas,
+    NOMBRE_JURISDICCION[f.jurisdiccion],
   ]);
   const hoja = XLSX.utils.aoa_to_sheet([columnas, ...filas]);
   for (let i = 1; i <= filas.length; i++) {
@@ -169,8 +175,8 @@ export function armarReporteMultasExcel(r: ReporteMultas, generado: string): Uin
       if (celda && typeof celda.v === "number") celda.z = z;
     }
   }
-  hoja["!cols"] = [12, 7, 10, 11, 16, 40, 34, 26, 12, 20, 12, 22, 40].map((wch) => ({ wch }));
-  hoja["!autofilter"] = { ref: `A1:M${filas.length + 1}` };
+  hoja["!cols"] = [12, 7, 10, 11, 16, 40, 34, 26, 12, 20, 12, 22, 40, 13].map((wch) => ({ wch }));
+  hoja["!autofilter"] = { ref: `A1:N${filas.length + 1}` };
 
   const libro = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(libro, hojaResumen, "Resumen");
@@ -197,6 +203,9 @@ const ULTIMA_COLUMNA = 16_384;
 export async function armarPlanillaResponsablesExcel(r: ReporteMultas): Promise<Uint8Array> {
   const filas = [...r.filas].sort((a, b) => b.fecha.localeCompare(a.fecha) || (b.hora ?? "").localeCompare(a.hora ?? ""));
 
+  // Solo hace falta aclarar de dónde es cada una si hay de las dos.
+  const mezcladas = new Set(filas.map((f) => f.jurisdiccion)).size > 1;
+
   const libro = new ExcelJS.Workbook();
   libro.creator = "Pergamino TV";
   const hoja = libro.addWorksheet("Multas sin responsable", {
@@ -221,7 +230,7 @@ export async function armarPlanillaResponsablesExcel(r: ReporteMultas): Promise<
   });
 
   for (const f of filas) {
-    const cuando = `${formatearFechaSola(f.fecha)}${f.hora ? ` ${f.hora}` : ""}`;
+    const cuando = `${formatearFechaSola(f.fecha)}${f.hora ? ` ${f.hora}` : ""}${mezcladas ? ` · ${NOMBRE_JURISDICCION[f.jurisdiccion]}` : ""}`;
     const fila = hoja.addRow([
       {
         richText: [

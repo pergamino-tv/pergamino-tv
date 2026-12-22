@@ -9,7 +9,7 @@ import { claseCampo, clasesBoton, EnlaceBoton, FiltroEnlace, FranjaDatos, Tarjet
 import { requerirAdmin } from "@/lib/auth";
 import { listarMultas } from "@/lib/datos";
 import { formatearPesos, hoyISO } from "@/lib/formato";
-import { ESTADOS_MULTA, filtrarPorBusqueda, filtrarPorResponsable, NOMBRE_ESTADO_MULTA, responsablesConMultas, SIN_RESPONSABLE } from "@/lib/multas";
+import { ESTADOS_MULTA, filtrarPorBusqueda, filtrarPorJurisdiccion, filtrarPorResponsable, JURISDICCIONES, NOMBRE_ESTADO_MULTA, NOMBRE_JURISDICCION, responsablesConMultas, SIN_RESPONSABLE } from "@/lib/multas";
 import { ahora } from "@/lib/reloj";
 import { diasHasta } from "@/lib/vencimientos";
 
@@ -20,9 +20,12 @@ const uno = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 export default async function PaginaMultas({ searchParams }: PageProps<"/multas">) {
   await requerirAdmin();
   const sp = await searchParams;
-  const [{ multas, faltaTabla }, ms] = await Promise.all([listarMultas(), ahora()]);
+  const [{ multas: todas, faltaTabla }, ms] = await Promise.all([listarMultas(), ahora()]);
   const hoy = hoyISO(ms);
   const filtro = ESTADOS_MULTA.find((e) => e === uno(sp.estado));
+  // CABA o Provincia va antes que todo: los totales, el buscador y los demás filtros son de las que quedan.
+  const jurisdiccion = JURISDICCIONES.find((j) => j === uno(sp.zona));
+  const multas = filtrarPorJurisdiccion(todas, jurisdiccion);
   const conResponsables = responsablesConMultas(multas);
   const pedido = uno(sp.responsable);
   const responsable = pedido === SIN_RESPONSABLE || conResponsables.some((r) => r.id === pedido) ? pedido : undefined;
@@ -37,10 +40,12 @@ export default async function PaginaMultas({ searchParams }: PageProps<"/multas"
   const porResponsable = filtrarPorResponsable(encontradas, responsable);
   const porEstado = filtro ? encontradas.filter((m) => m.estado === filtro) : encontradas;
   const lista = filtro ? porResponsable.filter((m) => m.estado === filtro) : porResponsable;
-  const enlace = (cambios: { estado?: string; responsable?: string; buscar?: false }) => {
+  const enlace = (cambios: { zona?: string; estado?: string; responsable?: string; buscar?: false }) => {
     const q = new URLSearchParams();
     const e = "estado" in cambios ? cambios.estado : filtro;
     const r = "responsable" in cambios ? cambios.responsable : responsable;
+    const z = "zona" in cambios ? cambios.zona : jurisdiccion;
+    if (z) q.set("zona", z);
     if (e) q.set("estado", e);
     if (r) q.set("responsable", r);
     if (cambios.buscar !== false && acta) q.set("acta", acta);
@@ -76,6 +81,13 @@ export default async function PaginaMultas({ searchParams }: PageProps<"/multas"
         <FaltaTabla que="las multas" archivo="supabase/migrations/20261215120000_multas.sql" />
       ) : (
         <>
+          <nav aria-label="CABA o Provincia" className="mb-4 flex flex-wrap gap-2">
+            {[undefined, ...JURISDICCIONES].map((j) => (
+              <FiltroEnlace key={j ?? "todas"} href={enlace({ zona: j })} activo={jurisdiccion === j} cantidad={filtrarPorJurisdiccion(todas, j).length}>
+                {j ? NOMBRE_JURISDICCION[j] : "Todas"}
+              </FiltroEnlace>
+            ))}
+          </nav>
           <FranjaDatos className="mb-4">
             <TarjetaDato destacada valor={formatearPesos(aPagar)} etiqueta="a pagar" />
             <TarjetaDato valor={abiertas.length} etiqueta="pendientes o en descargo" />
@@ -86,6 +98,7 @@ export default async function PaginaMultas({ searchParams }: PageProps<"/multas"
           <div className="grid gap-x-7 gap-y-5 lg:grid-cols-[280px_minmax(0,1fr)]">
             <aside className="min-w-0">
           <form action="/multas" className="mb-6 grid grid-cols-2 items-end gap-3 lg:grid-cols-1">
+            {jurisdiccion && <input type="hidden" name="zona" value={jurisdiccion} />}
             {filtro && <input type="hidden" name="estado" value={filtro} />}
             {responsable && <input type="hidden" name="responsable" value={responsable} />}
             <label className="col-span-full">
@@ -170,7 +183,7 @@ export default async function PaginaMultas({ searchParams }: PageProps<"/multas"
             <Vacio>
               {buscando
                 ? "No se encontró ninguna multa con esa búsqueda."
-                : filtro || responsable
+                : filtro || responsable || (jurisdiccion && todas.length > 0)
                 ? "No hay multas con estos filtros."
                 : "Todavía no se cargó ninguna multa."}
             </Vacio>

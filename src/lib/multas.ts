@@ -5,7 +5,7 @@
 import { diaMes } from "@/lib/fechas";
 import { NOMBRE_BLOQUE, normalizarNombre, textoDuracion, type TipoBloque } from "@/lib/planillas";
 import { formatearPesos } from "@/lib/formato";
-import type { Multa, NombreEmpleado, Planilla } from "@/lib/tipos";
+import type { JurisdiccionMulta, Multa, NombreEmpleado, Planilla } from "@/lib/tipos";
 import type { MultaConVencimiento } from "@/lib/vencimientos";
 
 export type EstadoMulta = "pendiente" | "pagada" | "en_descargo" | "descontada" | "anulada";
@@ -17,6 +17,14 @@ export const NOMBRE_ESTADO_MULTA: Record<EstadoMulta, string> = {
   descontada: "Descontada al empleado",
   anulada: "Anulada",
 };
+
+export const JURISDICCIONES: JurisdiccionMulta[] = ["caba", "provincia"];
+export const NOMBRE_JURISDICCION: Record<JurisdiccionMulta, string> = { caba: "CABA", provincia: "Provincia" };
+
+/** Las de CABA o las de Provincia; sin elegir, todas juntas. */
+export function filtrarPorJurisdiccion<M extends Pick<Multa, "jurisdiccion">>(multas: M[], j: JurisdiccionMulta | null | undefined): M[] {
+  return j ? multas.filter((m) => m.jurisdiccion === j) : multas;
+}
 
 /** Para la lista de vencimientos: "Auto 02 · $86.400". */
 export function multaParaVencimientos(m: Multa): MultaConVencimiento {

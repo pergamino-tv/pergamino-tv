@@ -922,9 +922,11 @@ export const BUCKET_MULTAS = "multas";
 const COLUMNAS_MULTA_BASE =
   "id, dominio, fecha, hora, numero_acta, organismo, lugar, infraccion, monto, vencimiento, planilla_id, empleado_id, estado, notas, archivos, created_at, ubicacion:ubicaciones(id, codigo, patente)";
 /** Varios responsables (migración multas_responsables_y_borrar). */
-const COLUMNAS_MULTA = `${COLUMNAS_MULTA_BASE}, responsables`;
+const COLUMNAS_MULTA_RESPONSABLES = `${COLUMNAS_MULTA_BASE}, responsables`;
+/** CABA o Provincia (migración multas_jurisdiccion). */
+const COLUMNAS_MULTA = `${COLUMNAS_MULTA_RESPONSABLES}, jurisdiccion`;
 
-type FilaMulta = Omit<Multa, "responsables" | "monto"> & { monto: number | string | null; responsables?: string[] | null };
+type FilaMulta = Omit<Multa, "responsables" | "monto" | "jurisdiccion"> & { jurisdiccion?: Multa["jurisdiccion"]; monto: number | string | null; responsables?: string[] | null };
 
 function armarMulta(f: FilaMulta, empleados: NombreEmpleado[]): Multa {
   const { responsables, ...resto } = f;
@@ -932,6 +934,8 @@ function armarMulta(f: FilaMulta, empleados: NombreEmpleado[]): Multa {
   const ids = responsables ?? (f.empleado_id ? [f.empleado_id] : []);
   return {
     ...resto,
+    // Sin la migración son todas de CABA, que es lo que se cargaba hasta entonces.
+    jurisdiccion: f.jurisdiccion ?? "caba",
     hora: f.hora ? f.hora.slice(0, 5) : null,
     monto: f.monto == null ? null : Number(f.monto),
     archivos: f.archivos ?? [],
@@ -952,6 +956,7 @@ export async function listarMultas(): Promise<{ multas: Multa[]; faltaTabla: boo
     supabase.from("multas").select(columnas).order("fecha", { ascending: false }).order("created_at", { ascending: false }).limit(1000);
   const [primera, empleados] = await Promise.all([consulta(COLUMNAS_MULTA), listarEmpleados()]);
   let { data, error } = primera;
+  if (error?.code === "42703") ({ data, error } = await consulta(COLUMNAS_MULTA_RESPONSABLES));
   if (error?.code === "42703") ({ data, error } = await consulta(COLUMNAS_MULTA_BASE));
   if (esTablaFaltante(error)) return { multas: [], faltaTabla: true };
   if (error) throw new Error(`No se pudieron cargar las multas: ${error.message}`);
@@ -968,6 +973,7 @@ export async function detalleMulta(id: string): Promise<DetalleMulta | null> {
   const consulta = (columnas: string) => supabase.from("multas").select(columnas).eq("id", id).maybeSingle();
   const [primera, empleados] = await Promise.all([consulta(COLUMNAS_MULTA), listarEmpleados()]);
   let { data, error } = primera;
+  if (error?.code === "42703") ({ data, error } = await consulta(COLUMNAS_MULTA_RESPONSABLES));
   if (error?.code === "42703") ({ data, error } = await consulta(COLUMNAS_MULTA_BASE));
   if (esTablaFaltante(error)) return null;
   if (error) throw new Error(`No se pudo cargar la multa: ${error.message}`);

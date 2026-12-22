@@ -4,10 +4,13 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { MODELO_LECTURA } from "@/lib/ia/modelo";
 import { fechaDePlanilla, normalizarHora } from "@/lib/planillas";
+import type { JurisdiccionMulta } from "@/lib/tipos";
 
 /** Lo que se pudo leer de una multa. `dudosos` son los campos a revisar. */
 export type LecturaMulta = {
   numero_acta: string | null;
+  /** null = no queda claro: la elige quien la carga. */
+  jurisdiccion: JurisdiccionMulta | null;
   organismo: string | null;
   dominio: string | null;
   fecha: string | null;
@@ -39,6 +42,11 @@ const Respuesta = z.object({
   legible: z.boolean().describe("false si no se pueden leer los datos principales."),
   numero_acta: texto("Número de acta, de infracción o de causa, tal como figura."),
   organismo: texto('Quién la labró, breve: "Municipalidad de Pergamino", "Provincia de Buenos Aires", "CABA"…'),
+  jurisdiccion: z
+    .object({ valor: z.enum(["caba", "provincia"]).nullable(), confianza: Confianza })
+    .describe(
+      '"caba" si la labró la Ciudad Autónoma de Buenos Aires (GCBA, Capital Federal); "provincia" si la labró la Provincia de Buenos Aires o uno de sus municipios, o si fue en una ruta o autopista de la provincia. Ojo: "Buenos Aires" a secas no alcanza para decidir. null si no queda claro o si es de otra provincia.',
+    ),
   dominio: texto('Dominio (patente) del vehículo, sin espacios ni guiones: "AB123CD" o "ABC123".'),
   fecha: fecha("Fecha de la infracción (no la de emisión ni la de notificación)."),
   hora: texto('Hora de la infracción como "HH:MM" (24 h).'),
@@ -87,6 +95,7 @@ function convertir(r: z.infer<typeof Respuesta>, hoy: string): LecturaMulta {
   if (r.hora.valor && (!hora || r.hora.confianza !== "alta")) dudosos.push("hora");
   if (r.vencimiento.dia && (r.vencimiento.confianza !== "alta" || !vencimiento)) dudosos.push("vencimiento");
   marcar("numero_acta", r.numero_acta.confianza, r.numero_acta.valor);
+  if (!r.jurisdiccion.valor || r.jurisdiccion.confianza !== "alta") dudosos.push("jurisdiccion");
   marcar("organismo", r.organismo.confianza, r.organismo.valor);
   marcar("dominio", r.dominio.confianza, r.dominio.valor);
   marcar("lugar", r.lugar.confianza, r.lugar.valor);
@@ -94,6 +103,7 @@ function convertir(r: z.infer<typeof Respuesta>, hoy: string): LecturaMulta {
   marcar("monto", r.monto.confianza, r.monto.valor);
   return {
     numero_acta: limpiar(r.numero_acta.valor, 60),
+    jurisdiccion: r.jurisdiccion.valor,
     organismo: limpiar(r.organismo.valor, 120),
     dominio,
     fecha: fechaInfraccion,
@@ -150,6 +160,7 @@ export function lecturaMultaDemo(hoy: string): LecturaMulta {
   };
   return {
     numero_acta: "PER-0045812",
+    jurisdiccion: "provincia",
     organismo: "Municipalidad de Pergamino",
     dominio: "AB078CD",
     fecha: hace(-3),

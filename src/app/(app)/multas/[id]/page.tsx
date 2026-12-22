@@ -4,6 +4,7 @@ import { borrarMultas } from "@/app/(app)/multas/acciones";
 import { BotonBorrarUno } from "@/components/borrar-con-clave";
 import { Encabezado } from "@/components/encabezado";
 import { EdicionMulta } from "@/components/multas/edicion-multa";
+import { EtiquetaJurisdiccion } from "@/components/multas/etiqueta-jurisdiccion";
 import { Insignia } from "@/components/ui";
 import { requerirAdmin } from "@/lib/auth";
 import { detalleMulta, listarEmpleados, listarVehiculos } from "@/lib/datos";
@@ -28,9 +29,12 @@ export default async function PaginaMulta({ params }: PageProps<"/multas/[id]">)
         volver={{ href: "/multas", texto: "Multas" }}
         acciones={<BotonBorrarUno id={m.id} singular="multa" borrar={borrarMultas} volverA="/multas" />}
         junto={
-          <Insignia tono={m.estado === "pendiente" ? "rojo" : "gris"} grande>
-            {NOMBRE_ESTADO_MULTA[m.estado]}
-          </Insignia>
+          <span className="inline-flex items-center gap-3">
+            <EtiquetaJurisdiccion de={m.jurisdiccion} />
+            <Insignia tono={m.estado === "pendiente" ? "rojo" : "gris"} grande>
+              {NOMBRE_ESTADO_MULTA[m.estado]}
+            </Insignia>
+          </span>
         }
       />
       <EdicionMulta

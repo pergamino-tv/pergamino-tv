@@ -1,13 +1,13 @@
 import { requerirAdmin } from "@/lib/auth";
 import { listarMultas } from "@/lib/datos";
 import { fechaYHora } from "@/lib/formato";
-import { ESTADOS_MULTA, SIN_RESPONSABLE } from "@/lib/multas";
+import { ESTADOS_MULTA, JURISDICCIONES, SIN_RESPONSABLE } from "@/lib/multas";
 import { armarPlanillaResponsablesExcel, armarReporteMultas, armarReporteMultasExcel, nombreArchivoMultas } from "@/lib/multas-reporte";
 import { armarReporteMultasPdf } from "@/lib/pdf/multas";
 
 /**
  * Reporte de multas de un responsable, en PDF o Excel:
- * ?responsable=<id o "ninguno">&formato=pdf|xlsx|planilla (MULTA / RESPONSABLE para completar), con los mismos filtros que la lista (estado, acta, fecha).
+ * ?responsable=<id o "ninguno">&formato=pdf|xlsx|planilla (MULTA / RESPONSABLE para completar), con los mismos filtros que la lista (zona, estado, acta, fecha).
  */
 export async function GET(pedido: Request) {
   await requerirAdmin();
@@ -22,11 +22,12 @@ export async function GET(pedido: Request) {
   }
 
   const estado = ESTADOS_MULTA.find((e) => e === sp.get("estado"));
+  const jurisdiccion = JURISDICCIONES.find((j) => j === sp.get("zona"));
   const acta = sp.get("acta")?.trim().slice(0, 60) || undefined;
   const pedidaFecha = sp.get("fecha");
   const fecha = pedidaFecha && /^\d{4}-\d{2}-\d{2}$/.test(pedidaFecha) ? pedidaFecha : undefined;
 
-  const r = armarReporteMultas(multas, { responsable, estado, acta, fecha });
+  const r = armarReporteMultas(multas, { responsable, jurisdiccion, estado, acta, fecha });
   const generado = fechaYHora(Date.now());
   const nombre = nombreArchivoMultas(r.nombre);
 

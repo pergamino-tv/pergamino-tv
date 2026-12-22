@@ -4,7 +4,7 @@
  */
 import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFPage } from "pdf-lib";
 import { formatearFechaSola } from "@/lib/formato";
-import { NOMBRE_ESTADO_MULTA } from "@/lib/multas";
+import { NOMBRE_ESTADO_MULTA, NOMBRE_JURISDICCION } from "@/lib/multas";
 import type { ReporteMultas } from "@/lib/multas-reporte";
 import { partir, textoPdf } from "./ficha";
 
@@ -169,7 +169,7 @@ export async function armarReporteMultasPdf(r: ReporteMultas, generado: string):
       [formatearFechaSola(f.fecha)],
       [f.hora],
       [f.movil, f.dominio && f.dominio !== f.movil ? f.dominio : null],
-      [f.acta, f.organismo],
+      [f.acta ?? "-", NOMBRE_JURISDICCION[f.jurisdiccion], f.organismo],
       [f.infraccion ?? "Sin detallar", f.compartidaCon && `Compartida con ${f.compartidaCon}`, f.notas && `Nota: ${f.notas}`],
       [f.lugar],
       [NOMBRE_ESTADO_MULTA[f.estado]],

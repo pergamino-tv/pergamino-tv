@@ -7,9 +7,9 @@ import { VisorFoto } from "@/components/planillas/visor-foto";
 import { clasesBoton, claseCampo, claseEtiqueta, Tarjeta } from "@/components/ui";
 import type { LecturaMulta } from "@/lib/ia/leer-multa";
 import { achicarFoto } from "@/lib/imagen-cliente";
-import { ESTADOS_MULTA, NOMBRE_ESTADO_MULTA, type EstadoMulta, type Propuesta } from "@/lib/multas";
+import { ESTADOS_MULTA, JURISDICCIONES, NOMBRE_ESTADO_MULTA, NOMBRE_JURISDICCION, type EstadoMulta, type Propuesta } from "@/lib/multas";
 import { buscarMovil } from "@/lib/planillas";
-import type { Multa } from "@/lib/tipos";
+import type { JurisdiccionMulta, Multa } from "@/lib/tipos";
 
 export type FormMulta = {
   ubicacion_id: string;
@@ -17,6 +17,8 @@ export type FormMulta = {
   fecha: string;
   hora: string;
   numero_acta: string;
+  /** "" = todavía sin elegir. */
+  jurisdiccion: JurisdiccionMulta | "";
   organismo: string;
   lugar: string;
   infraccion: string;
@@ -44,6 +46,7 @@ export function formDesdeLecturaMulta(l: LecturaMulta | null, moviles: Movil[]):
       fecha: l?.fecha ?? "",
       hora: l?.hora ?? "",
       numero_acta: l?.numero_acta ?? "",
+      jurisdiccion: l?.jurisdiccion ?? "",
       organismo: l?.organismo ?? "",
       lugar: l?.lugar ?? "",
       infraccion: l?.infraccion ?? "",
@@ -64,6 +67,7 @@ export function formDesdeMulta(m: Multa): FormMulta {
     fecha: m.fecha,
     hora: m.hora ?? "",
     numero_acta: m.numero_acta ?? "",
+    jurisdiccion: m.jurisdiccion,
     organismo: m.organismo ?? "",
     lugar: m.lugar ?? "",
     infraccion: m.infraccion ?? "",
@@ -168,6 +172,7 @@ export function FormularioMulta({
     if (!f.fecha) return setError("Falta la fecha de la infracción.");
     if (f.fecha > hoy) return setError("La fecha de la infracción no puede ser posterior a hoy.");
     if (!f.ubicacion_id) return setError("Elegí el móvil.");
+    if (!f.jurisdiccion) return setError("Elegí si la multa es de CABA o de Provincia.");
     const monto = leerMonto(f.monto);
     if (monto === undefined) return setError("El monto no es válido.");
     const entrada: EntradaMulta = {
@@ -176,6 +181,7 @@ export function FormularioMulta({
       fecha: f.fecha,
       hora,
       numero_acta: texto(f.numero_acta),
+      jurisdiccion: f.jurisdiccion,
       organismo: texto(f.organismo),
       lugar: texto(f.lugar),
       infraccion: texto(f.infraccion),
@@ -278,7 +284,25 @@ export function FormularioMulta({
               </select>
               {f.dominio && <p className="mt-1.5 text-xs text-zinc-500">En la multa: dominio {f.dominio}</p>}
             </div>
-            {campo("numero_acta", "N° de acta", { maxLength: 60, autoComplete: "off" })}
+            <div>
+              <label htmlFor="mu-jurisdiccion" className={claseEtiqueta}>
+                De dónde es
+              </label>
+              <select
+                id="mu-jurisdiccion"
+                value={f.jurisdiccion}
+                onChange={(e) => cambiar("jurisdiccion", e.target.value as FormMulta["jurisdiccion"])}
+                className={clase("jurisdiccion")}
+              >
+                {!f.jurisdiccion && <option value="">Elegí CABA o Provincia…</option>}
+                {JURISDICCIONES.map((j) => (
+                  <option key={j} value={j}>
+                    {NOMBRE_JURISDICCION[j]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="sm:col-span-2">{campo("numero_acta", "N° de acta", { maxLength: 60, autoComplete: "off" })}</div>
             {campo("fecha", "Fecha de la infracción", { type: "date", max: hoy })}
             {campo("hora", "Hora", { type: "time" })}
             <div className="sm:col-span-2">{campo("infraccion", "Infracción", { maxLength: 300 })}</div>

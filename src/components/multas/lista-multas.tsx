@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { EtiquetaJurisdiccion } from "@/components/multas/etiqueta-jurisdiccion";
 import { borrarMultas } from "@/app/(app)/multas/acciones";
 import { BarraBorrar } from "@/components/borrar-con-clave";
 import { Casilla, useSeleccion } from "@/components/seleccion";
@@ -42,6 +43,9 @@ export function ListaMultas({ multas, hoy }: { multas: Multa[]; hoy: string }) {
                   <span className="block truncate text-sm font-semibold">{movil}</span>
                 </span>
                 <span className="min-w-0 flex-[1_1_200px]">
+                  <span className="mb-1.5 block">
+                    <EtiquetaJurisdiccion de={m.jurisdiccion} />
+                  </span>
                   <span className="block font-semibold">{m.infraccion ?? "Infracción sin detallar"}</span>
                   <span className="mt-0.5 block text-sm text-zinc-500">
                     {formatearFechaSola(m.fecha)}

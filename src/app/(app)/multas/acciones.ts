@@ -8,7 +8,7 @@ import { BUCKET_MULTAS, buscarPlanillas, listarEmpleados, listarVehiculos } from
 import { MODO_DEMO } from "@/lib/demo/modo";
 import { RE_UUID } from "@/lib/documentos";
 import { hoyISO } from "@/lib/formato";
-import { diaAnterior, ESTADOS_MULTA, proponerResponsable, RE_ARCHIVO_MULTA, type Propuesta } from "@/lib/multas";
+import { diaAnterior, ESTADOS_MULTA, JURISDICCIONES, proponerResponsable, RE_ARCHIVO_MULTA, type Propuesta } from "@/lib/multas";
 import { crearClienteServidor } from "@/lib/supabase/server";
 
 const MAX_BYTES = 4 * 1024 * 1024;
@@ -74,6 +74,7 @@ const Entrada = z.object({
   fecha: z.string().regex(RE_FECHA),
   hora: z.string().regex(RE_HORA).nullable(),
   numero_acta: Texto(60),
+  jurisdiccion: z.enum(JURISDICCIONES),
   organismo: Texto(120),
   lugar: Texto(200),
   infraccion: Texto(300),
@@ -118,11 +119,21 @@ export async function guardarMulta(entrada: EntradaMulta, opciones: z.input<type
     : [];
   const escribir = (f: Partial<typeof fila>) =>
     o.data.id ? supabase.from("multas").update(f).eq("id", o.data.id).select("id").maybeSingle() : supabase.from("multas").insert(f).select("id").single();
-  let { data, error } = await escribir(fila);
+  let aGuardar: Partial<typeof fila> = fila;
+  let { data, error } = await escribir(aGuardar);
+  const faltaColumna = (nombre: string) => (error?.code === "42703" || error?.code === "PGRST204") && error.message.includes(nombre);
+  // Sin la migración de CABA y Provincia: las de CABA se guardan igual; una de Provincia no, porque quedaría como de CABA.
+  if (faltaColumna("jurisdiccion")) {
+    if (e.data.jurisdiccion !== "caba") return { error: "Para cargar multas de Provincia falta preparar Supabase (la migración multas_jurisdiccion)." };
+    const { jurisdiccion: _sinUso, ...sinJurisdiccion } = fila;
+    void _sinUso;
+    aGuardar = sinJurisdiccion;
+    ({ data, error } = await escribir(aGuardar));
+  }
   // Sin la migración de varios responsables: alcanza si hay uno solo.
-  if (error?.code === "42703" || (error?.code === "PGRST204" && /responsables/.test(error.message))) {
+  if (faltaColumna("responsables")) {
     if (responsables.length > 1) return { error: "Para poner más de un responsable falta preparar Supabase (la migración multas_responsables_y_borrar)." };
-    const { responsables: _sinUso, ...sinLista } = fila;
+    const { responsables: _sinUso, ...sinLista } = aGuardar;
     void _sinUso;
     ({ data, error } = await escribir(sinLista));
   }

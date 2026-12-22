@@ -253,6 +253,9 @@ export type NombreEmpleado = { id: string; nombre: string };
 
 export type EstadoMultaTipo = "pendiente" | "pagada" | "en_descargo" | "descontada" | "anulada";
 
+/** De dónde es la multa: Ciudad de Buenos Aires o Provincia. */
+export type JurisdiccionMulta = "caba" | "provincia";
+
 /** Una multa guardada. `fecha` y `vencimiento` = "AAAA-MM-DD"; `hora` = "HH:MM". */
 export type Multa = {
   id: string;
@@ -261,6 +264,7 @@ export type Multa = {
   fecha: string;
   hora: string | null;
   numero_acta: string | null;
+  jurisdiccion: JurisdiccionMulta;
   organismo: string | null;
   lugar: string | null;
   infraccion: string | null;

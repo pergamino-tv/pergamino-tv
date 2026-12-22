@@ -7,6 +7,7 @@ import { Camera, CheckCircle2, ChevronLeft, Crop, FileText, FileUp, Files, Loade
 import { descartarArchivoMulta, subirArchivoMulta } from "@/app/(app)/multas/acciones";
 import type { RespuestaLecturaMulta } from "@/app/api/multas/leer/route";
 import { EditorFoto } from "@/components/editor-foto";
+import { EtiquetaJurisdiccion } from "@/components/multas/etiqueta-jurisdiccion";
 import { FormularioMulta, formDesdeLecturaMulta } from "@/components/multas/formulario-multa";
 import { clasesBoton, Tarjeta } from "@/components/ui";
 import { formatearFechaSola, formatearPesos } from "@/lib/formato";
@@ -407,6 +408,7 @@ function TarjetaMulta({
           <>
             {l.infraccion && <p className="mt-0.5 line-clamp-1 text-xs text-zinc-600">{l.infraccion}</p>}
             <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-zinc-500">
+              {l.jurisdiccion && <EtiquetaJurisdiccion de={l.jurisdiccion} />}
               {l.monto != null && <span className="font-semibold text-zinc-800 tabular-nums">{formatearPesos(l.monto)}</span>}
               {l.dudosos.length > 0 && <span className="rounded bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-900">{l.dudosos.length} a revisar</span>}
               {repetida && <span className="rounded bg-marca-50 px-1.5 py-0.5 font-semibold text-marca-700">{repetida}</span>}

@@ -36,6 +36,7 @@ export function demoMultas(): Multa[] {
       fecha,
       hora: e.hora,
       numero_acta: `PER-00${45812 - i * 731}`,
+      jurisdiccion: e.lugar.includes("CABA") ? "caba" : "provincia",
       organismo: e.lugar.includes("CABA") ? "Ciudad de Buenos Aires" : e.lugar.includes("km") ? "Provincia de Buenos Aires" : "Municipalidad de Pergamino",
       lugar: e.lugar,
       infraccion: e.infraccion,
