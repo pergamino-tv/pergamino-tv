@@ -4,7 +4,7 @@ import { z } from "zod";
 import { requerirAdmin } from "@/lib/auth";
 import { MAX_CLAVE, mensajeErrorBorrar, type ResultadoBorrar } from "@/lib/borrar";
 import { datosCambiaron } from "@/lib/cache";
-import { BUCKET_MULTAS, buscarPlanillas, listarEmpleados, listarVehiculos } from "@/lib/datos";
+import { BUCKET_MULTAS, buscarPlanillas, listarEmpleados, listarMultas, listarVehiculos } from "@/lib/datos";
 import { MODO_DEMO } from "@/lib/demo/modo";
 import { RE_UUID } from "@/lib/documentos";
 import { hoyISO } from "@/lib/formato";
@@ -149,6 +149,20 @@ export async function guardarMulta(entrada: EntradaMulta, opciones: z.input<type
   if (sobran.length) await supabase.storage.from(BUCKET_MULTAS).remove(sobran);
   datosCambiaron();
   return { id: data.id as string };
+}
+
+/** Enlaces (por una hora) a las fotos y PDF de esas multas, por ruta, para armar las placas. */
+export async function archivosParaPlacas(ids: string[]): Promise<Record<string, string>> {
+  await requerirAdmin();
+  const pedidas = new Set(z.array(Uuid).max(1000).parse(ids));
+  if (MODO_DEMO) return {};
+  const { multas } = await listarMultas();
+  const rutas = multas.filter((m) => pedidas.has(m.id)).flatMap((m) => m.archivos);
+  if (!rutas.length) return {};
+  const supabase = await crearClienteServidor();
+  const { data, error } = await supabase.storage.from(BUCKET_MULTAS).createSignedUrls(rutas, 3600);
+  if (error) throw new Error("No se pudieron preparar los archivos de las multas.");
+  return Object.fromEntries(data.flatMap((d) => (d.path && d.signedUrl ? [[d.path, d.signedUrl]] : [])));
 }
 
 const Ids = z.array(Uuid).min(1).max(500);

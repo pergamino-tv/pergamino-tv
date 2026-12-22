@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { BotonPlacas } from "@/components/multas/boton-placas";
 import { EtiquetaJurisdiccion } from "@/components/multas/etiqueta-jurisdiccion";
 import { borrarMultas } from "@/app/(app)/multas/acciones";
 import { BarraBorrar } from "@/components/borrar-con-clave";
@@ -19,14 +20,15 @@ const TONO: Record<EstadoMulta, "rojo" | "gris" | "ambar" | "verde" | "contorno"
   anulada: "gris",
 };
 
-/** Las multas, con una casilla al lado de cada una para borrar las elegidas. */
+/** Las multas, con una casilla al lado de cada una para borrar o descargar las elegidas. */
 export function ListaMultas({ multas, hoy }: { multas: Multa[]; hoy: string }) {
   const sel = useSeleccion(multas.map((m) => m.id));
   return (
     <>
-      <div className="-ml-2.5 flex items-center text-sm text-zinc-500">
+      <div className="mb-2 -ml-2.5 flex flex-wrap items-center text-sm text-zinc-500">
         <Casilla marcada={sel.todas} alCambiar={sel.elegirTodas} etiqueta="Elegir todas" />
-        <span>{sel.elegidas.length > 0 ? `${sel.elegidas.length} de ${multas.length} elegidas` : "Elegir para borrar"}</span>
+        <span>{sel.elegidas.length > 0 ? `${sel.elegidas.length} de ${multas.length} elegidas` : "Elegir para borrar o descargar"}</span>
+        <BotonPlacas multas={sel.elegidas.length ? multas.filter((m) => sel.esta(m.id)) : multas} elegidas={sel.elegidas.length} />
       </div>
       <ul className="space-y-3">
         {multas.map((m) => {
