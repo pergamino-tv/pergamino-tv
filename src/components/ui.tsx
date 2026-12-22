@@ -154,6 +154,7 @@ export function TarjetaDato({
   href,
   destacada = false,
   extra,
+  largo,
 }: {
   valor: React.ReactNode;
   etiqueta: React.ReactNode;
@@ -161,12 +162,23 @@ export function TarjetaDato({
   destacada?: boolean;
   /** Pastillita al lado del número (ej. "+3"). */
   extra?: React.ReactNode;
+  /** Cuántos caracteres ocupa `valor` cuando no es un texto o un número. */
+  largo?: number;
 }) {
+  // Una cifra larga ("$41.838.987") se achica lo justo para entrar en su recuadro: cada carácter ocupa unos 0,6 del tamaño.
+  const texto = typeof valor === "string" || typeof valor === "number" ? String(valor) : null;
   const contenido = (
     <>
-      <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <span className="ancha text-[27px] leading-none font-semibold tabular-nums lg:text-[38px]">{valor}</span>
-        {extra}
+      <span className="@container block">
+        <span className="flex min-h-[27px] flex-wrap content-end items-baseline gap-x-3 gap-y-1 lg:min-h-[38px]">
+          <span
+            className={`ancha text-[min(27px,calc(100cqi/var(--largo)/0.63))] leading-none font-semibold tabular-nums lg:text-[min(38px,calc(100cqi/var(--largo)/0.63))] ${texto ? "whitespace-nowrap" : ""}`}
+            style={{ "--largo": largo ?? texto?.length ?? 1 } as React.CSSProperties}
+          >
+            {valor}
+          </span>
+          {extra}
+        </span>
       </span>
       <span className={`mt-2 block text-[13px] leading-snug lg:text-sm ${destacada ? "text-white/85" : "text-zinc-500"}`}>{etiqueta}</span>
     </>

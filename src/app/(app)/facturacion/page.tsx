@@ -105,8 +105,8 @@ export default async function PaginaFacturacion({ searchParams }: PageProps<"/fa
           ) : (
             <>
               <FranjaDatos>
-                <TarjetaDato destacada valor={<Duracion minutos={n.minutos} />} etiqueta={`trabajadas · ${n.turnos === 1 ? "1 turno" : `${n.turnos} turnos`}`} />
-                <TarjetaDato valor={<Duracion minutos={n.extra} />} etiqueta="horas extra (más de 8 h por día)" />
+                <TarjetaDato destacada valor={<Duracion minutos={n.minutos} />} largo={LARGO_DURACION} etiqueta={`trabajadas · ${n.turnos === 1 ? "1 turno" : `${n.turnos} turnos`}`} />
+                <TarjetaDato valor={<Duracion minutos={n.extra} />} largo={LARGO_DURACION} etiqueta="horas extra (más de 8 h por día)" />
                 <TarjetaDato valor={n.empleados.length} etiqueta={n.empleados.length === 1 ? "empleado con horas" : "empleados con horas"} />
                 <TarjetaDato valor={n.jornadas} etiqueta={n.jornadas === 1 ? "jornada (día trabajado)" : "jornadas (días trabajados, sumando a todos)"} />
               </FranjaDatos>
@@ -126,6 +126,9 @@ export default async function PaginaFacturacion({ searchParams }: PageProps<"/fa
 }
 
 /** "446 h 14 min" con los minutos más chicos, para que entre en un renglón. */
+/** Lo que ocupa "2347 h 30 min" en la franja (los minutos van en chico). */
+const LARGO_DURACION = 10;
+
 function Duracion({ minutos }: { minutos: number }) {
   const h = Math.floor(minutos / 60);
   const m = minutos % 60;
@@ -324,10 +327,10 @@ function DetalleEmpleado({
   return (
     <>
       <FranjaDatos>
-        <TarjetaDato destacada valor={<Duracion minutos={e.minutos} />} etiqueta={`trabajadas · ${e.turnos === 1 ? "1 turno" : `${e.turnos} turnos`}`} />
-        <TarjetaDato valor={<Duracion minutos={e.normales} />} etiqueta="horas normales (hasta 8 h por día)" />
+        <TarjetaDato destacada valor={<Duracion minutos={e.minutos} />} largo={LARGO_DURACION} etiqueta={`trabajadas · ${e.turnos === 1 ? "1 turno" : `${e.turnos} turnos`}`} />
+        <TarjetaDato valor={<Duracion minutos={e.normales} />} largo={LARGO_DURACION} etiqueta="horas normales (hasta 8 h por día)" />
         <TarjetaDato
-          valor={<Duracion minutos={e.extra} />}
+          valor={<Duracion minutos={e.extra} />} largo={LARGO_DURACION}
           etiqueta={e.diasConExtra ? `horas extra · en ${e.diasConExtra === 1 ? "1 día" : `${e.diasConExtra} días`}` : "horas extra"}
         />
         <TarjetaDato valor={e.dias.length} etiqueta={`${e.dias.length === 1 ? "día trabajado" : "días trabajados"} · ${textoDuracion(promedio)} por día`} />
