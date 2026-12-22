@@ -71,3 +71,7 @@ export async function fotoConMiniatura(archivo: File): Promise<{ foto: Blob; min
   const miniatura = await achicarFoto(new File([foto], "foto.jpg", { type: "image/jpeg" }), 400, 0.8);
   return { foto, miniatura };
 }
+
+/** Las multas también se cargan en PDF. */
+export const ACEPTA_FOTOS_Y_PDF = `${ACEPTA_FOTOS},application/pdf,.pdf`;
+export const esPdf = (f: File) => f.type === "application/pdf" || /\.pdf$/i.test(f.name);

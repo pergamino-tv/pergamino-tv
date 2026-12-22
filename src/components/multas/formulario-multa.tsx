@@ -3,11 +3,11 @@
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { AlertTriangle, CheckCircle2, ExternalLink, FileText, Sparkles, UserCheck, X } from "lucide-react";
 import { descartarArchivoMulta, guardarMulta, proponerResponsableMulta, subirArchivoMulta, type EntradaMulta } from "@/app/(app)/multas/acciones";
-import { VisorFoto } from "@/components/planillas/visor-foto";
+import { BotonAgregarFoto, VisorFoto } from "@/components/planillas/visor-foto";
 import { clasesBoton, claseCampo, claseEtiqueta, Tarjeta } from "@/components/ui";
 import type { LecturaMulta } from "@/lib/ia/leer-multa";
-import { achicarFoto } from "@/lib/imagen-cliente";
-import { ESTADOS_MULTA, JURISDICCIONES, NOMBRE_ESTADO_MULTA, NOMBRE_JURISDICCION, type EstadoMulta, type Propuesta } from "@/lib/multas";
+import { ACEPTA_FOTOS_Y_PDF, achicarFoto, esPdf } from "@/lib/imagen-cliente";
+import { ESTADOS_MULTA, JURISDICCIONES, MAX_ARCHIVOS_POR_MULTA, NOMBRE_ESTADO_MULTA, NOMBRE_JURISDICCION, type EstadoMulta, type Propuesta } from "@/lib/multas";
 import { buscarMovil } from "@/lib/planillas";
 import type { JurisdiccionMulta, Multa } from "@/lib/tipos";
 
@@ -105,6 +105,7 @@ export function FormularioMulta({
   planillaInicial,
   alGuardar,
   alDescartar,
+  alCambiarArchivo,
 }: {
   inicial: FormMulta;
   dudosos?: string[];
@@ -119,9 +120,12 @@ export function FormularioMulta({
   planillaInicial?: string | null;
   alGuardar: (id: string) => void;
   alDescartar?: () => void;
+  /** Se agregó un archivo o (con `reemplaza`, la ruta anterior) se editó una foto. */
+  alCambiarArchivo?: (adjunto: Adjunto & { url: string }, archivo: File, reemplaza?: string) => void;
 }) {
   const [f, setF] = useState(inicial);
   const [adjuntos, setAdjuntos] = useState(adjuntosIniciales);
+  const [subiendo, setSubiendo] = useState(false);
   const [tocados, setTocados] = useState<Set<string>>(() => new Set());
   const [resultado, setResultado] = useState<{ clave: string; propuesta: Propuesta | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -212,10 +216,40 @@ export function FormularioMulta({
     datos.set("archivo", new File([jpeg], "multa.jpg", { type: "image/jpeg" }));
     const r = await subirArchivoMulta(datos);
     if ("error" in r) return r.error;
-    setAdjuntos((lista) => lista.map((a) => (a.ruta === vieja.ruta ? { url: URL.createObjectURL(jpeg), pdf: false, ruta: r.ruta, nueva: true } : a)));
+    const editada = { url: URL.createObjectURL(jpeg), pdf: false, ruta: r.ruta, nueva: true };
+    setAdjuntos((lista) => lista.map((a) => (a.ruta === vieja.ruta ? editada : a)));
+    alCambiarArchivo?.(editada, archivo, vieja.ruta);
     // Una foto que todavía no estaba guardada en la multa se borra ya; la guardada, al guardar.
     if (!id || vieja.nueva) void descartarArchivoMulta(vieja.ruta);
   }
+
+  /** Suma fotos o PDF a la multa (quedan guardados al guardar la multa). */
+  async function agregarArchivos(archivos: File[]): Promise<string | void> {
+    const lugar = MAX_ARCHIVOS_POR_MULTA - adjuntos.length;
+    if (archivos.length > lugar) {
+      return lugar > 0 ? `Podés agregar ${lugar} más: cada multa lleva hasta ${MAX_ARCHIVOS_POR_MULTA} archivos.` : `Esta multa ya tiene ${MAX_ARCHIVOS_POR_MULTA} archivos, que es el máximo.`;
+    }
+    setSubiendo(true);
+    try {
+      for (const archivo of archivos) {
+        const pdf = esPdf(archivo);
+        const contenido = pdf ? new Blob([await archivo.arrayBuffer()], { type: "application/pdf" }) : await achicarFoto(archivo, 2000, 0.85);
+        if (contenido.size > 4 * 1024 * 1024) return `"${archivo.name}" es demasiado pesado (máximo 4 MB).`;
+        const datos = new FormData();
+        datos.set("archivo", new File([contenido], pdf ? "multa.pdf" : "multa.jpg", { type: pdf ? "application/pdf" : "image/jpeg" }));
+        const r = await subirArchivoMulta(datos);
+        if ("error" in r) return r.error;
+        const adjunto = { url: URL.createObjectURL(contenido), pdf, ruta: r.ruta, nueva: true };
+        setAdjuntos((lista) => [...lista, adjunto]);
+        alCambiarArchivo?.(adjunto, archivo);
+      }
+    } catch (e) {
+      return e instanceof Error ? e.message : "No se pudo agregar la foto. Probá de nuevo.";
+    } finally {
+      setSubiendo(false);
+    }
+  }
+  const agregar = { acepta: ACEPTA_FOTOS_Y_PDF, alAgregar: agregarArchivos };
   const elegidos = f.responsables.map((idE) => empleados.find((e) => e.id === idE) ?? { id: idE, nombre: "Empleado", activo: false });
   const paraAgregar = empleados.filter((e) => e.activo && !f.responsables.includes(e.id));
 
@@ -241,7 +275,18 @@ export function FormularioMulta({
             </a>
           </div>
         ))}
-        {(fotos.length > 0 || pdfs.length === 0) && <VisorFoto fotos={fotos} alEditar={editarFoto} />}
+        {fotos.length > 0 || pdfs.length === 0 ? (
+          <VisorFoto fotos={fotos} alEditar={editarFoto} agregar={agregar} />
+        ) : (
+          <div className="flex flex-wrap justify-end gap-2">
+            <BotonAgregarFoto {...agregar} />
+          </div>
+        )}
+        {id && adjuntos.some((a) => a.nueva) && (
+          <p role="status" className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            Falta guardar: tocá <b>Guardar cambios</b> para que la foto quede en la multa.
+          </p>
+        )}
       </div>
 
       <div className="space-y-4">
@@ -442,8 +487,8 @@ export function FormularioMulta({
               Descartar
             </button>
           )}
-          <button type="button" onClick={guardar} className={`${clasesBoton("negro")} flex-1`} disabled={pendiente}>
-            {pendiente ? "Guardando…" : id ? "Guardar cambios" : "Guardar multa"}
+          <button type="button" onClick={guardar} className={`${clasesBoton("negro")} flex-1`} disabled={pendiente || subiendo}>
+            {pendiente ? "Guardando…" : subiendo ? "Subiendo la foto…" : id ? "Guardar cambios" : "Guardar multa"}
           </button>
         </div>
       </div>

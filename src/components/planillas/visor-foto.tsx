@@ -4,9 +4,64 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { editarFotoPlanilla } from "@/app/(app)/planillas/acciones";
-import { Crop, ImageOff, Maximize2, RotateCw, X, ZoomIn, ZoomOut } from "lucide-react";
+import { Crop, ImageOff, ImagePlus, Loader2, Maximize2, RotateCw, X, ZoomIn, ZoomOut } from "lucide-react";
 import { EditorFoto } from "@/components/editor-foto";
 import { achicarFoto } from "@/lib/imagen-cliente";
+
+/** "Agregar foto": sube una o varias y avisa si alguna falló. */
+export function BotonAgregarFoto({
+  acepta,
+  alAgregar,
+  className = "",
+}: {
+  acepta: string;
+  /** Devuelve un texto si falló. */
+  alAgregar: (archivos: File[]) => Promise<string | null | void>;
+  className?: string;
+}) {
+  const [subiendo, setSubiendo] = useState(false);
+  const [problema, setProblema] = useState<string | null>(null);
+
+  async function elegir(archivos: File[]) {
+    setProblema(null);
+    setSubiendo(true);
+    try {
+      setProblema((await alAgregar(archivos)) || null);
+    } catch {
+      setProblema("No se pudo agregar la foto. Probá de nuevo.");
+    } finally {
+      setSubiendo(false);
+    }
+  }
+
+  return (
+    <>
+      <label
+        className={`inline-flex h-8 items-center gap-1.5 rounded-2xl bg-vino px-3 text-xs font-semibold text-white focus-within:ring-2 focus-within:ring-marca-600 focus-within:ring-offset-2 ${subiendo ? "opacity-70" : "cursor-pointer"} ${className}`}
+      >
+        {subiendo ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <ImagePlus className="size-3.5" aria-hidden />}
+        {subiendo ? "Subiendo…" : "Agregar foto"}
+        <input
+          type="file"
+          accept={acepta}
+          multiple
+          disabled={subiendo}
+          className="sr-only"
+          onChange={(e) => {
+            const archivos = [...(e.target.files ?? [])];
+            e.target.value = "";
+            if (archivos.length) void elegir(archivos);
+          }}
+        />
+      </label>
+      {problema && (
+        <p role="alert" className="w-full text-sm font-semibold text-marca-700">
+          {problema}
+        </p>
+      )}
+    </>
+  );
+}
 
 /**
  * Foto de la planilla al lado del formulario. Tocándola se abre en grande,
@@ -17,11 +72,14 @@ export function VisorFoto({
   fotos,
   className = "",
   alEditar,
+  agregar,
 }: {
   fotos: string[];
   className?: string;
   /** Guarda la foto editada en lugar de la que se ve; devuelve un texto si falló. */
   alEditar?: (indice: number, archivo: File) => Promise<string | null | void>;
+  /** Botón para sumar fotos (la foto nueva queda a la vista). */
+  agregar?: { acepta: string; alAgregar: (archivos: File[]) => Promise<string | null | void> };
 }) {
   const [actual, setActual] = useState(0);
   const [abierta, setAbierta] = useState(false);
@@ -29,6 +87,15 @@ export function VisorFoto({
   const [giro, setGiro] = useState(0);
   const [zoom, setZoom] = useState(1);
   const url = fotos[Math.min(actual, fotos.length - 1)];
+  // Al sumar una foto, se muestra la nueva.
+  const [cuantas, setCuantas] = useState(fotos.length);
+  if (cuantas !== fotos.length) {
+    setCuantas(fotos.length);
+    if (fotos.length > cuantas) {
+      setActual(fotos.length - 1);
+      setGiro(0);
+    }
+  }
 
   if (!url) {
     return (
@@ -36,6 +103,11 @@ export function VisorFoto({
         <div>
           <ImageOff className="mx-auto mb-2 size-8 text-zinc-300" aria-hidden />
           Sin foto
+          {agregar && (
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              <BotonAgregarFoto {...agregar} />
+            </div>
+          )}
         </div>
       </div>
     );
@@ -61,7 +133,7 @@ export function VisorFoto({
           Ampliar
         </span>
       </button>
-      <div className="mt-2 flex items-center gap-2">
+      <div className="mt-2 flex flex-wrap items-center gap-2">
         {fotos.length > 1 &&
           fotos.map((_, i) => (
             <button
@@ -73,24 +145,27 @@ export function VisorFoto({
               Foto {i + 1}
             </button>
           ))}
-        <button
-          type="button"
-          onClick={() => setGiro((g) => (g + 90) % 360)}
-          className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-2xl cristal px-3 text-xs font-semibold text-zinc-700 ring-1 ring-zinc-200"
-        >
-          <RotateCw className="size-3.5" aria-hidden />
-          Girar
-        </button>
-        {alEditar && (
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           <button
             type="button"
-            onClick={() => setEditando(true)}
-            className="inline-flex h-8 items-center gap-1.5 rounded-2xl bg-vino px-3 text-xs font-semibold text-white"
+            onClick={() => setGiro((g) => (g + 90) % 360)}
+            className="inline-flex h-8 items-center gap-1.5 rounded-2xl cristal px-3 text-xs font-semibold text-zinc-700 ring-1 ring-zinc-200"
           >
-            <Crop className="size-3.5" aria-hidden />
-            Editar foto
+            <RotateCw className="size-3.5" aria-hidden />
+            Girar
           </button>
-        )}
+          {alEditar && (
+            <button
+              type="button"
+              onClick={() => setEditando(true)}
+              className="inline-flex h-8 items-center gap-1.5 rounded-2xl bg-vino px-3 text-xs font-semibold text-white"
+            >
+              <Crop className="size-3.5" aria-hidden />
+              Editar foto
+            </button>
+          )}
+          {agregar && <BotonAgregarFoto {...agregar} />}
+        </div>
       </div>
 
       {editando && alEditar && (

@@ -8,13 +8,13 @@ import { descartarArchivoMulta, subirArchivoMulta } from "@/app/(app)/multas/acc
 import type { RespuestaLecturaMulta } from "@/app/api/multas/leer/route";
 import { EditorFoto } from "@/components/editor-foto";
 import { EtiquetaJurisdiccion } from "@/components/multas/etiqueta-jurisdiccion";
-import { FormularioMulta, formDesdeLecturaMulta } from "@/components/multas/formulario-multa";
+import { FormularioMulta, type Adjunto, formDesdeLecturaMulta } from "@/components/multas/formulario-multa";
 import { clasesBoton, Tarjeta } from "@/components/ui";
 import { formatearFechaSola, formatearPesos } from "@/lib/formato";
 import type { LecturaMulta } from "@/lib/ia/leer-multa";
 import { idAlAzar } from "@/lib/id";
-import { ACEPTA_FOTOS, achicarFoto } from "@/lib/imagen-cliente";
-import { normalizarActa } from "@/lib/multas";
+import { ACEPTA_FOTOS_Y_PDF, achicarFoto, esPdf } from "@/lib/imagen-cliente";
+import { MAX_ARCHIVOS_POR_MULTA, normalizarActa } from "@/lib/multas";
 import { buscarMovil } from "@/lib/planillas";
 
 type Movil = { id: string; codigo: string; patente: string | null; dominio: string | null };
@@ -37,8 +37,6 @@ type Item = {
 };
 
 const LECTURAS_A_LA_VEZ = 3;
-const MAX_ARCHIVOS_POR_MULTA = 6;
-const ACEPTA = `${ACEPTA_FOTOS},application/pdf,.pdf`;
 
 const TEXTO_ESTADO: Record<Estado, string> = {
   preparando: "Preparando…",
@@ -49,7 +47,6 @@ const TEXTO_ESTADO: Record<Estado, string> = {
   guardada: "Guardada",
 };
 
-const esPdf = (f: File) => f.type === "application/pdf" || /\.pdf$/i.test(f.name);
 /** El número de acta sin espacios, puntos ni guiones, para comparar. */
 const claveActa = (n: string | null | undefined) => (normalizarActa(n) ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "") || null;
 
@@ -173,6 +170,20 @@ export function CargaMulta({
     procesar(nuevo);
   }
 
+  /** Foto agregada o editada mientras se revisa: queda en la multa aunque se vuelva a la lista antes de guardar. */
+  function cambiarArchivo(clave: string, adjunto: Adjunto & { url: string }, archivo: File, reemplaza?: string) {
+    const vista = { url: adjunto.url, pdf: adjunto.pdf };
+    setItems((lista) =>
+      lista.map((i) => {
+        if (i.clave !== clave || !i.rutas) return i;
+        const n = reemplaza ? i.rutas.indexOf(reemplaza) : i.rutas.length;
+        if (n < 0) return i;
+        const poner = <T,>(arreglo: T[], valor: T) => [...arreglo.slice(0, n), valor, ...arreglo.slice(n + 1)];
+        return { ...i, archivos: poner(i.archivos, archivo), vistas: poner(i.vistas, vista), rutas: poner(i.rutas, adjunto.ruta) };
+      }),
+    );
+  }
+
   function alGuardar(clave: string, id: string) {
     actualizar(clave, { estado: "guardada", guardada: id });
     router.refresh();
@@ -225,6 +236,7 @@ export function CargaMulta({
           adjuntos={item.vistas.map((v, i) => ({ ...v, ruta: item.rutas![i], nueva: true }))}
           alGuardar={(id) => alGuardar(item.clave, id)}
           alDescartar={() => quitar(item.clave)}
+          alCambiarArchivo={(adjunto, archivo, reemplaza) => cambiarArchivo(item.clave, adjunto, archivo, reemplaza)}
         />
       </div>
     );
@@ -248,7 +260,7 @@ export function CargaMulta({
             Elegir multas
             <input
               type="file"
-              accept={ACEPTA}
+              accept={ACEPTA_FOTOS_Y_PDF}
               multiple
               className="sr-only"
               onChange={(e) => {
@@ -276,7 +288,7 @@ export function CargaMulta({
             Una multa con varias fotos
             <input
               type="file"
-              accept={ACEPTA}
+              accept={ACEPTA_FOTOS_Y_PDF}
               multiple
               className="sr-only"
               onChange={(e) => {

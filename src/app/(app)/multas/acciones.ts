@@ -8,7 +8,7 @@ import { BUCKET_MULTAS, buscarPlanillas, listarEmpleados, listarVehiculos } from
 import { MODO_DEMO } from "@/lib/demo/modo";
 import { RE_UUID } from "@/lib/documentos";
 import { hoyISO } from "@/lib/formato";
-import { diaAnterior, ESTADOS_MULTA, JURISDICCIONES, normalizarActa, proponerResponsable, RE_ARCHIVO_MULTA, type Propuesta } from "@/lib/multas";
+import { diaAnterior, ESTADOS_MULTA, JURISDICCIONES, MAX_ARCHIVOS_POR_MULTA, normalizarActa, proponerResponsable, RE_ARCHIVO_MULTA, type Propuesta } from "@/lib/multas";
 import { crearClienteServidor } from "@/lib/supabase/server";
 
 const MAX_BYTES = 4 * 1024 * 1024;
@@ -90,7 +90,7 @@ export type EntradaMulta = z.infer<typeof Entrada>;
 
 const Opciones = z.object({
   id: Uuid.optional(),
-  archivos: z.array(z.string().regex(RE_ARCHIVO_MULTA)).max(6),
+  archivos: z.array(z.string().regex(RE_ARCHIVO_MULTA)).max(MAX_ARCHIVOS_POR_MULTA),
   lectura: z.unknown().optional(),
 });
 

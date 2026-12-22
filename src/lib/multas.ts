@@ -85,6 +85,8 @@ export function responsablesConMultas(multas: Pick<Multa, "responsables">[]): { 
 
 /** Archivos de multas en Storage: <carpeta al azar>/<ms>.jpg o .pdf */
 export const RE_ARCHIVO_MULTA = /^[0-9a-f-]{36}\/\d{13}\.(jpg|pdf)$/;
+/** Fotos y PDF que puede tener una multa. */
+export const MAX_ARCHIVOS_POR_MULTA = 6;
 
 export type Candidato = { empleado_id: string | null; nombre: string; motivo: string };
 
