@@ -920,7 +920,7 @@ export async function contextoKmPlanilla(
 export const BUCKET_MULTAS = "multas";
 
 const COLUMNAS_MULTA_BASE =
-  "id, dominio, fecha, hora, numero_acta, organismo, lugar, infraccion, monto, vencimiento, planilla_id, empleado_id, estado, notas, archivos, created_at, ubicacion:ubicaciones(id, codigo, patente)";
+  "id, dominio, fecha, hora, numero_acta, organismo, lugar, infraccion, monto, vencimiento, planilla_id, empleado_id, estado, notas, archivos, created_at, ubicacion:ubicaciones(id, codigo, patente, dominio)";
 /** Varios responsables (migración multas_responsables_y_borrar). */
 const COLUMNAS_MULTA_RESPONSABLES = `${COLUMNAS_MULTA_BASE}, responsables`;
 /** CABA o Provincia (migración multas_jurisdiccion). */

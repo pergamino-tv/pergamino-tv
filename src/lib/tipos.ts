@@ -259,7 +259,9 @@ export type JurisdiccionMulta = "caba" | "provincia";
 /** Una multa guardada. `fecha` y `vencimiento` = "AAAA-MM-DD"; `hora` = "HH:MM". */
 export type Multa = {
   id: string;
-  ubicacion: { id: string; codigo: string; patente: string | null } | null;
+  /** El móvil de la multa; `dominio` es su patente completa. */
+  ubicacion: { id: string; codigo: string; patente: string | null; dominio?: string | null } | null;
+  /** La patente como se leyó en la multa (puede tener errores de lectura). */
   dominio: string | null;
   fecha: string;
   hora: string | null;

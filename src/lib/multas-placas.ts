@@ -24,7 +24,7 @@ export function dominioEspaciado(d: string | null): string | null {
 /** Los cuatro datos de arriba de la placa. */
 export function datosPlaca(m: Pick<Multa, "ubicacion" | "dominio" | "fecha" | "hora" | "monto" | "vencimiento">): [string, string][] {
   return [
-    ["Auto", [m.ubicacion?.codigo, dominioEspaciado(m.dominio)].filter(Boolean).join(" · ") || "Sin móvil"],
+    ["Auto", [m.ubicacion?.codigo, m.ubicacion?.dominio || dominioEspaciado(m.dominio)].filter(Boolean).join(" · ") || "Sin móvil"],
     ["Fecha y hora", [formatearFechaSola(m.fecha), m.hora].filter(Boolean).join(" · ")],
     ["Importe", m.monto == null ? "Sin importe" : `$${m.monto.toLocaleString("es-AR")}`],
     ["Vence", m.vencimiento ? formatearFechaSola(m.vencimiento) : "Sin fecha"],

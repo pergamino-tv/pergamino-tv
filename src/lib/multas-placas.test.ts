@@ -15,6 +15,12 @@ test("cada archivo se llama como el acta, sin repetirse", () => {
   assert.deepEqual([...n.values()], ["Q39261767", "02-150-02584155-7", "q39261767 (2)", "A-12-3", "sin acta Auto 03 2026-09-10"]);
 });
 
+test("la patente es la del móvil, no la que se leyó en la multa", () => {
+  const m = { ubicacion: { ...auto, dominio: "AG 009 BE" }, fecha: "2026-09-10", hora: null, monto: null, vencimiento: null };
+  assert.equal(datosPlaca({ ...m, dominio: "AG009BF" })[0][1], "Auto 03 · AG 009 BE");
+  assert.equal(datosPlaca({ ...m, dominio: null })[0][1], "Auto 03 · AG 009 BE");
+});
+
 test("datos de la placa, también cuando faltan", () => {
   assert.equal(dominioEspaciado("AF071YF"), "AF 071 YF");
   assert.deepEqual(
